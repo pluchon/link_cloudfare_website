@@ -1,0 +1,104 @@
+---
+import { site } from '../config/site';
+
+const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '';
+---
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>访问验证 · {site.name}</title>
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+    <style>
+      html, body {
+        margin: 0;
+        min-height: 100%;
+      }
+      body {
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: #fff;
+        color: #333;
+        font: 14px/1.5 system-ui, sans-serif;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #111;
+          color: #ddd;
+        }
+      }
+      #status {
+        margin: 0.75rem 0 0;
+        text-align: center;
+        min-height: 1.25em;
+      }
+      #status[data-state="error"] {
+        color: #c6462f;
+      }
+    </style>
+  </head>
+  <body>
+    {
+      siteKey ? (
+        <div>
+          <div
+            class="cf-turnstile"
+            data-sitekey={siteKey}
+            data-callback="onTurnstileSuccess"
+            data-error-callback="onTurnstileError"
+            data-theme="auto"
+          />
+          <p id="status" aria-live="polite"></p>
+        </div>
+      ) : (
+        <p>未配置 PUBLIC_TURNSTILE_SITE_KEY</p>
+      )
+    }
+    <script is:inline>
+      function safeNext(raw) {
+        if (!raw || typeof raw !== 'string') return '/';
+        if (!raw.startsWith('/') || raw.startsWith('//')) return '/';
+        if (raw.startsWith('/gate')) return '/';
+        return raw;
+      }
+
+      window.onTurnstileSuccess = async function (token) {
+        var status = document.getElementById('status');
+        if (status) {
+          status.dataset.state = '';
+          status.textContent = '验证中…';
+        }
+        try {
+          var res = await fetch('/api/turnstile-verify', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ token: token }),
+          });
+          var data = await res.json();
+          if (!res.ok || !data.ok) {
+            throw new Error(data.error || 'verify_failed');
+          }
+          var params = new URLSearchParams(window.location.search);
+          window.location.replace(safeNext(params.get('next')));
+        } catch (e) {
+          if (status) {
+            status.dataset.state = 'error';
+            status.textContent = '验证失败，请刷新重试';
+          }
+          if (window.turnstile) window.turnstile.reset();
+        }
+      };
+
+      window.onTurnstileError = function () {
+        var status = document.getElementById('status');
+        if (status) {
+          status.dataset.state = 'error';
+          status.textContent = '加载失败，请刷新';
+        }
+      };
+    </script>
+  </body>
+</html>

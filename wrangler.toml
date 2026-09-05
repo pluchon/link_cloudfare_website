@@ -1,0 +1,4 @@
+name = "link-cloudfare-website"
+compatibility_date = "2026-09-05"
+# 经典 Cloudflare Pages（Git 连接）：构建 npm run build，产物目录 dist
+pages_build_output_dir = "dist"
