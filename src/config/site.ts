@@ -1,6 +1,7 @@
 // 站点全局文案与导航配置：页面里不要写死字符串
 export const site = {
   name: '儒雅的诺诺的学习基地',
+  // 窄屏顶栏放不下全名，用这个短名代替
   shortName: '诺诺',
   tagline: 'AI Coding 与日常学习的分享',
   title: '儒雅的诺诺的学习基地 | AI Coding 与日常学习的分享',
@@ -8,23 +9,94 @@ export const site = {
   url: 'https://www.nuonuoya.cn',
   lang: 'zh-CN',
   since: 2026,
+  footerNote: '今天也辛苦啦，要不要在这里休息一会儿？小萌会陪着你的♪٩(´ω`)و♪',
+  notFoundPoster:
+    'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/profile_website/404.webp',
 } as const;
 
-// 顶栏导航
+// 顶栏导航（/tags/ 页面保留，只是不进导航）
 export const nav = [
-  { label: '文章', href: '/blog/' },
-  { label: '资料', href: '/library/' },
-  { label: '标签', href: '/tags/' },
+  { label: '项目', href: '/project/' },
+  { label: '工具', href: '/tool/' },
+  { label: '探究', href: '/explore/' },
+  { label: '日常', href: '/daily/' },
+  { label: '小萌', href: '/xiaomeng/' },
   { label: '关于', href: '/about/' },
 ] as const;
 
-// 首页分区文案
-export const home = {
-  intro:
-    '这里放我在 AI Coding、后端工程和日常学习里攒下的笔记。写给未来的自己，也顺手分享出来。',
-  sections: {
-    blog: { label: 'Writing', title: '最近的文章', more: '全部文章' },
-    library: { label: 'Library', title: '学习资料', more: '全部资料' },
-    tags: { label: 'Topics', title: '在写的话题' },
-  },
+// 首页思维导图的根节点，也是关于页的名片
+// avatar 留空则渲染成占位线框；要换成照片就填 OSS 完整 URL
+export const profile = {
+  avatar: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/profile_website/profile.webp',
+  name: '诺诺',
+  bio: '在写代码，也在记笔记。把踩过的坑和读过的东西留在这里',
+  // 第三方链接：href 换成自己的即可。图标源文件 viewBox 各不相同
+  // （24 / 512 / 32 / 128），所以渲染时统一用固定盒子 + object-fit 保证一样大。
+  // mono 标记纯单色深色图标：它们在深色模式下会隐形，渲染时整体反色
+  links: [
+    { label: 'GitHub', href: 'https://github.com/pluchon', icon: '/icons/github.svg', mono: true },
+    { label: 'X', href: 'https://x.com/pluchon200010', icon: '/icons/x.svg', mono: false },
+    { label: 'Gmail', href: 'mailto:zlh8232@gmail.com', icon: '/icons/gmail.svg', mono: false },
+    { label: 'Outlook', href: 'mailto:zlh8232@outlook.com', icon: '/icons/outlook.svg', mono: false },
+  ],
 } as const;
+
+// 思维导图的一级分支，也是站点的内容分类。加板块往这里追加即可
+// cover 填 OSS 完整 URL，留空则渲染成占位线框
+export const branches = [
+  {
+    key: 'project',
+    label: '项目',
+    href: '/project/',
+    desc: '做过的项目与笔记',
+    cover: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/profile_website/project.webp',
+  },
+  {
+    key: 'tool',
+    label: '工具',
+    href: '/tool/',
+    desc: '对使用的工具进行整理，包含教程清单',
+    cover: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/profile_website/tool.webp',
+  },
+  {
+    key: 'explore',
+    label: '探究',
+    href: '/explore/',
+    desc: '自己奇思妙想或时代的自我研究成果展示',
+    cover: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/profile_website/explore.webp',
+  },
+  {
+    key: 'daily',
+    label: '日常',
+    href: '/daily/',
+    desc: '生活里的碎片记录',
+    cover: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/profile_website/daily.webp',
+  },
+  {
+    key: 'xiaomeng',
+    label: '小萌',
+    href: '/xiaomeng/',
+    desc: '小萌的一些资料与设计构想',
+    cover: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/profile_website/xiaomeng.webp',
+  },
+] as const;
+
+// 主题色。默认是墨色，另外三套只改强调色和底色的冷暖，线条骨架不动。
+// key 对应 <html data-palette>，具体色值在 global.css 里；
+// dot 是菜单里那个小圆点的颜色，用浅色模式下的强调色
+export const palettes = [
+  { key: 'ink', label: '默认', dot: '#c6462f' },
+  { key: 'moss', label: '淡雅绿', dot: '#2f6b46' },
+  { key: 'wood', label: '木叶棕', dot: '#96551f' },
+  { key: 'mist', label: '远山黛', dot: '#2f4d78' },
+] as const;
+
+export type PaletteKey = (typeof palettes)[number]['key'];
+
+// 每条分支在首页最多展示几篇
+export const BRANCH_LEAF_LIMIT = 5;
+
+// 首页导图一次能展开十几张封面，全拉原图太费流量，统一走 OSS 的缩略图样式。
+// 样式在 OSS 控制台「图片处理 / 样式」里新建，名字要和这里一致；
+// 列表页和详情页仍然用原图，不受这个影响
+export const OSS_THUMB_STYLE = 'thumb';

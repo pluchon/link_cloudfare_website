@@ -15,6 +15,14 @@
   --gut: clamp(1.25rem, 4vw, 3rem);
   --hair: 1px;
 
+  /* 动效：只用这四档，页面里不要写死毫秒数 */
+  --dur-1: 140ms; /* 悬停等即时反馈 */
+  --dur-2: 260ms; /* 元素入场 */
+  --dur-3: 520ms; /* 线条生长 */
+  --stagger: 45ms; /* 列表逐条延迟 */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-line: cubic-bezier(0.22, 1, 0.36, 1);
+
   /* 浅色 */
   --bg: #fcfcfa;
   --bg-elev: #ffffff;
@@ -45,13 +53,138 @@
   color-scheme: dark;
 }
 
+/* ---------- 主题色 ----------
+   默认（ink）就是上面那两套值。另外三套只换强调色和底色的冷暖，
+   线条骨架、字号、留白一律不动。
+   浅色那几条必须写成 :root:not([data-theme="dark"])，否则它们排在深色规则后面，
+   会把深色模式的底色也一起盖掉 */
+
+/* 淡雅绿：青瓷底，苔痕色的强调 */
+:root:not([data-theme="dark"])[data-palette="moss"] {
+  --bg: #f4f8f2;
+  --bg-elev: #fbfdfa;
+  --bg-sunken: #e8f0e6;
+  --fg: #16201a;
+  --fg-muted: #5c6b5f;
+  --fg-faint: #93a394;
+  --line: #d3e0cf;
+  --line-strong: #a9bfa6;
+  --accent: #2f6b46;
+  --accent-wash: rgba(47, 107, 70, 0.1);
+}
+
+:root[data-theme="dark"][data-palette="moss"] {
+  --bg: #0c1310;
+  --bg-elev: #121c16;
+  --bg-sunken: #070d0a;
+  --fg: #e4ece5;
+  --fg-muted: #93a795;
+  --fg-faint: #63756a;
+  --line: #1e2d24;
+  --line-strong: #32493a;
+  --accent: #79c496;
+  --accent-wash: rgba(121, 196, 150, 0.14);
+}
+
+/* 木叶棕：宣纸底，枯叶色的强调 */
+:root:not([data-theme="dark"])[data-palette="wood"] {
+  --bg: #faf4ea;
+  --bg-elev: #fffaf3;
+  --bg-sunken: #f2e8d8;
+  --fg: #241a10;
+  --fg-muted: #6d5c48;
+  --fg-faint: #a2907a;
+  --line: #e4d7c2;
+  --line-strong: #c7b193;
+  --accent: #96551f;
+  --accent-wash: rgba(150, 85, 31, 0.1);
+}
+
+:root[data-theme="dark"][data-palette="wood"] {
+  --bg: #16110c;
+  --bg-elev: #1f1811;
+  --bg-sunken: #0f0b07;
+  --fg: #f0e6da;
+  --fg-muted: #ab9781;
+  --fg-faint: #7a6853;
+  --line: #2d2318;
+  --line-strong: #473726;
+  --accent: #e0a15c;
+  --accent-wash: rgba(224, 161, 92, 0.14);
+}
+
+/* 远山黛：月白底，黛青色的强调 */
+:root:not([data-theme="dark"])[data-palette="mist"] {
+  --bg: #f1f4f8;
+  --bg-elev: #f9fbfd;
+  --bg-sunken: #e4eaf1;
+  --fg: #141a22;
+  --fg-muted: #57626f;
+  --fg-faint: #8b97a5;
+  --line: #d2dae4;
+  --line-strong: #a7b4c3;
+  --accent: #2f4d78;
+  --accent-wash: rgba(47, 77, 120, 0.1);
+}
+
+:root[data-theme="dark"][data-palette="mist"] {
+  --bg: #0b0f16;
+  --bg-elev: #11171f;
+  --bg-sunken: #070a10;
+  --fg: #e3e9f1;
+  --fg-muted: #93a1b3;
+  --fg-faint: #63707f;
+  --line: #1b2430;
+  --line-strong: #2d3c4e;
+  --accent: #7ba7d8;
+  --accent-wash: rgba(123, 167, 216, 0.14);
+}
+
+/* ---------- 卡片描边的光 ----------
+   首页卡片悬浮时沿边跑的那道光，一组三色。深浅两套主题共用：
+   取的都是中等亮度的饱和色，压在月白底或墨黑底上都看得见，
+   所以不需要按 data-theme 再分一遍。
+   默认（ink）留着原来那道紫粉蓝的极光，另外三套各自跟着主题的冷暖走 */
+:root {
+  --glow-1: #c084fc;
+  --glow-2: #f472b6;
+  --glow-3: #38bdf8;
+}
+
+/* 淡雅绿：草汁到湖水 */
+:root[data-palette="moss"] {
+  --glow-1: #4ade80;
+  --glow-2: #a3e635;
+  --glow-3: #2dd4bf;
+}
+
+/* 木叶棕：金黄、橙、赭红，一把秋叶 */
+:root[data-palette="wood"] {
+  --glow-1: #fbbf24;
+  --glow-2: #fb923c;
+  --glow-3: #e2725b;
+}
+
+/* 远山黛：天蓝到雾青 */
+:root[data-palette="mist"] {
+  --glow-1: #38bdf8;
+  --glow-2: #818cf8;
+  --glow-3: #22d3ee;
+}
+
 *, *::before, *::after { box-sizing: border-box; }
 
 html {
   -webkit-text-size-adjust: 100%;
   scroll-behavior: smooth;
   scroll-padding-top: 6rem;
+  /* 全站隐藏视口滚动条，滚动本身照常。
+     视口滚动条由 <html> 生成，写在 body 上没有任何效果 */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
+
+html::-webkit-scrollbar { width: 0; height: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
@@ -73,6 +206,9 @@ body {
 
 a { color: inherit; text-decoration: none; }
 
+/* 作者样式里的 display 会盖过 UA 的 [hidden]，这里补回来 */
+[hidden] { display: none !important; }
+
 img { max-width: 100%; height: auto; display: block; }
 
 ::selection { background: var(--accent); color: #fff; }
@@ -80,6 +216,72 @@ img { max-width: 100%; height: auto; display: block; }
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
+}
+
+/* ---------- 入场：线先长出来，内容再浮上来 ----------
+   全部收在 .js 下：没有 JS 时初始状态不生效，内容直接可读 */
+
+.js [data-reveal] {
+  opacity: 0;
+  transform: translateY(10px);
+  transition:
+    opacity var(--dur-2) var(--ease-out),
+    transform var(--dur-2) var(--ease-out);
+  transition-delay: calc(var(--reveal-i, 0) * var(--stagger));
+}
+
+.js [data-reveal].is-in {
+  opacity: 1;
+  transform: none;
+}
+
+/* 列表逐条延迟；第 9 条之后不再累加，避免长列表末尾等太久 */
+.js .entry-list .entry:nth-child(1) { --reveal-i: 0; }
+.js .entry-list .entry:nth-child(2) { --reveal-i: 1; }
+.js .entry-list .entry:nth-child(3) { --reveal-i: 2; }
+.js .entry-list .entry:nth-child(4) { --reveal-i: 3; }
+.js .entry-list .entry:nth-child(5) { --reveal-i: 4; }
+.js .entry-list .entry:nth-child(6) { --reveal-i: 5; }
+.js .entry-list .entry:nth-child(7) { --reveal-i: 6; }
+.js .entry-list .entry:nth-child(n + 8) { --reveal-i: 7; }
+
+@media (prefers-reduced-motion: reduce) {
+  /* 不关掉动效，只把它压到几乎察觉不到——位移全去掉，只留极短的淡入 */
+  :root {
+    --dur-1: 90ms;
+    --dur-2: 90ms;
+    --dur-3: 90ms;
+    --stagger: 0ms;
+  }
+
+  .js [data-reveal] {
+    transform: none;
+  }
+}
+
+/* ---------- 画布式页面：整屏不滚动 ---------- */
+
+body.is-canvas {
+  height: 100dvh;
+  overflow: hidden;
+}
+
+body.is-canvas > main {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+
+/* 窄屏塞不下一屏，退回正常滚动 */
+@media (max-width: 60rem) {
+  body.is-canvas {
+    height: auto;
+    overflow: visible;
+  }
+
+  body.is-canvas > main {
+    min-height: auto;
+  }
 }
 
 /* ---------- 版心 ---------- */
@@ -97,27 +299,16 @@ img { max-width: 100%; height: auto; display: block; }
 
 /* ---------- 小标签：等宽、字距拉开 ---------- */
 
-.label {
+/* 小标签：等宽、字距拉开。
+   不要叫 .label —— mermaid 等第三方渲染出来的 DOM 也用这个类名，
+   曾经把图里所有节点文字劫持成大写小字 */
+.eyebrow {
   font-family: var(--font-mono);
   font-size: 0.6875rem;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--fg-faint);
   font-weight: 500;
-}
-
-.label-rule {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  margin-bottom: 2rem;
-}
-
-.label-rule::after {
-  content: "";
-  flex: 1;
-  height: var(--hair);
-  background: var(--line);
 }
 
 /* ---------- 顶栏 ---------- */
@@ -139,6 +330,9 @@ img { max-width: 100%; height: auto; display: block; }
 }
 
 .brand {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
   font-family: var(--font-serif);
   font-size: 1.0625rem;
   font-weight: 600;
@@ -147,9 +341,13 @@ img { max-width: 100%; height: auto; display: block; }
 }
 
 .brand__mark {
-  color: var(--accent);
-  margin-right: 0.4rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+  transition: transform var(--dur-2) var(--ease-out);
 }
+
+.brand:hover .brand__mark { transform: scale(1.08) rotate(-4deg); }
 
 .site-nav {
   margin-left: auto;
@@ -160,10 +358,12 @@ img { max-width: 100%; height: auto; display: block; }
 
 .site-nav a {
   position: relative;
+  /* 导航项自身绝不折行：宁可整条挤，也不要「文/章」劈成两行 */
+  white-space: nowrap;
   padding: 0.4rem 0.75rem;
   font-size: 0.875rem;
   color: var(--fg-muted);
-  transition: color 0.18s ease;
+  transition: color var(--dur-1) var(--ease-out);
 }
 
 .site-nav a::after {
@@ -176,7 +376,7 @@ img { max-width: 100%; height: auto; display: block; }
   background: var(--accent);
   transform: scaleX(0);
   transform-origin: left;
-  transition: transform 0.22s ease;
+  transition: transform var(--dur-1) var(--ease-out);
 }
 
 .site-nav a:hover { color: var(--fg); }
@@ -184,41 +384,177 @@ img { max-width: 100%; height: auto; display: block; }
 .site-nav a[aria-current="page"]::after { transform: scaleX(1); }
 .site-nav a[aria-current="page"] { color: var(--fg); }
 
+/* 深浅切换和主题色是一组工具，和左边的导航拉开距离，中间一道发丝线隔开 */
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+  margin-left: 1rem;
+  padding-left: 0.85rem;
+  border-left: var(--hair) solid var(--line);
+}
+
 .icon-btn {
   display: grid;
   place-items: center;
   width: 2.25rem;
   height: 2.25rem;
-  margin-left: 0.5rem;
-  border: var(--hair) solid var(--line);
+  padding: 0;
+  border: 0;
   background: transparent;
   color: var(--fg-muted);
   cursor: pointer;
-  transition: border-color 0.18s ease, color 0.18s ease;
+  transition: color var(--dur-1) var(--ease-out), transform var(--dur-2) var(--ease-out);
 }
 
-.icon-btn:hover { border-color: var(--line-strong); color: var(--fg); }
-.icon-btn svg { width: 1rem; height: 1rem; }
+.icon-btn:hover { color: var(--accent); }
+
+.icon-btn svg {
+  width: 1.0625rem;
+  height: 1.0625rem;
+  transition: transform 780ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.icon-btn:hover svg { transform: rotate(15deg); }
+
+/* 点击那一下图标转半圈再回来 */
+.icon-btn[data-spin='1'] svg { transform: rotate(180deg) scale(0.82); }
 :root[data-theme="dark"] .icon-sun { display: none; }
 :root:not([data-theme="dark"]) .icon-moon { display: none; }
 
-/* 移动端导航折叠 */
-.nav-toggle { display: none; }
+/* ---------- 主题色菜单 ---------- */
+
+.palette {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+/* 菜单顶上的小尖角，指着按钮 */
+.palette__caret {
+  position: absolute;
+  top: calc(-0.35rem - var(--hair));
+  right: 0.85rem;
+  width: 0.7rem;
+  height: 0.7rem;
+  background: var(--bg-elev);
+  border-top: var(--hair) solid var(--line);
+  border-left: var(--hair) solid var(--line);
+  transform: rotate(45deg);
+}
+
+.palette__menu {
+  position: absolute;
+  top: calc(100% + 0.6rem);
+  right: 0;
+  z-index: 60;
+  min-width: 8.5rem;
+  padding: 0.35rem;
+  display: grid;
+  gap: 0.15rem;
+  background: var(--bg-elev);
+  border: var(--hair) solid var(--line);
+  /* 和顶栏一样，只用线，不加阴影 */
+  animation: nn-palette-in var(--dur-2) var(--ease-out);
+}
+
+@keyframes nn-palette-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+.palette__item {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  border: 0;
+  background: transparent;
+  color: var(--fg-muted);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+}
+
+.palette__item:hover { background: var(--bg-sunken); color: var(--fg); }
+
+.palette__item[aria-checked='true'] { color: var(--accent); }
+
+/* 选中的那一行最右侧打一个勾 */
+.palette__name { flex: 1; }
+
+.palette__tick {
+  width: 0.85rem;
+  height: 0.85rem;
+  flex: none;
+  opacity: 0;
+}
+
+.palette__item[aria-checked='true'] .palette__tick { opacity: 1; }
+
+.palette__dot {
+  width: 0.7rem;
+  height: 0.7rem;
+  flex: none;
+  border: var(--hair) solid var(--line-strong);
+  background: var(--dot, var(--accent));
+}
+
+/* 窄屏站名换短名。四个链接做抽屉不划算，缩站名就能全部留在一行 */
+.brand__short { display: none; }
 
 @media (max-width: 40rem) {
-  .site-nav a { padding: 0.4rem 0.5rem; font-size: 0.8125rem; }
+  .site-header__inner { gap: 0.75rem; }
   .brand { font-size: 0.9375rem; }
+  .brand__full { display: none; }
+  .brand__short { display: inline; }
+
+  .site-nav { gap: 0; }
+  .site-nav a { padding: 0.4rem 0.35rem; font-size: 0.8125rem; }
+  /* 下划线要跟着改后的内边距收，否则会伸到文字外面 */
+  .site-nav a::after { left: 0.35rem; right: 0.35rem; }
+
+  .icon-btn { margin-left: 0.15rem; }
+}
+
+/* 360px 以下再挤一档，保证五个导航项不换行 */
+@media (max-width: 22.5rem) {
+  .site-nav a { padding: 0.4rem 0.2rem; font-size: 0.78125rem; }
+  .site-nav a::after { left: 0.2rem; right: 0.2rem; }
+  .icon-btn { width: 2rem; margin-left: 0; }
 }
 
 /* ---------- 页脚 ---------- */
 
 .site-footer {
+  position: relative;
   margin-top: auto;
   border-top: var(--hair) solid var(--line);
   padding-block: 2.5rem 3rem;
   color: var(--fg-faint);
   font-size: 0.8125rem;
 }
+
+/* 页脚的细斜纹：只有一层极淡的 45° 条纹，向下逐渐化开 */
+.site-footer::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    45deg,
+    var(--line) 0 1px,
+    transparent 1px 7px
+  );
+  opacity: 0.45;
+  mask-image: linear-gradient(to bottom, transparent, #000 55%, #000);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 55%, #000);
+}
+
+.site-footer__inner { position: relative; }
 
 .site-footer__inner {
   display: flex;
@@ -231,21 +567,547 @@ img { max-width: 100%; height: auto; display: block; }
 .site-footer a { color: var(--fg-muted); }
 .site-footer a:hover { color: var(--accent); }
 
-/* ---------- 条目列表：靠发丝线分隔 ---------- */
+.footer-note { color: var(--fg-muted); }
+
+/* ---------- 深浅切换：幕布上的一幅线条画 ----------
+   幕布先淡入盖满，完全不透明之后才切主题，画播完，幕布淡出露出新主题。
+   切主题那一刻页面被整个挡住，不存在「覆盖层和页面颜色对不上」的帧。
+   幕布进场时用「切换前」的底色，和原页面几乎同色，像是页面自己慢慢空了出来；
+   随后底色渐变成「切换后」的底色，整幅画都画在新底色上，幕布淡出时两边已经对齐。
+
+   图层从后往前：sky（云、雁、银河、星）→ icon（日月）→ terrain（群山 / 湖面）
+   → ground（近处的草）。terrain 不透明并填了幕布底色，所以日月是真的从它背后升起来的。
+
+   时间轴（毫秒）：
+   0     幕布淡入，底色开始由旧变新
+   ~240  幕布淡入结束，切主题
+   300   群山 / 湖岸起笔（底色这时已经基本到位），960 收笔
+   960   日月从地平线后面升起
+   2380  升到位：白天长出光线并慢慢转，夜里星星冒出来、流星开始划
+   3000  收笔：线条原路收回，日月淡出
+   3400  幕布淡出
+   3900  移除 */
+
+.theme-scene {
+  --scene-bg: #000;
+  --scene-ink: #ececec;
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  overflow: hidden;
+  background: var(--scene-bg);
+  color: var(--scene-ink);
+  opacity: 0;
+  /* 切换期间什么都不能点，也不能滑：手机上下拉不触发刷新、不回弹 */
+  cursor: default;
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 240ms cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+.theme-scene[data-mode='night'] {
+  --scene-bg: #fff;
+  --scene-ink: #1c1c1e;
+}
+
+/* 幕布先换底色：一进场就从「切换前」的底色渐变到「切换后」的底色，
+   线条颜色跟着反过来。整幅画是画在新底色上的，幕布淡出时两边颜色已经对齐。
+   自定义属性得注册成 <color> 才能插值，浏览器不支持 @property 时退化成中途跳一次色。
+   380ms 结束，比最早起笔的那根草（300ms）稍晚一点，不会出现底色和线条撞成一片灰的帧 */
+@property --scene-bg {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #000;
+}
+
+@property --scene-ink {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #ececec;
+}
+
+.theme-scene {
+  animation: nn-tint-day 380ms cubic-bezier(0.33, 1, 0.68, 1) both;
+}
+
+.theme-scene[data-mode='night'] {
+  animation-name: nn-tint-night;
+}
+
+@keyframes nn-tint-day {
+  from { --scene-bg: #000; --scene-ink: #ececec; }
+  to { --scene-bg: #fff; --scene-ink: #1c1c1e; }
+}
+
+@keyframes nn-tint-night {
+  from { --scene-bg: #fff; --scene-ink: #1c1c1e; }
+  to { --scene-bg: #000; --scene-ink: #ececec; }
+}
+
+.theme-scene[data-open='1'] { opacity: 1; }
+
+.theme-scene[data-leaving='1'] {
+  opacity: 0;
+  transition-duration: 460ms;
+  transition-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* ---------- 日月：从地平线后面升起 ----------
+   --rise-y 由脚本按地平线的高度算好 */
+
+.theme-scene__icon {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 1;
+  width: min(66vw, 280px);
+  height: auto;
+  overflow: visible;
+  transform: translate(-50%, -50%);
+  /* 等群山 / 湖面画完（最后一道 960ms 收笔）再升起，
+     否则日月会从还没画出来的山那里冒出来。呼吸接在升到位的那一刻 */
+  animation:
+    nn-rise 1420ms cubic-bezier(0.33, 1, 0.68, 1) 960ms both,
+    nn-icon-breathe 1500ms cubic-bezier(0.33, 1, 0.68, 1) 2380ms forwards;
+}
+
+/* 夜里月亮抬高一点，别压在湖的水平线上 */
+.theme-scene[data-mode='night'] .theme-scene__icon { top: 42%; }
+
+@keyframes nn-rise {
+  from { transform: translate(-50%, calc(-50% + var(--rise-y, 240px))) scale(0.94); }
+  to { transform: translate(-50%, -50%) scale(0.94); }
+}
+
+@keyframes nn-icon-breathe {
+  from { transform: translate(-50%, -50%) scale(0.94); }
+  to { transform: translate(-50%, -50%) scale(1.03); }
+}
+
+/* 日月本体不画线，它是升上来的整个形状。
+   内部填幕布底色：银河从月亮背后穿过去时，月亮里面要挡住，外面照常看得见 */
+.theme-scene__orb {
+  fill: var(--scene-bg);
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.theme-scene[data-retract='1'] .theme-scene__orb,
+.theme-scene[data-retract='1'] .theme-scene__star {
+  animation: nn-fade-out 460ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
+@keyframes nn-fade-out {
+  to { opacity: 0; }
+}
+
+/* ---------- 画线 ----------
+   描边都用 pathLength="1"，画线时 offset 从满走到 0，收笔再走回去。
+   dash 写 1.04 而不是 1：写 1 的话虚线正好在终点结束，闭合路径的起点和终点
+   是两个「线帽」而不是一个拐角，接口会留一道缝。多给 4% 盖过接口 */
+
+.theme-scene .draw {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1.04;
+  stroke-dashoffset: 1.04;
+  opacity: 0;
+  animation: nn-draw var(--dur, 900ms) cubic-bezier(0.65, 0, 0.35, 1) var(--delay, 0ms) forwards;
+}
+
+@keyframes nn-draw {
+  0% { stroke-dashoffset: 1.04; opacity: 0; }
+  12% { opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 1; }
+}
+
+.theme-scene[data-retract='1'] .theme-scene__icon .draw {
+  animation: nn-undraw 480ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
+@keyframes nn-undraw {
+  0% { stroke-dashoffset: 0; opacity: 1; }
+  85% { opacity: 1; }
+  100% { stroke-dashoffset: 1.04; opacity: 0; }
+}
+
+/* ---------- 白天 ---------- */
+
+/* 太阳和光线都不画线：整个太阳是升上来的，光线只是跟着淡入。
+   画线动画留给云、山、水面这些景物 */
+.theme-scene__ray {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  opacity: 0;
+  animation: nn-ray-in 700ms ease-out var(--delay, 0ms) forwards;
+}
+
+@keyframes nn-ray-in {
+  to { opacity: 1; }
+}
+
+/* 光线一开始很短（光弱），随着太阳升起慢慢变长（光强），到位之后才开始转 */
+.theme-scene__rays {
+  transform-box: view-box;
+  transform-origin: 100px 100px;
+  animation:
+    nn-rays-grow 1100ms cubic-bezier(0.33, 1, 0.68, 1) 1900ms both,
+    nn-rays-turn 1600ms cubic-bezier(0.37, 0, 0.63, 1) 2500ms both;
+}
+
+@keyframes nn-rays-grow {
+  from { transform: scale(0.72); }
+  to { transform: scale(1); }
+}
+
+@keyframes nn-rays-turn {
+  from { transform: scale(1) rotate(-8deg); }
+  to { transform: scale(1) rotate(32deg); }
+}
+
+/* 云：画完之后由灰转白，再慢慢飘。
+   漂移要等这朵云画完（--drift-delay 是「起笔时间 + 画线时长」），
+   否则线还没画完就在动，看着像画歪了。
+   stroke-opacity 是继承属性，写在这层 <g> 上，里面的路径跟着变 */
+.theme-scene__cloud {
+  stroke-opacity: 0.35;
+  animation:
+    nn-cloud-drift 2600ms cubic-bezier(0.37, 0, 0.63, 1) var(--drift-delay, 2000ms) forwards,
+    nn-cloud-bright 1600ms cubic-bezier(0.33, 1, 0.68, 1) 400ms forwards;
+}
+
+@keyframes nn-cloud-drift {
+  from { transform: translateX(0); }
+  to { transform: translateX(var(--drift, 8px)); }
+}
+
+@keyframes nn-cloud-bright {
+  from { stroke-opacity: 0.35; }
+  to { stroke-opacity: 1; }
+}
+
+/* 一行大雁往右上方飞远，越飞越小 */
+.theme-scene__flock {
+  animation: nn-flock-away 3400ms cubic-bezier(0.37, 0, 0.63, 1) 1500ms both;
+}
+
+@keyframes nn-flock-away {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(70px, -46px) scale(0.5); }
+}
+
+.theme-scene__bird {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation:
+    nn-bird-in 500ms ease-out var(--delay, 0ms) forwards,
+    nn-bird-flap 620ms ease-in-out var(--delay, 0ms) infinite alternate;
+}
+
+@keyframes nn-bird-in {
+  to { opacity: 0.85; }
+}
+
+@keyframes nn-bird-flap {
+  from { transform: scaleY(1); }
+  to { transform: scaleY(0.4); }
+}
+
+/* ---------- 夜里 ---------- */
+
+/* 星星：淡入并从小长大，之后缓慢地明暗交替 */
+.theme-scene__star {
+  fill: currentColor;
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation:
+    nn-star-in 700ms cubic-bezier(0.33, 1, 0.68, 1) var(--delay, 0ms) forwards,
+    nn-star-twinkle 2600ms ease-in-out calc(var(--delay, 0ms) + 700ms) infinite;
+}
+
+@keyframes nn-star-in {
+  from { opacity: 0; transform: scale(0.2) rotate(-45deg); }
+  to { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
+@keyframes nn-star-twinkle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+/* 流星：从左下往右上缓缓划过。尾巴的渐变由 #nn-meteor-trail 提供；
+   SVG 元素上 transform 的 px 就是画布坐标单位 */
+.theme-scene__meteor {
+  stroke: url(#nn-meteor-trail);
+  stroke-width: 1;
+  stroke-linecap: round;
+  opacity: 0;
+  animation: nn-meteor var(--dur, 2200ms) cubic-bezier(0.33, 0, 0.67, 1) var(--delay, 0ms) forwards;
+}
+
+@keyframes nn-meteor {
+  0% { opacity: 0; transform: translate(0, 0); }
+  25% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--run, 46px), calc(-1 * var(--run, 46px))); }
+}
+
+/* 银河：一条斜挂的星带，靠几百个小点堆出来。
+   每个点自己的亮度写在 --o 上，越靠近带子中心越亮 */
+.theme-scene__dust {
+  fill: currentColor;
+  opacity: 0;
+  animation: nn-dust-in 900ms ease-out var(--delay, 0ms) forwards;
+}
+
+@keyframes nn-dust-in {
+  to { opacity: var(--o, 0.6); }
+}
+
+/* 荷叶：一个填了底色的椭圆，淡入；缺口那一笔由旁边的 .draw 画 */
+.theme-scene__pad {
+  stroke: currentColor;
+  stroke-width: 1;
+  opacity: 0;
+  animation: nn-pad-in 800ms cubic-bezier(0.33, 1, 0.68, 1) var(--delay, 0ms) forwards;
+}
+
+@keyframes nn-pad-in {
+  to { opacity: 1; }
+}
+
+/* ---------- 天空层与中景层 ---------- */
+
+.theme-scene__sky {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.62;
+}
+
+/* 中景不透明：群山和湖面都填幕布底色，近的盖住远的，也把日月挡在身后 */
+.theme-scene__terrain {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+}
+
+/* 必须比 .theme-scene .draw 的 fill: none 更具体，否则填充被它盖掉，
+   山脊就挡不住后面的山，湖面也挡不住天上的东西 */
+.theme-scene .theme-scene__ridge,
+.theme-scene .theme-scene__water,
+.theme-scene .theme-scene__pad {
+  fill: var(--scene-bg);
+}
+
+/* 山脊的填色从第一帧就在（和幕布同色，看不出来），只有描边跟着画线动画显影。
+   要是整块 opacity 从 0 起，起笔前那几十毫秒山是全透明的，
+   藏在山后面的太阳会先露一下脸。浓淡写在 --ink 上，关键帧里才能引用 */
+.theme-scene__terrain .theme-scene__ridge.draw {
+  opacity: 1;
+  stroke-opacity: 0;
+  animation-name: nn-draw-solid;
+}
+
+@keyframes nn-draw-solid {
+  0% { stroke-dashoffset: 1.04; stroke-opacity: 0; }
+  12% { stroke-opacity: var(--ink, 1); }
+  100% { stroke-dashoffset: 0; stroke-opacity: var(--ink, 1); }
+}
+
+/* 只有没被缩放过的元素才用 non-scaling-stroke：
+   它和 pathLength 的虚线一起用时，浏览器按缩放前的长度算虚线、按缩放后的长度画线，
+   两边对不上，画线动画会停在半路——云（外层有 scale）就是这么卡住的。
+   云的线宽由脚本按各自的缩放倒算，不需要这条 */
+.theme-scene__terrain .draw {
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.theme-scene__sky .draw {
+  stroke-width: 1;
+}
+
+/* ---------- 近处的草地 ----------
+   viewBox 的宽度由脚本按屏幕比例算，所以手机和电脑上草的粗细高矮一致，
+   只是多少不同 */
+
+.theme-scene__ground {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  z-index: 3;
+  width: 100%;
+  height: var(--ground-h, 18vh);
+  overflow: visible;
+}
+
+.theme-scene__ground .draw {
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.theme-scene__blade {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+/* 草叶摇摆和画线是两个属性，互不干扰 */
+.theme-scene__blade.draw {
+  animation:
+    nn-draw var(--dur, 700ms) cubic-bezier(0.33, 1, 0.68, 1) var(--delay, 0ms) forwards,
+    nn-sway var(--sway, 3200ms) cubic-bezier(0.37, 0, 0.63, 1) var(--delay, 0ms) infinite alternate;
+}
+
+@keyframes nn-sway {
+  from { transform: rotate(-3deg); }
+  to { transform: rotate(3deg); }
+}
+
+/* 草里的小花：花茎自己画线，花瓣等茎画完再张开，整朵跟着草一起摇 */
+.theme-scene__flower {
+  animation: nn-sway var(--sway, 3200ms) cubic-bezier(0.37, 0, 0.63, 1) var(--delay, 0ms) infinite alternate;
+}
+
+.theme-scene__petals {
+  fill: var(--scene-bg);
+  stroke: currentColor;
+  stroke-width: 1;
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: nn-petals-in 520ms cubic-bezier(0.34, 1.56, 0.64, 1) var(--delay, 0ms) forwards;
+}
+
+@keyframes nn-petals-in {
+  from { opacity: 0; transform: scale(0.2); }
+  to { opacity: 0.9; transform: scale(1); }
+}
+
+/* 萤火虫：草叶上方的小光点，慢慢漂，忽明忽暗 */
+.theme-scene__firefly {
+  fill: currentColor;
+  opacity: 0;
+  animation:
+    nn-firefly-in 600ms ease-out var(--delay, 0ms) forwards,
+    nn-firefly-float var(--float, 2600ms) cubic-bezier(0.37, 0, 0.63, 1) var(--delay, 0ms) infinite alternate,
+    nn-firefly-glow var(--glow, 1400ms) ease-in-out calc(var(--delay, 0ms) + 600ms) infinite alternate;
+}
+
+@keyframes nn-firefly-in {
+  to { opacity: 0.9; }
+}
+
+@keyframes nn-firefly-float {
+  from { transform: translate(0, 0); }
+  to { transform: translate(var(--dx, 6px), var(--dy, -10px)); }
+}
+
+@keyframes nn-firefly-glow {
+  from { opacity: 0.9; }
+  to { opacity: 0.2; }
+}
+
+/* 白天草上的小飞虫：和萤火虫同一套飘动，但它是两笔小翅膀 */
+.theme-scene__bug path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-linecap: round;
+}
+
+/* ---------- 连线上的流动光点 ---------- */
+
+@keyframes nn-wire-flow {
+  to { stroke-dashoffset: calc(-1 * var(--wire-len, 100px)); }
+}
+
+/* ---------- 封面占位：还没填 OSS 图时用它，不放破图 ---------- */
+
+.cover-ph {
+  display: grid;
+  place-items: center;
+  background-image: radial-gradient(var(--line) 1px, transparent 1px);
+  background-size: 8px 8px;
+  color: var(--fg-faint);
+}
+
+/* ---------- 条目列表：左封面右内容 ---------- */
 
 .entry-list { border-top: var(--hair) solid var(--line); }
 
 .entry {
   display: grid;
-  grid-template-columns: 4.5rem 1fr auto;
-  gap: 0 1.5rem;
-  align-items: baseline;
+  grid-template-columns: 14rem minmax(0, 1fr);
+  gap: 0 1.75rem;
+  align-items: center;
   padding: 1.5rem 0.75rem 1.5rem 0;
   border-bottom: var(--hair) solid var(--line);
   position: relative;
-  transition: background 0.18s ease, padding-left 0.18s ease;
+  transition: background var(--dur-1) var(--ease-out);
 }
 
+/* 封面外面套一层，才能在里面做扫光而不溢出 */
+.entry__cover-wrap {
+  position: relative;
+  width: 14rem;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: var(--hair) solid var(--line);
+}
+
+.entry__cover {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.entry__cover.cover-ph {
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  letter-spacing: 0.14em;
+}
+
+/* 悬停时一道斜光扫过封面 */
+.entry__cover-wrap::after {
+  content: "";
+  position: absolute;
+  top: -20%;
+  left: -70%;
+  width: 45%;
+  height: 140%;
+  background: linear-gradient(
+    100deg,
+    transparent,
+    color-mix(in srgb, var(--fg) 12%, transparent),
+    transparent
+  );
+  transform: skewX(-18deg);
+  transition: left 700ms var(--ease-out);
+  pointer-events: none;
+}
+
+.entry:hover .entry__cover-wrap::after { left: 125%; }
+
+/* 悬停时左侧朱红竖线自上而下长出来 */
 .entry::before {
   content: "";
   position: absolute;
@@ -255,13 +1117,24 @@ img { max-width: 100%; height: auto; display: block; }
   width: 2px;
   background: var(--accent);
   transform: scaleY(0);
-  transition: transform 0.2s ease;
+  transform-origin: top;
+  transition: transform var(--dur-2) var(--ease-line);
 }
 
-.entry:hover { background: var(--accent-wash); padding-left: 1rem; }
+.entry:hover { background: var(--accent-wash); }
 .entry:hover::before { transform: scaleY(1); }
 
+/* 内容整体右移用 transform，避免 padding 动画每帧触发重排 */
+.entry > *:not(.entry__hit) {
+  transition: transform var(--dur-2) var(--ease-out);
+}
+
+.entry:hover > *:not(.entry__hit) { transform: translateX(0.75rem); }
+
 .entry__date {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
   font-family: var(--font-mono);
   font-size: 0.75rem;
   color: var(--fg-faint);
@@ -270,10 +1143,10 @@ img { max-width: 100%; height: auto; display: block; }
 
 .entry__title {
   font-family: var(--font-serif);
-  font-size: 1.125rem;
+  font-size: 1.1875rem;
   font-weight: 600;
   line-height: 1.5;
-  margin: 0;
+  margin: 0.5rem 0 0;
 }
 
 .entry:hover .entry__title { color: var(--accent); }
@@ -289,24 +1162,23 @@ img { max-width: 100%; height: auto; display: block; }
   overflow: hidden;
 }
 
-.entry__meta {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  color: var(--fg-faint);
-  letter-spacing: 0.06em;
-  white-space: nowrap;
+@media (max-width: 56rem) {
+  .entry {
+    grid-template-columns: 10rem minmax(0, 1fr);
+    gap: 0 1.25rem;
+  }
+
+  .entry__cover-wrap { width: 10rem; }
 }
 
-@media (max-width: 44rem) {
+@media (max-width: 40rem) {
   .entry {
-    grid-template-columns: 1fr;
-    gap: 0.35rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.85rem;
     padding-block: 1.25rem;
   }
-  .entry__meta { order: 3; }
+
+  .entry__cover-wrap { width: 100%; }
 }
 
 /* ---------- 标签 ---------- */
@@ -319,12 +1191,74 @@ img { max-width: 100%; height: auto; display: block; }
   font-size: 0.6875rem;
   letter-spacing: 0.05em;
   color: var(--fg-muted);
-  transition: border-color 0.18s ease, color 0.18s ease;
+  transition: border-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
 }
 
 a.tag:hover { border-color: var(--accent); color: var(--accent); }
 
 .tag-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+/* 点开看大图。正文里的图和 mermaid 图都限了高，缩小之后靠这层看细节 */
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 2rem 2rem 3.5rem;
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  cursor: zoom-out;
+  opacity: 0;
+  transition: opacity var(--dur-2) var(--ease-out);
+}
+
+.lightbox[data-open='1'] { opacity: 1; }
+
+/* 尺寸只能按视口算：栅格单元的高度是内容撑出来的，
+   写 max-height: 100% 等于没限制，大图会从屏幕上下溢出去 */
+.lightbox img {
+  max-width: calc(100vw - 4rem);
+  max-height: calc(100vh - 5.5rem);
+  max-height: calc(100dvh - 5.5rem);
+  width: auto;
+  height: auto;
+  border: var(--hair) solid var(--line);
+  background: var(--bg-sunken);
+}
+
+/* mermaid 的 SVG 是矢量的，放大不会糊，所以按视口尽量放大。
+   具体尺寸由脚本按 viewBox 的比例算好写进行内样式：
+   这里写 width/height: 100% 的话，扁长的图会摊在一块竖着的大底板中间，很难看 */
+.lightbox svg {
+  padding: 1.5rem;
+  border: var(--hair) solid var(--line);
+  background: var(--bg-sunken);
+}
+
+.lightbox__hint {
+  position: fixed;
+  bottom: 1.5rem;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.08em;
+  color: var(--fg-faint);
+}
+
+/* 24 小时内的新内容标记，是否显示由 BaseLayout 里的脚本按访问时刻决定。
+   沿用全站的发丝线，不做色块填充 */
+.new-badge {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 0.5625rem;
+  letter-spacing: 0.12em;
+  line-height: 1;
+  padding: 0.2rem 0.3rem 0.15rem;
+  color: var(--accent);
+  border: var(--hair) solid currentColor;
+}
 
 /* ---------- 通用按钮 / 文字链 ---------- */
 
@@ -336,7 +1270,7 @@ a.tag:hover { border-color: var(--accent); color: var(--accent); }
   color: var(--fg-muted);
   border-bottom: var(--hair) solid var(--line-strong);
   padding-bottom: 0.15rem;
-  transition: color 0.18s ease, border-color 0.18s ease;
+  transition: color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out);
 }
 
 .text-link:hover { color: var(--accent); border-color: var(--accent); }
