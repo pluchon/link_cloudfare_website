@@ -8,13 +8,16 @@ export const GET: APIRoute = async () => {
 
   const urls: { loc: string; lastmod?: Date }[] = [
     { loc: '/' },
-    { loc: '/blog/' },
-    { loc: '/library/' },
+    { loc: '/project/' },
+    { loc: '/tool/' },
+    { loc: '/explore/' },
+    { loc: '/daily/' },
+    { loc: '/xiaomeng/' },
     { loc: '/tags/' },
     { loc: '/about/' },
     ...all.map(({ kind, entry }) => ({
       loc: entryHref(kind, entry.data.slug),
-      lastmod: entry.data.updatedAt ?? entry.data.publishedAt,
+      lastmod: entry.data.publishedAt,
     })),
     ...tags.map(({ tag }) => ({ loc: `/tags/${encodeURIComponent(tag)}/` })),
   ];
@@ -25,7 +28,8 @@ export const GET: APIRoute = async () => {
     ...urls.map((item) =>
       [
         '  <url>',
-        `    <loc>${new URL(item.loc, site.url).href}</loc>`,
+        // 文件名里带 & 的文章，地址里也会有 &，不转义整份 XML 就解析不了
+        `    <loc>${new URL(item.loc, site.url).href.replace(/&/g, '&amp;')}</loc>`,
         item.lastmod ? `    <lastmod>${item.lastmod.toISOString()}</lastmod>` : '',
         '  </url>',
       ]

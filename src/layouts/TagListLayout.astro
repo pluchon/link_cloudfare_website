@@ -1,0 +1,528 @@
+---
+// 标签总览：做成一本按字母查的索引。左边是热度榜（最常用的几个，带一根按篇数伸缩的细线），
+// 右边按首字母分组（每组一行、单列往下排），中文按拼音首字母归进同一套 A–Z。
+// 标签一共几十个，一页放得下，所以不再分页（老的 /tags/page/N/ 由中间件 301 回来）
+import BaseLayout from './BaseLayout.astro';
+import PageBackdrop from '../components/PageBackdrop.astro';
+import { pageBackdrops } from '../config/site';
+import KindIcon from '../components/KindIcon.astro';
+
+interface Props {
+  tags: { tag: string; count: number }[];
+  totalEntries: number;
+}
+
+const { tags, totalEntries } = Astro.props;
+
+// 拼音首字母：拼音排序规则下，每个字母取一个最靠前的汉字当分界（I、U、V 没有汉字打头），
+// 一个字落在哪两个分界之间，首字母就是哪个。Node 自带完整 ICU，构建时算好
+const collator = new Intl.Collator('zh-Hans-CN-u-co-pinyin');
+const BOUNDS = '阿八嚓哒妸发旮哈讥咔垃妈拏噢妑七呥扨它穵夕丫帀';
+const BOUND_LETTERS = 'ABCDEFGHJKLMNOPQRSTWXYZ';
+
+function initial(tag: string): string {
+  const ch = tag.trim().charAt(0);
+  if (/[a-z]/i.test(ch)) return ch.toUpperCase();
+  if (!/[一-鿿]/.test(ch)) return '#';
+  let letter = '#';
+  for (let i = 0; i < BOUNDS.length; i++) {
+    if (collator.compare(BOUNDS[i], ch) > 0) break;
+    letter = BOUND_LETTERS[i];
+  }
+  return letter;
+}
+
+const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', '#'];
+const groups = LETTERS.map((letter) => ({
+  letter,
+  items: tags.filter((t) => initial(t.tag) === letter).sort((a, b) => collator.compare(a.tag, b.tag)),
+})).filter((group) => group.items.length > 0);
+
+// 热度榜：最常用的 10 个；细线长度按篇数占第一名的比例
+const top = tags.slice(0, 10);
+const topMax = top[0]?.count ?? 1;
+
+const tagHref = (tag: string) => `/tags/${encodeURIComponent(tag)}/`;
+const anchor = (letter: string) => (letter === '#' ? 'tag-other' : `tag-${letter}`);
+---
+
+<BaseLayout title="标签" description="按话题浏览全部内容。">
+  <!-- 插画里的人物正好压在左栏热度榜下面，淡一档 -->
+  <PageBackdrop art={pageBackdrops.tags} quiet />
+
+  <section class="wrap head">
+    <div class="head__row" data-reveal>
+      <h1 class="head__title"><KindIcon name="tags" class="head__icon" />标签</h1>
+      <p class="head__meta">共 {tags.length} 个话题，{totalEntries} 篇内容</p>
+    </div>
+  </section>
+
+  {
+    tags.length > 0 ? (
+      <section class="wrap body" data-tag-index>
+        <aside class="hot" data-reveal style="--reveal-i: 1">
+          <h2 class="hot__title"><KindIcon name="hot" class="hot__icon" />常用 Top{top.length}</h2>
+          <ol class="hot__list">
+            {top.map(({ tag, count }, i) => (
+              <li>
+                <a class="hot__item" href={tagHref(tag)} title={tag}>
+                  <span class="hot__rank">{String(i + 1).padStart(2, '0')}</span>
+                  <span class="hot__name">{tag}</span>
+                  <span class="hot__count">{count}</span>
+                  <span class="hot__bar" style={`--w: ${((count / topMax) * 100).toFixed(1)}%`} aria-hidden="true" />
+                </a>
+              </li>
+            ))}
+          </ol>
+        </aside>
+
+        <div class="dict">
+          <div class="dict__tools" data-reveal style="--reveal-i: 2">
+            <label class="filter">
+              <svg class="filter__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"></circle>
+                <path d="M20 20l-3.5-3.5" stroke-linecap="round"></path>
+              </svg>
+              <input
+                class="filter__input"
+                type="search"
+                placeholder="筛选标签"
+                aria-label="筛选标签"
+                autocomplete="off"
+                data-tag-filter
+              />
+              <span class="filter__count" data-tag-count aria-live="polite"></span>
+            </label>
+
+          </div>
+
+          <div class="dict__groups">
+          {groups.map((group, i) => (
+            <section class="dict__group" id={anchor(group.letter)} data-group={group.letter} data-reveal style={`--reveal-i: ${Math.min(i + 3, 9)}`}>
+              <h2 class="dict__letter">{group.letter}</h2>
+              <ul class="dict__tags">
+                {group.items.map(({ tag, count }) => (
+                  <li data-tag={tag.toLowerCase()}>
+                    <a class="chip" href={tagHref(tag)}>
+                      <span class="chip__name">{tag}</span>
+                      <span class="chip__count">{count}</span>
+                    </a>
+                  </li>
+                ))}
+                <li data-more hidden>
+                  <button class="chip chip--more" type="button">更多...</button>
+                </li>
+              </ul>
+            </section>
+          ))}
+          </div>
+
+          <p class="empty" data-tag-empty hidden>没有匹配的标签。</p>
+        </div>
+      </section>
+    ) : (
+      <section class="wrap body">
+        <p class="empty-state">这里还空着...</p>
+      </section>
+    )
+  }
+</BaseLayout>
+
+<style>
+  /* 背景是 fixed 的，内容层要抬上来 */
+  .head,
+  .body {
+    position: relative;
+    z-index: 1;
+  }
+
+  .head {
+    padding-block: 2rem 1.5rem;
+  }
+
+  /* 标题在左，统计贴到同一行的最右侧 */
+  .head__row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: clamp(1.5rem, 4vw, 3rem);
+    padding-bottom: 1.25rem;
+    border-bottom: var(--hair) solid var(--line);
+  }
+
+  .head__title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-family: var(--font-serif);
+    font-size: clamp(1.75rem, 5vw, 2.5rem);
+    font-weight: 600;
+    margin: 0;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+
+  .head__title :global(.head__icon) {
+    font-size: 0.8em;
+    color: var(--fg-muted);
+  }
+
+  .head__meta {
+    margin: 0;
+    color: var(--fg-muted);
+    font-size: 0.9375rem;
+    text-align: right;
+  }
+
+  /* 左栏热度榜、右栏字母索引；热度榜滚动时钉在顶栏下面 */
+  .body {
+    display: grid;
+    grid-template-columns: 15rem minmax(0, 1fr);
+    align-items: start;
+    gap: clamp(2rem, 4vw, 3.5rem);
+    padding-bottom: 4rem;
+  }
+
+  .empty-state {
+    display: grid;
+    place-content: center;
+    min-height: 45vh;
+    margin: 0;
+    color: var(--fg-faint);
+    font-size: 0.9375rem;
+  }
+
+  /* ---------- 热度榜 ---------- */
+
+  .hot {
+    position: sticky;
+    top: 5rem;
+  }
+
+  .hot__title {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0 0 0.75rem;
+    font-family: var(--font-serif);
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  .hot__title :global(.hot__icon) {
+    font-size: 1.15em;
+    color: var(--fg-muted);
+  }
+
+  .hot__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: var(--hair) solid var(--line);
+  }
+
+  .hot__item {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1.75rem minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 0.5rem;
+    padding: 0.7rem 0 0.8rem;
+    border-bottom: var(--hair) solid var(--line);
+    transition: color var(--dur-1) var(--ease-out);
+  }
+
+  .hot__rank,
+  .hot__count {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    color: var(--fg-faint);
+  }
+
+  .hot__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--font-serif);
+    font-size: 0.9375rem;
+  }
+
+  /* 篇数条：贴在这一格的底边上，长度按篇数占第一名的比例 */
+  .hot__bar {
+    position: absolute;
+    left: 0;
+    bottom: -1px;
+    width: var(--w);
+    height: 1px;
+    background: var(--fg-muted);
+    transform-origin: left;
+    transition: background var(--dur-1) var(--ease-out);
+  }
+
+  .hot__item:hover { color: var(--accent); }
+  .hot__item:hover .hot__bar { background: var(--accent); }
+
+  /* ---------- 字母索引 ---------- */
+
+  .dict__tools {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .filter {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.55rem 0.85rem;
+    border: var(--hair) solid var(--line);
+    transition: border-color var(--dur-1) var(--ease-out);
+  }
+
+  .filter:focus-within { border-color: var(--line-strong); }
+
+  .filter__icon {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+    color: var(--fg-faint);
+  }
+
+  .filter__input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    color: var(--fg);
+    font-family: inherit;
+    font-size: 0.9375rem;
+    outline: none;
+  }
+
+  .filter__input::placeholder { color: var(--fg-faint); }
+
+  .filter__count {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.08em;
+    color: var(--fg-faint);
+    white-space: nowrap;
+  }
+
+  /* 每组：左边一个大字母，右边一串标签；组与组之间一道发丝线 */
+  .dict__group {
+    display: grid;
+    grid-template-columns: 3rem minmax(0, 1fr);
+    gap: 1rem;
+    padding-block: 1.1rem;
+    border-top: var(--hair) solid var(--line);
+    break-inside: avoid;
+    /* 跳到锚点时别被顶栏盖住 */
+    scroll-margin-top: 5rem;
+  }
+
+  .dict__letter {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 1.25rem;
+    font-weight: 400;
+    line-height: 2rem;
+    color: var(--fg-faint);
+  }
+
+  .dict__tags {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    max-width: 100%;
+    padding: 0.35rem 0.7rem;
+    border: var(--hair) solid var(--line);
+    transition: border-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out),
+      transform var(--dur-2) var(--ease-out);
+  }
+
+  .chip:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    transform: translateY(-2px);
+  }
+
+  .chip__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--font-serif);
+    font-size: 0.9375rem;
+  }
+
+  .chip__count {
+    font-family: var(--font-mono);
+    font-size: 0.625rem;
+    color: var(--fg-faint);
+  }
+
+  .chip:hover .chip__count { color: var(--accent); }
+
+  /* 「更多...」：虚线框，和标签同高 */
+  .chip--more {
+    border-style: dashed;
+    background: none;
+    color: var(--fg-muted);
+    font-family: var(--font-serif);
+    font-size: 0.9375rem;
+    cursor: pointer;
+  }
+
+  .empty {
+    margin: 2rem 0 0;
+    color: var(--fg-faint);
+    font-size: 0.9375rem;
+  }
+
+  @media (max-width: 56rem) {
+    /* 窄了就上下排：热度榜在上面，横着两列 */
+    .body { grid-template-columns: minmax(0, 1fr); }
+    .hot { position: static; }
+
+    .hot__list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 1.5rem;
+    }
+  }
+
+  @media (max-width: 44rem) {
+    .head__row {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.6rem;
+    }
+
+    .head__title { white-space: normal; }
+    .head__meta { text-align: left; }
+
+    .hot__list { column-gap: 1rem; }
+    .dict__group { grid-template-columns: 2rem minmax(0, 1fr); gap: 0.6rem; }
+  }
+</style>
+
+<script is:inline>
+  (function () {
+    // 每组标签平时最多三行，超出时第三行末尾换成「更多...」，每点一次多放两行；
+    // 筛选框有内容时不收，只按名字过滤，组里一个不剩就整组藏起来
+    var FIRST = 3;
+    var STEP = 2;
+
+    function init() {
+      var root = document.querySelector('[data-tag-index]');
+      if (!root) return;
+      var input = root.querySelector('[data-tag-filter]');
+      var counter = root.querySelector('[data-tag-count]');
+      var empty = root.querySelector('[data-tag-empty]');
+      var items = root.querySelectorAll('[data-tag]');
+      var groups = root.querySelectorAll('[data-group]');
+      if (!input) return;
+
+      function fold(text) {
+        return String(text || '').normalize('NFKC').toLowerCase().trim();
+      }
+
+      // 一组标签实际排了几行：按每个可见项的 offsetTop 去重
+      function lines(list) {
+        var tops = {};
+        var n = 0;
+        for (var i = 0; i < list.children.length; i++) {
+          var li = list.children[i];
+          if (li.hidden) continue;
+          var key = Math.round(li.offsetTop);
+          if (!tops[key]) {
+            tops[key] = 1;
+            n += 1;
+          }
+        }
+        return n;
+      }
+
+      function clamp(group) {
+        var list = group.querySelector('.dict__tags');
+        var tags = group.querySelectorAll('[data-tag]');
+        var more = group.querySelector('[data-more]');
+        if (!list || !more) return;
+        var max = group.__lines || FIRST;
+        tags.forEach(function (li) {
+          li.hidden = false;
+        });
+        more.hidden = true;
+        if (lines(list) <= max) return;
+        // 从最后一个往前藏，直到连同「更多...」一起回到 max 行以内
+        more.hidden = false;
+        for (var k = tags.length - 1; k > 0; k--) {
+          tags[k].hidden = true;
+          if (lines(list) <= max) break;
+        }
+      }
+
+      function clampAll() {
+        if (fold(input.value)) return;
+        groups.forEach(clamp);
+      }
+
+      root.addEventListener('click', function (event) {
+        var btn = event.target.closest ? event.target.closest('[data-more]') : null;
+        if (!btn) return;
+        var group = btn.closest('[data-group]');
+        group.__lines = (group.__lines || FIRST) + STEP;
+        clamp(group);
+      });
+
+      input.addEventListener('input', function () {
+        var q = fold(input.value);
+        if (!q) {
+          groups.forEach(function (group) {
+            group.hidden = false;
+          });
+          clampAll();
+          if (counter) counter.textContent = '';
+          if (empty) empty.hidden = true;
+          return;
+        }
+        var shown = 0;
+        items.forEach(function (li) {
+          var hit = fold(li.getAttribute('data-tag')).indexOf(q) !== -1;
+          li.hidden = !hit;
+          if (hit) shown += 1;
+        });
+        groups.forEach(function (group) {
+          var more = group.querySelector('[data-more]');
+          if (more) more.hidden = true;
+          group.hidden = !group.querySelector('[data-tag]:not([hidden])');
+        });
+        if (counter) counter.textContent = shown + ' / ' + items.length;
+        if (empty) empty.hidden = shown > 0;
+      });
+
+      clampAll();
+      var timer = 0;
+      window.addEventListener('resize', function () {
+        clearTimeout(timer);
+        timer = setTimeout(clampAll, 120);
+      });
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  })();
+</script>

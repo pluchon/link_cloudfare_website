@@ -1,42 +1,42 @@
 # 项目说明（给后续 AI / 开发者）
 
-> 本文是本仓库**唯一**的需求与进度说明。已完成的连通与基建不要重做；按「未完成」继续实现站点。
+> 本文是本仓库**唯一**的说明文件。站点已经建成并在线运行，下面写的是**现状**，不是待办。
+> 动手前先读第 3 节的硬约束——其中有几条是用户当面推翻过早期方案定下来的，不要照旧习惯改回去。
 
 ---
 
 ## 1. 项目是什么
 
-个人博客 + 学习资料站。
+个人博客 + 学习资料站。纯静态，无登录态、无数据库、无评论区。
 
 | 项 | 值 |
 |----|-----|
 | 站点名 | 儒雅的诺诺的学习基地 |
 | 副标题 | AI Coding 与日常学习的分享 |
 | 正式 URL | `https://www.nuonuoya.cn`（主站用 www） |
-| 本地路径 | `C:\JavaCode\items\personal_website` |
 | GitHub | `git@github.com:pluchon/link_cloudfare_website.git`（分支 `main`） |
-| 托管 | Cloudflare Pages 项目名 `link-cloudfare-website` |
-| 备用域名 | `https://link-cloudfare-website.pages.dev` |
+| 托管 | Cloudflare Pages 项目 `link-cloudfare-website` |
+
+**日常同步：** 改代码 → `git push origin main` → 约 1 分钟 Pages 自动构建上线。
 
 ---
 
-## 2. 已完成（勿重复建设）
+## 2. 基建现状（勿重复建设）
 
-- [x] Git 仓库接管、`.gitignore` / `.gitattributes`(LF) / `.nvmrc`(Node 22)
-- [x] Astro 5 静态站骨架（`output: 'static'`），`npm run build` 产出 `dist/`
-- [x] Cloudflare Pages ↔ GitHub 自动部署（Build: `npm run build`，Output: `dist`，`NODE_VERSION=22`）
-- [x] 阿里云 DNS：**NS 不转 Cloudflare**；`www` CNAME → `link-cloudfare-website.pages.dev`；裸域 `@` 显性 URL 301 → `https://www.nuonuoya.cn`；保留 `_dnsauth` TXT
-- [x] HTTPS（Cloudflare 自动证书，无需自备 pem/pfx）
-- [x] Turnstile 进站闸门（保留阿里云 NS 的前提下）：
+- Astro 5 静态站（`output: 'static'`），`npm run build` 产出 `dist/`
+- **运行时依赖只有 `astro` 和 `three`**。RSS / sitemap 是手写 endpoint，
+  列表页背景着色器是手写 WebGL2，都没引第三方库。`three` 是 2026-10-29 用户同意的唯一例外，
+  只给门户页 `/door/` 用（见第 6 节），构建后只打进那一页的脚本，别的页面不能 import 它
+- Cloudflare Pages ↔ GitHub 自动部署（Build: `npm run build`，Output: `dist`，`NODE_VERSION=22`）
+- 阿里云 DNS：**NS 不转 Cloudflare**；`www` CNAME → Pages 项目默认域名；
+  裸域 `@` 显性 URL 301 → `https://www.nuonuoya.cn`；保留 `_dnsauth` TXT
+- HTTPS 由 Cloudflare 自动签发，无需自备 pem/pfx
+- Turnstile 进站闸门：
   - `functions/_middleware.ts`：无有效 Cookie 则 302 → `/gate/`
-  - `functions/api/turnstile-verify.ts`：校验 token，下发签名 Cookie（24h）
-  - `functions/_lib/gate.ts`：Cookie HMAC 逻辑（**必须放在 `functions/` 内**，Pages 打包器限制）
-  - `src/pages/gate.astro`：页面**只保留居中 Turnstile**，无卡片/标题装饰
-- [x] 站点配置：`src/config/site.ts`
-- [x] 占位首页：`src/pages/index.astro`（非正式设计）
-- [x] 探针：`public/__deploy_probe.txt` → 线上应为 `deploy-ok`
-
-**日常同步：** 改代码 → `git push origin main` → 约 1 分钟 Pages 自动构建上线。
+  - `functions/api/turnstile-verify.ts`：校验 token，下发 HMAC 签名 Cookie（24h）
+  - `functions/_lib/gate.ts`：签名与恒定时间校验（**必须放在 `functions/` 内**，Pages 打包器限制）
+  - `src/pages/gate.astro`：**只保留居中 Turnstile**，无卡片/标题装饰——这是用户明确要的极简
+- 探针：`public/__deploy_probe.txt` → 线上应为 `deploy-ok`
 
 **Pages 环境变量（Production，已由用户配置）：**
 
@@ -47,115 +47,308 @@
 | `GATE_COOKIE_SECRET` | Cookie 签名（Secret） |
 | `NODE_VERSION` | `22` |
 
-未配齐两个 Secret 时中间件**故意不拦截**（避免锁死站点）。本地 `astro dev` **不会**跑 Pages Functions。
+两个 Secret 未配齐时中间件**故意不拦截**，避免把站点锁死。本地 `astro dev` **不跑** Pages Functions。
 
 ---
 
 ## 3. 硬约束（写代码时必须遵守）
 
-1. **纯静态 Astro + Markdown Content Collections**，无 Spring Boot / 无自建数据库。
+1. **纯静态 Astro + Markdown**，无后端、无自建数据库。
 2. **阿里云 NS 保持不动**；不要引导用户把域名整站迁入 Cloudflare DNS。
-3. **图片一律 OSS 图床外链**，不建 `public/uploads`，不用 R2 存图，CMS 不配本地媒体上传。Markdown / `cover` 写完整 `https://...` URL。
-4. 经典 Pages 界面：只有 Build command + Build output=`dist`，**没有** Deploy command；闸门用 `functions/`，不要改成依赖 `npx wrangler deploy` 的 Workers SPA 形态（曾导致全路径回退首页、Functions 失效）。
+3. **图片一律 OSS 图床外链**，不建 `public/uploads`、不用 R2 存图。
+   Markdown 里写完整 `https://...` URL。
+4. 经典 Pages 界面：只有 Build command + Build output=`dist`，**没有** Deploy command；
+   闸门用 `functions/`，不要改成依赖 `npx wrangler deploy` 的 Workers SPA 形态
+   （曾导致全路径回退首页、Functions 失效）。
 5. `wrangler.toml` 仅作 Pages 声明：`pages_build_output_dir = "dist"`。
-6. 参考站 https://jasonai.me 只借信息架构，**视觉不要复刻**暖米色 + Inter；本站方向：编辑部学刊风（宋体标题 + 黑体正文 + JetBrains Mono，强调色印章朱红 `#C6462F`）。
-7. 中文字体需子集化 + `font-display: swap`。
-8. 不提交密钥、不提交 `ssl/`、不提交 `console.log`。
-9. Windows / PowerShell 环境；commit 用 PowerShell here-string 或普通 `-m`，勿用 bash HEREDOC。
+6. **不加载任何 Web 字体**，用系统字体栈（宋体标题 / 黑体正文 / 等宽元信息）。
+   早期方案写的是「中文字体子集化 + `font-display: swap`」，**已废弃**：
+   子集化会掉生僻字，全量思源单字重 8MB+，而系统栈零外部请求也没有 FOUT。
+   代价是各平台字形略有差异，判断是「差异不是问题，抖动才是」。
+7. **视觉：全站只用 1px 发丝线做分隔。** 禁用卡片阴影、圆角、色块、渐变；
+   层级靠字体族区分，不靠字号堆叠；朱红 `#C6462F` 只出现在交互反馈上，不做面积填充。
+8. **动效只能是对操作或滚动的回应，禁用自动播放的 `@keyframes` 循环**
+   （例外只有三个：首页连线上的流光点、首页瞄准光标空闲时的慢转、门户页 `/door/` 一直旋转的吸积盘）。时长收敛成 token：`--dur-1/2/3` + `--stagger`，
+   页面里不要写死毫秒数。`prefers-reduced-motion` 下压缩时长，不要 `animation: none` 一刀切。
+9. 不提交密钥、不提交 `ssl/`、不提交 `console.log`。
+10. Windows / PowerShell 环境；commit 用 PowerShell here-string 或普通 `-m`，勿用 bash HEREDOC。
 
 ---
 
-## 4. 当前仓库结构（相关部分）
+## 4. 内容管线：零 frontmatter
 
-```
-personal_website/
-  src/
-    config/site.ts          # 站点名、URL
-    pages/index.astro       # 占位首页（待替换）
-    pages/gate.astro        # Turnstile 闸门（保持极简）
-    env.d.ts
-  functions/                # Cloudflare Pages Functions（闸门，勿挪出）
-    _middleware.ts
-    api/turnstile-verify.ts
-    _lib/gate.ts
-  public/
-    __deploy_probe.txt
-  wrangler.toml             # pages_build_output_dir = dist
-  package.json              # astro；scripts: dev / build / preview
-  AGENTS.md                 # 本文件
-  README.md                 # 简短入口
-```
+**这是本仓库最容易被改错的地方。** 早期方案要求在 frontmatter 里写
+`title` / `slug` / `publishedAt` / `draft` 等字段，**已被用户当面推翻**。
+现在所有元信息由 `src/loaders/plain-markdown.ts` 从文件本身推断，Markdown 里**不写 frontmatter**：
 
-**尚不存在、需要新建：**
+| 元信息 | 来源 |
+|--------|------|
+| 标题 | 第一个 `#` 一级标题 |
+| 简介 | 紧跟标题的第一个 `>` 引用块（正文里后续的引用块不受影响） |
+| 分类 | 所在子文件夹名 |
+| 日期 | 元信息区一行 `date: 2026-10-27`（可带时分 `2026-10-27 14:57`）> 文件名 `YYYY-MM-DD-` 前缀 > git **首次**提交 > 文件 mtime；按台北时间（`Asia/Taipei`）解析和显示 |
+| 标签 | 任意一行 `tags: [甲, 乙]`，`、` 和 `,` 都认 |
+| 封面 | 元信息区的第一张图，没有就取正文第一张 |
+| 仓库 | 元信息区一行 `github: https://github.com/甲/乙`；多个仓库写成 `github: 后端 https://…, 前端 https://…`。只认 github.com 的地址，详情页「Markdown 原文」右边显示成新标签页打开的链接 |
+| 视频 | 元信息区一行 `bilibili: https://www.bilibili.com/video/BV号/`。只认 B 站视频页，分享链接后面的追踪参数会被丢掉；显示在仓库链接右边，B 站图标加「视频链接」 |
+| 草稿 | 文件名以 `_` 开头 |
 
-```
-src/content.config.ts
-src/content/blog/*.md
-src/content/library/*.md
-src/layouts/
-src/components/
-src/styles/                 # tokens.scss、global.scss 等
-public/admin/               # 若做 Sveltia CMS
-```
+标题、简介、标签、日期、仓库、视频这几行会从正文里剔除，不会重复渲染。格式模板见
+`src/content/content_format.md` 和 `src/content/profile_format.md`。
 
----
+**发布时间是手写的（2026-10-27 起）。** 以前取 git 最后一次改内容的提交，改一个错字日期就跳到当天；
+2026-10-26 一次批量修图片链接，全站文章的日期一起变成了那天。用户定的规则：每篇文章写一行 `> date:`，
+小改不动它，用户自己觉得改动够大了才手动改。**不要因为改了文章就去更新 date 行。**
+没写 date 行的新文章退回 git 首次提交，同样不会随修改漂移。
 
-## 5. 未完成（按优先级做）
+**日期那条有坑**：`gitDate()` 失败时**绝不能退回 mtime**。仓库开了 `core.autocrlf`，
+`git commit` 会规范化换行、顺带把文件 mtime 改成当下，而此时 `.git/index.lock` 还占着、
+git 查询必然失败——两者一撞，加一篇新文章会把所有老文章的日期改写成今天。
+现在的实现是失败重试一次，仍失败就用缓存值，只有 git 可用且确实查不到记录时才用 mtime。
 
-### P0 — 站点本体
+**线上还有一层**：Cloudflare Pages 构建时是浅克隆，历史里只有最新一次提交，
+每篇文章的日期都会变成这次推送的时间，本地却完全正常。所以 `npm run build` 先跑
+`scripts/unshallow.mjs` 执行 `git fetch --unshallow`，补不上就让构建失败。别把这一步从 build 脚本里拿掉。
 
-- [ ] 视觉 token 与全局样式（浅/深色；宋体标题、黑体正文、JetBrains Mono；朱红强调 `#C6462F`；背景 `#FCFCFA` / `#101114`）
-- [ ] 站点骨架：顶栏导航、深色模式（无闪烁）、页脚、移动端适配；文案继续走 `src/config/site.ts`
-- [ ] Content Collections：`blog` + `library`，zod schema；`draft: true` 构建期排除；`slug` 写在 frontmatter
-- [ ] 首页：分区总览（简介、最近更新、资料入口、标签云等），**不要**参考站那种可拖拽画布
-- [ ] `/blog`、`/library`：列表 + 构建期分页 + 标签筛选入口
-- [ ] `/blog/[slug]`、`/library/[slug]`：正文约 768px 栏宽、右侧粘性目录（移动端抽屉）、阅读进度、字数/阅读时长、代码复制与语言标签、上一篇/下一篇、同标签相关阅读、可下载 Markdown 原文
-- [ ] 示例文章若干（OSS 图床 URL 演示即可）
+### 集合与路由
 
-### P1
+目录名、集合名、URL 三者严格一致——因为分类是从文件夹名推断的，不一致极难排查。
 
-- [ ] Pagefind 站内搜索（中文可用）
-- [ ] `/tags/[tag]`、`/categories/[category]`、`/archive`、`/about`
-- [ ] RSS、sitemap、OG、JSON-LD、404、robots.txt
-- [ ] Sveltia CMS（`public/admin/config.yml` 与 content schema **字段必须同步**）+ GitHub OAuth 中转；封面/图只填 OSS URL
-- [ ] `library` 的 `attachments[]` 仅外链（OSS/网盘），不进 Git
+| 目录 | 集合 | 路由 |
+|------|------|------|
+| `src/content/project/` | `project` | `/project/` |
+| `src/content/tool/` | `tool` | `/tool/` |
+| `src/content/explore/` | `explore` | `/explore/` |
+| `src/content/daily/` | `daily` | `/daily/` |
+| `src/content/xiaomeng/` | `xiaomeng` | `/xiaomeng/` |
+| `src/content/profile/` | `profile` | `/about/`（**故意不一致**：它是关于页正文，不是内容分类） |
 
-### P2
+`/tags/` 是跨集合聚合页，没有对应目录。
 
-- [ ] 浏览量统计（外链服务选型）
-- [ ] 图片 lightbox、置顶/专栏、评论方案评估
+**2026-09-13 改过一次名**：`article → project`、`info → tool`，并新增 `explore`。
+老链接由 `functions/_middleware.ts` 里的 `RENAMED` 表 301 到新路径（放在闸门校验之前，
+重定向不涉及内容）。**再改名时必须往 `RENAMED` 加映射。** 日期不受改名影响：
+写了 date 行的直接用它；没写的取 `git log --follow` 的最早一条，`--follow` 会穿过改名接上之前的历史。
 
----
-
-## 6. 内容模型约定（实现 Collections 时用）
-
-**blog：** `title`、`slug`、`summary`、`publishedAt`、`updatedAt`、`category`、`tags[]`、`cover`（OSS URL）、`draft`、`featured`
-
-**library：** 同上 + `attachments[]`（名称 + 外链 URL）、`sourceUrl`
-
-正文示例：
-
-```markdown
-![说明](https://你的OSS域名/path/xxx.png)
-```
+加新分类要同步改五处：
+`content.config.ts`、`lib/content.ts` 的 `ContentKind` / `AnyEntry` / `getAllPublished`、
+`config/site.ts` 的 `nav` 与 `branches`、`pages/<kind>/` 四个路由文件、`sitemap.xml.ts`。
 
 ---
 
-## 7. 验收清单（站点做完时）
+## 5. 首页：可拖拽的思维导图画布
 
-- [ ] `npm run build` 通过；故意写错 frontmatter 能被 schema 拦住
+早期方案写的是「分区总览，**不要**参考站那种可拖拽画布」。
+用户看到成品后当面推翻：「agent.md 规则说不可以拖动，但是我还是觉得拖动好看一点」。
+**以现在的实现为准。**
+
+- 宽屏：不滚动的整屏画布，一张横向生长的思维导图（根卡片 → 五个分类 → 文章书架），可拖拽平移、可缩放
+- **文章书架**（2026-10-30 起）：展开一个分类，右边只长出一块面板，最新 5 篇排成三列竖卡
+  （封面、日期、标题、两行摘要、标签），标签写在卡片底部，不再单独展开成一层。
+  面板标题行只有图标和分类名，最右边是「全部 N 篇」（`.shelf__all`，汉字和数字同一套字体；
+  别再套 `.text-link`，它是等宽 + 字距 + 大写，数字和汉字会落在两套字体里，看着大小不一）。
+  卡片标签**最多两行**：脚本 `clampTags` 先全摆出来，超过两行就从最后一个往前藏，末尾补「+N」；
+  单个标签比一行还长就在标签里截断加省略号。只能在面板可见时量，展开那一帧和窗口变化时各跑一次
+  以前是一列横向长卡片再往右挂标签卡，一支展开就一屏多高、四层深，聚焦放大也装不下，用户嫌「空间小」
+- **同一层只开一支**（手风琴）：开新的一支时兄弟分支直接收掉、不播退场，它存的「展开前视图」转交给新的这支
+- 每类超过 5 篇时，书架末尾是一张虚线卡「还有 N 篇」，顺手列出接下来三篇的标题
+- 窄屏（≤ 60rem）：同一套 DOM 翻成**竖向缩进树**，连线保留，页面回到正常滚动；书架变成一行一篇的横向小卡（左小封面）
+- 缩放：右下角控件、Ctrl/⌘ + 滚轮（以光标为锚点）、`Ctrl +/-/0`；
+  普通滚轮平移，Shift + 滚轮横向平移。控件是一把对数刻度尺，游标是一只粉肉垫的小猫爪，
+  点尺子跳到对应倍率、按住拖动连续缩放、聚焦后方向键一格 10%；高一点的那根刻度是 100%
+- 展开某一支会自动聚焦过去；**收起时必须精确还原展开前的视图**
+  （倍率和平移都要在 `fit()` 之前存下来，`fit()` 会按新布局重算并覆盖 `scale`）
+- 宽屏顶栏是浮在画布上的，`.scene` 的 `top` 由脚本设成顶栏底边（`syncInset`），自动适应和聚焦都只在顶栏以下的区域里算。
+  以前按整屏算，展开五个分类时第一张卡的上沿压在顶栏底下，用户说「展示不完全」。自动适应最小 45%
+- **瞄准光标**（`TargetCursor.astro`，只在首页）：系统光标藏起来，换成一个慢慢旋转的四角准星；
+  指到卡片、展开按钮、缩放条、标签、「全部 N 篇」上，四个角飞过去贴住它的四个边角，导图拖动缩放时跟着走，
+  真拖动画布（超过 6px）时松开。颜色就是 `--accent`，跟四套主题色和深浅模式一起变。
+  思路来自 Vue Bits 的 TargetCursor，**没有引 gsap**，用 requestAnimationFrame 按经过时间做指数逼近。
+  锁定时准星转到最近的直角停下，方框四向对称，第 i 个角去贴第 (i + 转过的直角数) 个位置。
+  只对 `(hover: hover) and (pointer: fine)` 生效，触屏不出现；减少动态效果时不转、贴边一步到位
+
+### 首页背景插画
+
+- 白天是小萌在房间里写字，夜里是小萌坐在空间站甲板上看黑洞，跟着主题交叉淡入。
+  图片地址在 `site.ts` 的 `homeBackdrop`（横屏 / 竖屏各一张，OSS 链接）；留空时用 CSS 渐变画的同构图占位
+- 两张图里人物都在左下角，导图的根卡片**仍然默认在页面左侧**（用户要求，方便往右展开），不为人物让位。
+  试过给 `.scene` 加左内边距把导图整体右移，用户否决了
+- 背景按 `left center` 裁切：贴底对齐的话画布比图扁时全从顶上裁，右上角的黑洞会被顶栏切掉
+- 插画上一层 32% 底色遮罩（窄屏 48%）、点阵调到 0.32，插画只当氛围，不抢卡片。拖动时背景反向挪 3%（视差）。
+  右下角缩放条和顶栏一样微透明
+- 回门户的入口是顶栏工具区最右边的行星图标（`SiteHeader.astro`），全站都有
+
+### 首页改动的几个雷区
+
+- **不要用 `.node > *` 这类通配子选择器。** Astro 作用域会给通配符也加上属性选择器，
+  特异性变成 0,3,0，会压过 `.knob` 的绝对定位。要写具体类名。
+- **量卡片位置必须用 `offsetLeft` 链（`boxIn`），不能用 `getBoundingClientRect`。**
+  后者会把入场动画的 `translateX` 和画布的 `scale` 一起算进去。
+- **缩放前要先把进行中的过渡掐掉并逼到终值**，否则量到的是动画中间态，锚点会算歪。
+- 首页封面走 OSS 缩略图样式 `?x-oss-process=style/thumb`（480px / webp / q75）；
+  列表页和详情页用原图。全展开时这一项把流量从 18.6MB 压到 98KB。
+- 性能：辉光伪元素只给当前悬浮的那张卡生成；`.node` 上没有 `backdrop-filter`；
+  连线超过 14 条就不再创建流光点（每个点都会让整层 SVG 每帧重绘）。
+
+---
+
+## 6. 门户页 `/door/`
+
+站在绕黑洞公转的空间站观景甲板上望向黑洞的 3D 场景。点黑洞（或引线上的「穿越黑洞来到基地」）俯冲进去，
+落到思维导图首页 `/`；五个分类各是一个绕黑洞运行的探测器，点探测器或它的标注，镜头飞过去停靠，
+旁边展开一块终端屏幕显示这个分类的近况，点屏幕跃迁到分类页。思维导图的地址**不变**。
+
+- **什么时候会看到**：每个会话第一次落在 `/` 时，BaseLayout 首帧脚本把人送到 `/door/`。
+  判断只看 sessionStorage 的 `nn-entered`：会话里先打开了别的页面（文章页等）就不打扰，
+  之后点站名回首页直接是导图。闸门页 `gate.astro` 不用 BaseLayout，不会提前写这个标记
+- **代码**：`src/pages/door.astro`（页面、文案、标注、终端、四周装饰）、`src/door/scene.ts`（视角、交互、标注位置、俯冲）、
+  `src/door/orbits.ts`（开普勒轨道、探测器模型）、`src/door/station.ts`（空间站）、
+  `src/door/shaders.ts`（黑洞、深空、粒子）、`src/door/rocks.ts`（外围小行星带和两颗岩质行星）、
+  `src/door/loader.ts` + `src/styles/warp.css`（穿过视界后的加载画面）
+- **全部程序生成，没有贴图和模型文件**：黑洞是全屏光线步进着色器，光线按史瓦西近似弯折；
+  银河、四片星云、三个远处星系（一个侧视带尘带、一个正面小旋涡）、两团极淡的色光、星点、喷流都在同一个着色器里算，
+  所以会被透镜一起弯折。星云和星系都只在自己那片天区里算，其余方向一次点积就跳过。空间站和探测器是 three.js 几何体加画布纹理
+- **外围小天体**（`rocks.ts`，用户要「一点点」）：52–72 Rs 一圈稀疏小行星带（桌面 42 块、手机 21 块，三种外形各一个 InstancedMesh），
+  外面两颗岩质行星（锈红那颗带一颗小卫星）。行星的初始方位按开场时空间站的方向摆，从甲板一眼就能在黑洞两侧看到。
+  **它们用自己的着色器、按指向黑洞中心算光照**：场景那盏平行光方向固定，照到黑洞另一侧的石头正好是背光面，全成了黑剪影。
+  被黑洞挡住的照样藏起来
+- **轨道**：空间站和五个探测器都按开普勒方程走（`orbits.ts`），周期按 T ∝ a^1.5，最内侧 13 Rs 一圈 60 秒。
+  五个探测器**共面**，都在盘面里（用户要求），只是偏心率和近心点方向不同；空间站轨道和盘面差 3°。
+  探测器顺序由近到远是 项目 / 工具 / 探究 / 日常 / 小萌，`door.astro` 脚本里的顺序要和 `PROBE_ORBITS` 对应。
+  探测器轨道都在吸积盘（外径 10）外面。探测器的天线始终对准空间站。
+  探测器模型参照旅行者号（`orbits.ts` 的 `buildProbe`）：金箔机身、带支撑杆和副反射面的天线碟、同位素电池桁架、
+  扫描平台、磁强计杆、V 形天线；五个共用材质，只有信标灯颜色不同（项目琥珀、工具青、探究紫、日常绿、小萌粉）。
+  只有吸积盘一盏平行光，材质都带一点自发光，背光面不会黑成剪影
+  轨迹线在甲板上很淡（0.06），离开甲板才清楚；空间站自己的虚线轨道只在自由视角显示
+- **对接与终端**：点探测器后用贝塞尔曲线飞到它外侧、偏右上的停靠点，之后跟着它一起公转；终端屏幕从左侧展开。
+  屏幕内容是**构建时**从内容集合取的（篇数 + 最新 4 篇的封面缩略图、标题、日期、简介，封面要保留），和分类页同一份数据，
+  站点只在推送时构建，所以同样「实时」。
+  **不要改成 iframe 嵌真页面**：`public/_headers` 是 `X-Frame-Options: DENY`，而且会多开一个页面和列表页的 WebGL 背景。
+  点屏幕跃迁：先把屏幕收起来（有动画），收完再转向黑洞俯冲，和去首页是同一段俯冲，只是终点换成这个分类。
+  双击或 Esc 断开链路回甲板；在面板以外的地方拖动（超过 8px）则收起屏幕、沿曲线退回自由视角
+- **开场加载画面「校准星图」**：写在 `door.astro` 的 HTML 和内联脚本里，页面一打开就有。视界 + 刻度表盘，
+  进度弧沿表盘点亮，七颗星依次亮起连成星座。进度按里程碑走：页面解析完 0.2 → 场景脚本执行 0.5 →
+  场景搭好 0.8 → `compileAsync` 完成（`onReady`）1，每段之间按时间缓慢逼近上限。脚本没跑起来最多 12 秒也会收起。
+  和穿过视界后的网格加载画面是两种主题，别改成同一个
+- **穿过视界之后**：一黑，接着是网格加载画面（`src/door/loader.ts`）：先拿目标页 HTML，从里面挑出样式、
+  模块脚本和首屏图片（最多 8 张）挨个预加载，进度条按真实完成数走，最少走 1.2 秒、最多等 6 秒。
+  到 100% 时文字淡掉，跳转前往 sessionStorage 写 `nn-arrive`。目标页由 BaseLayout 首帧脚本接住，
+  打上 `html[data-arrive]`，用 html 的两个伪元素画出**和加载画面一模一样**的网格（共用 `src/styles/warp.css`），
+  页面就绪后渐隐。改加载画面的样子只改 `warp.css`，两边会一起变，否则跳转那一下会有接缝。
+  加载画面里的地面随进度移动、进度条缓动都按经过时间算，不按帧算
+- **视角**：OrbitControls 管拖动。默认在甲板上（绕眼前 5cm 的点转，相当于原地转头），
+  甲板模式下视线跟着空间站一起转（共转参考系），站久了黑洞也不会漂出画面。
+  按住拖动超过约 3.4° 就开始用 3.8 秒退出空间站，变成绕黑洞的自由视角：可以一直转到正上方俯视、滚轮缩放、右键平移；
+  双击飞回甲板：5.2 秒的贝塞尔曲线，先抬升绕到空间站后上方再降落，**整段都要看得到**（用户明确要求），别改成瞬移或黑场。
+  落地那一下有两个坑：一是自由视角把 `minDistance` 设成了 6，回甲板时必须还原成 0，否则第一次 `controls.update()` 把镜头弹出 6 又被拉回，闪一下；
+  二是最后一段要插值**视线方向**，不能把注视点从远处插到眼前 0.05，镜头离终点只差几厘米时方向会被残差甩一下。
+  拖动判断只认拖动期间和松手后 0.4 秒（开着阻尼，快速一甩的转动大半在松手后）。
+  切换模式前要 `settleControls()` 把阻尼余量结清，否则飞回甲板后它接着转，视角就歪了。
+  过渡都按时间插值、不按帧累加，页面在后台被降帧时也能走完
+- **几何关系**：空间站轨道和盘面只差 3°，从甲板看是接近侧视的经典造型。人眼离扶栏 1.4、扶栏在视线下方约 6.5°：
+  再近扶栏太大，再远会挡住黑洞下方那道光弧
+- **俯冲**：先转向黑洞，再加速冲进去；中段速度最高（约 0.82c），按相对论光行差把整片天空往前方收拢、前方变蓝变亮，
+  配速度线和抖动，HUD 显示时间流速 √(1−1/r)。接近视界时速度要收下来：光行差会把正前方的黑洞压小，
+  全程全速的话最后黑洞只剩一个点。越过视界一黑，接加载画面（见下）。
+  俯冲时轨迹线收掉、被黑洞挡住的空间站不画，否则它们会盖在阴影前面
+- **标题区**是一块观测站铭牌：英文眉题 → 逐字浮现的渐变标题（只放一次）→ 分割线里的标语 → 英文副行 → 坐标行（人马座 A*）。
+  文案在 `site.ts` 的 `doorLine` / `door`。字体仍然**只用系统字体**：英文装饰字是 `--door-din`
+  （Windows 的 Bahnschrift、macOS 的 DIN Alternate / Avenir Next），中文是系统衬线。不要为门户页加载 Web 字体
+- **甲板装饰**（`station.ts` 的 `decorateDeck`）：扶栏灯带、地面引导线和中心徽环、身后的弧形控制台和三块屏幕、
+  两侧灯柱、后方带红色航标灯的桅杆、甲板上方的全息环。都放在不挡视线的地方，往黑洞方向看只有灯带和引导线
+- **不要加后期辉光（UnrealBloom）**：它的多级模糊会把亮环溢进阴影，黑洞中间变成一片灰，
+  半径收到 0.18 也一样。光雾、光子环、横向光晕都在着色器里算，被吞掉的光线一律压暗
+- 粒子视线穿过黑洞阴影就隐藏（黑洞画在背景上，粒子总在它前面）
+- **性能**：核显 780M 上 1280×720、1 倍像素比约 13ms 一帧。几处关键：
+  瞄准距离 b > 18 Rs 的光线不做光线步进，按弱场偏折 (1+cosψ)/b 一步算出方向（画面绝大部分像素走这条路，
+  和全程步进对比过，看不出差别）；星云只在各自那片天区里算（方向点积小于 0.55 直接跳过）；
+  开场先 `compileAsync` 把着色器异步编译完再从黑场亮起（同步编译会卡主线程几百毫秒）；
+  标注文字宽度只在启动和窗口变化时量，**不要在每帧里读 offsetWidth**（会逼浏览器每帧重排）。
+  像素比从 0.75 起步，按 40 帧平均帧时间自动升降（桌面 0.6、手机 0.5 到上限）。**升档门槛不能低于 16.7ms**：
+  60Hz 屏幕的帧间隔最快就是它，以前写成 15ms 永远升不上去，只降不升，用户看到的就是「待久了越来越糊」。
+  带超长帧（切标签页回来）的统计窗口作废；掉过帧的那一档记作上限，不在两档之间来回抖。
+  手机 / 小屏再降步数、星点层、粒子，不画横向光晕。
+  测性能别看预览窗口的 rAF 帧率（窗口隐藏时会被节流到个位数），用同步渲染加 `readPixels` 计时。
+  预览窗口隐藏时 CSS 动画的时钟是停的，逐字浮现的标题会一直停在透明的第一帧；
+  截图验证前先在控制台跑 `document.getAnimations().forEach(a => a.finish())`
+- 减少动态效果：画面静止，过渡一步到位，点黑洞直接跳转。不支持 WebGL2：引线文字就是指向 `/` 的普通链接
+
+---
+
+## 7. 其余页面
+
+- **列表页**（五个分类和单个标签页共用 `ListLayout`）：封面 + 标题行 + 客户端搜索框 + 条目列表 + 构建期分页（每页 5 条）。
+  分类页传 `kind` + `entries`；标签页的条目跨分类，传 `items`（这一页）+ `allItems`（全部，检索用），`cover={null}` 表示没有封面位，
+  搜索按条目来自哪几个分类去拉对应的几份全文索引。标签页第 2 页起在 `src/pages/tags/[tag]/page/[page].astro`
+- **列表页和关于页的背景插画**（`PageBackdrop.astro`）：每页白天 / 夜里、横屏 / 竖屏各一张，地址由 `site.ts` 的 `pageBackdrops` 按名字拼出来。
+  用户要求**不加模糊、不叠遮罩**，只降插画本身的不透明度（白天 0.5、夜里 0.42；关于页正文多再淡一档；窄屏再淡一点）。
+  原图是 800KB 的无损 WebP，组件里统一加 OSS 实时压缩 `quality,q_85`，一张约 40KB
+- **详情页**（`ArticleLayout`）：左侧卷轴式目录（< 93rem 隐藏）、阅读进度、
+  代码复制与语言标签、上一篇/下一篇、同标签相关阅读、Markdown 原文下载
+- **`/tags/`**：一页放下全部标签的索引（2026-10-30 起不再分页，老的 `/tags/page/N/` 由中间件 301 回 `/tags/`）。
+  左栏「常用 Top10」（标题前一枚火焰图标，每行底边一根按篇数伸缩的细线），右栏按首字母分组、**单列**往下排
+  （用户要求不管每组多少都一组一行；顶上那排 A–Z 跳转字母用户说没必要，已删）。
+  中文按拼音首字母归进同一套 A–Z（构建时用 `Intl.Collator('zh-Hans-CN-u-co-pinyin')` 和每个字母的分界字判断，
+  多音字可能归错组，不影响点击）。筛选框边输边过滤（有输入时不收行）。每组平时最多三行，超出时第三行末尾换成「更多...」，每点一次多放两行（用户说以后标签不会很多）。
+  `/tags/[tag]/` 是单个标签的聚合，和分类页同一套布局（见上面列表页）。
+  两页都有自己的日夜背景插画（`pageBackdrops.tags` / `tagDetail`）；总览页插画里的人物压在热度榜下面，用淡一档的 `quiet`
+- **小图标**（`KindIcon.astro`）：顶栏七个导航项、分类页标题、首页分类卡和书架、标签页标题前面都有。
+  线条和顶栏工具图标同一套（24 格、1.5 描边），每个点一处粉色（`--icon-pink`，和站标猫尾巴的蝴蝶结同色系）：
+  猫耳笔记本、系蝴蝶结的扳手、猫脸放大镜、爱心马克杯、小萌猫脸、系蝴蝶结的猫尾巴（关于）、爱心吊牌（标签）、
+  带粉色内焰的小火苗（标签页热度榜）。
+  粉色只是点缀，不是交互色
+- **`/about/`**：正文来自 `src/content/profile/`，技能标签取自那篇 md 的 `> tags:` 行
+- **搜索**：列表页内嵌标题、摘要、标签和正文前 500 字，打开就能搜；全文在构建出来的 `/search/<分类>.json`，
+  搜索框第一次获得焦点（或第一次输入）时才拉，不让每页 HTML 跟着文章变长。空格分词、每个词都要命中，
+  按命中位置打分（标题 > 标签 > 摘要 > 正文，同分按时间），命中词朱红下划线标出；只在正文命中时摘要换成命中处前后一段。
+  检索前逐字折叠（全角转半角、转小写），**不能整段 NFKC**：「…」会被展开成三个点，下标对不上，高亮就标歪了。
+  以前只搜正文前 500 字、整串当一个词，「仙女座」这种正文深处的词和「黑洞 光」这种多词都搜不到。**没有**引入 Pagefind
+- RSS、sitemap、404、robots.txt 均已就位
+
+### 全站已定的细节
+
+- 视口滚动条全站隐藏（写在 `<html>` 上，写 `body` 无效）
+- 顶栏导航：五个内容分类，一道竖线（`nav` 里 `sep: true` 的那一项左边），再是「标签」「关于」。
+- 顶栏微透明（66% 底色 + 模糊）。窄屏（≤ 40rem）分两行：第一行短站名和三个图标，第二行七个导航项加竖线平均铺满，
+  内边距和图标都收小才挤得下 375；≤ 22.5rem（320 一档）连导航图标也藏掉，只留文字。
+  以前硬挤一行，导航六项、图标三个以后 375px 宽就整页横向溢出
+- 触屏下代码块**不做内部竖向滚动**，改成折叠 22rem + 「展开全部」按钮。
+  竖向滚动会吃掉手指的翻页手势——真正的元凶是 `overscroll-behavior: contain`
+  配上 `overflow-y: hidden`（后者仍是滚动端口，只是范围为零），两者一撞页面就滚不动
+- ` ```mermaid ` 代码块会渲染成图：remark 插件先把它换成 `<pre class="mermaid">`
+  绕开 Shiki，再由 `MermaidRenderer.astro` 从 jsDelivr 懒加载 ESM 入口（30KB，
+  按图类型拉分块）。这是全站**唯一**的第三方运行时脚本，将来若启用 CSP
+  要给 `script-src` 放行 `cdn.jsdelivr.net`
+- mermaid 必须配 `htmlLabels: false`。默认的 `foreignObject` 里装 HTML，
+  尺寸在页面 CSS 环境下量、又在另一套 CSS 下渲染，对不上就把文字裁掉
+  （实测边标签下缘被裁 8px）。SVG `<text>` 在同一坐标系里量和画，`<br/>` 照常换行
+- **不要新增叫 `.label` 的全局工具类。** mermaid 生成的节点文字用的正是这个 class，
+  曾被劫持成大写小字；本站那个已改名 `.eyebrow`。通用单词（label / node / title /
+  marker）都容易和第三方渲染出来的 DOM 撞上
+- 画布拖动光标是自绘 SVG，深浅两套——原生 `grab` 手跟随系统光标主题，浅色底上会看不见
+
+---
+
+## 8. 验收清单
+
+- [ ] `npm run build` 通过
 - [ ] 无痕访问首页仍先过 `/gate/`；验证后进站
-- [ ] `/gate/` 仍为极简 Turnstile（不要加回大卡片装饰）
+- [ ] `/gate/` 仍为极简 Turnstile（不要加回卡片装饰）
 - [ ] `__deploy_probe.txt` 仍为 `deploy-ok`
-- [ ] 深色模式状态矩阵；禁用 JS 后正文/列表仍可读
-- [ ] 长文目录高亮、阅读进度、代码复制正常
-- [ ] 移动端窄屏可用
+- [ ] 深浅色状态矩阵：页面、悬浮、禁用态、代码块、图片失败态
+- [ ] 首页导图：展开 / 收起 / 拖动 / 缩放；切换分支时只开一支；收起后视图精确还原；缩放尺可点可拖
+- [ ] 列表页搜索：正文深处的词、多个词、全角字母都能搜到，命中词有高亮
+- [ ] `/tags/` 筛选可用、分组单列；`/tags/page/2/` 回到 `/tags/`
+- [ ] 首页瞄准光标：悬停卡片四角贴边、拖动时松开、换主题色和深浅模式颜色跟着变；触屏不出现
+- [ ] 窄屏 375 与 320：无横向溢出，导航两行、每项不折字
+- [ ] 长文目录高亮、阅读进度、代码复制、mermaid 渲染
+- [ ] 新会话打开 `/` 先到 `/door/`；从文章页进站再点站名，停在 `/`；门户点黑洞俯冲后落到 `/`
+- [ ] 门户点探测器 → 停靠、终端展开 → 点屏幕 → 屏幕收起、俯冲、加载画面 → 分类页渐显；双击能完整飞回甲板
 - [ ] 图片均为外链
 
 ---
 
-## 8. 参考
+## 9. 参考
 
-- 参考站（结构参考，勿抄视觉）：https://jasonai.me
+- 参考站（**只借线条骨架气质**，不抄它的暖米色 + Inter）：https://jasonai.me
 - Cloudflare Pages 自定义域文档；Turnstile siteverify API
-- 旧 Cursor 计划文件已废弃，以**本文件**为准

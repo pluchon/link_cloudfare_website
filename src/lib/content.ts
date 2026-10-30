@@ -1,13 +1,19 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
+import { OSS_THUMB_STYLE } from '../config/site';
 
-export type ContentKind = 'blog' | 'library';
-export type AnyEntry = CollectionEntry<'blog'> | CollectionEntry<'library'>;
+export type ContentKind = 'project' | 'tool' | 'explore' | 'daily' | 'xiaomeng';
+export type AnyEntry =
+  | CollectionEntry<'project'>
+  | CollectionEntry<'tool'>
+  | CollectionEntry<'explore'>
+  | CollectionEntry<'daily'>
+  | CollectionEntry<'xiaomeng'>;
 
-// 构建期排除草稿；按发布时间倒序
+// 按发布时间倒序。草稿（文件名以下划线开头）在加载器里就已排除
 export async function getPublished<K extends ContentKind>(
   kind: K,
 ): Promise<CollectionEntry<K>[]> {
-  const entries = await getCollection(kind, ({ data }) => data.draft !== true);
+  const entries = await getCollection(kind);
   return entries.sort(
     (a, b) => b.data.publishedAt.valueOf() - a.data.publishedAt.valueOf(),
   ) as CollectionEntry<K>[];
@@ -17,13 +23,19 @@ export async function getPublished<K extends ContentKind>(
 export async function getAllPublished(): Promise<
   { kind: ContentKind; entry: AnyEntry }[]
 > {
-  const [blog, library] = await Promise.all([
-    getPublished('blog'),
-    getPublished('library'),
+  const [project, tool, explore, daily, xiaomeng] = await Promise.all([
+    getPublished('project'),
+    getPublished('tool'),
+    getPublished('explore'),
+    getPublished('daily'),
+    getPublished('xiaomeng'),
   ]);
   return [
-    ...blog.map((entry) => ({ kind: 'blog' as const, entry })),
-    ...library.map((entry) => ({ kind: 'library' as const, entry })),
+    ...project.map((entry) => ({ kind: 'project' as const, entry })),
+    ...tool.map((entry) => ({ kind: 'tool' as const, entry })),
+    ...explore.map((entry) => ({ kind: 'explore' as const, entry })),
+    ...daily.map((entry) => ({ kind: 'daily' as const, entry })),
+    ...xiaomeng.map((entry) => ({ kind: 'xiaomeng' as const, entry })),
   ].sort(
     (a, b) =>
       b.entry.data.publishedAt.valueOf() - a.entry.data.publishedAt.valueOf(),
@@ -46,16 +58,17 @@ export function countWords(body: string): number {
   return cjk + latin;
 }
 
-// 中文阅读速度按 400 字/分钟估算
-export function readingMinutes(body: string): number {
-  return Math.max(1, Math.round(countWords(body) / 400));
-}
+// 按台北时间（UTC+8）显示。以前用 getUTC*，凌晨 0~8 点的提交会显示成前一天
+// （01:31 +08:00 的提交显示为前一天的日期）
+const DATE_FMT = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Taipei',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
 
 export function formatDate(date: Date): string {
-  const y = date.getUTCFullYear();
-  const m = String(date.getUTCMonth() + 1).padStart(2, '0');
-  const d = String(date.getUTCDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+  return DATE_FMT.format(date);
 }
 
 // 统计标签出现次数，按热度再按字母排序
@@ -91,7 +104,7 @@ export function relatedEntries<T extends { id: string; data: { tags: string[] } 
 }
 
 // 列表分页大小
-export const PAGE_SIZE = 10;
+export const PAGE_SIZE = 5;
 
 // 构建期分页：返回每一页的条目切片
 export function paginateEntries<T>(entries: T[], size = PAGE_SIZE): T[][] {
@@ -101,4 +114,55 @@ export function paginateEntries<T>(entries: T[], size = PAGE_SIZE): T[][] {
     pages.push(entries.slice(i, i + size));
   }
   return pages;
+}
+
+// 正文转成检索用的纯文本：去掉 Markdown 记号、图片和 HTML，链接只留文字；
+// 代码块只去掉围栏那一行，代码本身也能被搜到（找命令、找类名时有用）
+export function plainText(body = ''): string {
+  return body
+    .replace(/^\s*```.*$/gm, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/^\s{0,3}(?:#{1,6}|>|[-*+]|\d+\.)\s+/gm, '')
+    .replace(/[*_`~|]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// 列表页内嵌的检索文本：标题 + 摘要 + 分类 + 标签 + 正文前段，页面一打开就能搜。
+// 全文在 /search/<分类>.json，搜索框第一次获得焦点时再拉，不让每页 HTML 跟着文章变长
+export function searchText(entry: {
+  body?: string;
+  data: { title: string; summary: string; category: string; tags: string[] };
+}): string {
+  const body = plainText(entry.body).slice(0, 500);
+  return [entry.data.title, entry.data.summary, entry.data.category, ...entry.data.tags, body]
+    .join(' ')
+    .toLowerCase();
+}
+
+// 封面在加载器里就已经从元信息区取好了；这里保留正文兜底
+export function entryCover(entry: {
+  body?: string;
+  data: { cover?: string };
+}): string | undefined {
+  if (entry.data.cover) return entry.data.cover;
+
+  const body = entry.body ?? '';
+  const md = body.match(/!\[[^\]]*\]\(\s*(\S+?)(?:\s+["'][^)]*)?\s*\)/);
+  if (md) return md[1];
+
+  const html = body.match(/<img[^>]+src=["']([^"']+)["']/i);
+  return html ? html[1] : undefined;
+}
+
+// 首页导图专用的缩略图地址。只对自家 OSS 的图生效，
+// 外链图和已经带了处理参数的地址原样返回，不去猜别人的服务支持什么
+const OSS_HOST = '.oss-cn-guangzhou.aliyuncs.com';
+
+export function thumbUrl(url?: string): string | undefined {
+  if (!url || !url.includes(OSS_HOST)) return url;
+  if (url.includes('x-oss-process=')) return url;
+  return `${url}${url.includes('?') ? '&' : '?'}x-oss-process=style/${OSS_THUMB_STYLE}`;
 }
