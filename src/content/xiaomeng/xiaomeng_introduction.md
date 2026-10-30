@@ -4,11 +4,13 @@
 
 ***
 
-![x](https://zlhimage.oss-cn-guangzhou.aliyuncs.com/20260906100610174.png)
+![x](https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/20260906100610174.png)
 
 ***
 
-> tags: [小萌, 故事, 来源]
+> tags: [小萌, 萌]
+
+> date: 2026-09-06
 
 在很远很远的地方，有一片地图上从未被标记过的森林。
 

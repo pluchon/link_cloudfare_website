@@ -9,25 +9,45 @@ export const site = {
   url: 'https://www.nuonuoya.cn',
   lang: 'zh-CN',
   since: 2026,
+  // 门户页（/door/）标题下面那一行
+  doorLine: '在辽阔之外，安放日常',
+  // 首页思维导图的背景插画（OSS 完整 URL）。白天是小萌的房间，夜里是小萌坐在空间站甲板上看黑洞。
+  // 人物都在左下角，导图在宽屏会往右让开。留空就用 CSS 画的同构图占位；
+  // 竖屏（手机）可以单独给一张，不给就用横屏那张居中裁切
+  homeBackdrop: {
+    light: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/home-day.webp?v=20261029',
+    dark: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/home-night.webp?v=20261029',
+    lightPortrait: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/home-day-portrait.webp?v=20261029',
+    darkPortrait: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/home-night-portrait.webp?v=20261029',
+  },
+  // 门户页标题区的装饰文字：眉题、英文副行、坐标行（人马座 A* 的天球坐标，银河系中心那个黑洞）
+  door: {
+    eyebrow: 'OBSERVATION DECK',
+    eyebrowCn: '观测甲板 · 01',
+    en: 'A QUIET BASE BEYOND THE EVENT HORIZON',
+    coord: 'RA 17h 45m 40s · DEC −29° 00′ 28″ · 人马座方向',
+  },
   footerNote: '今天也辛苦啦，要不要在这里休息一会儿？小萌会陪着你的♪٩(´ω`)و♪',
   notFoundPoster:
-    'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/profile_website/404.webp',
+    'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/404.webp',
 } as const;
 
-// 顶栏导航（/tags/ 页面保留，只是不进导航）
+// 顶栏导航。icon 对应 KindIcon.astro 里的图标名；sep 表示在这一项左边画一道竖线，
+// 把前面五个内容分类和后面的标签、关于分开
 export const nav = [
-  { label: '项目', href: '/project/' },
-  { label: '工具', href: '/tool/' },
-  { label: '探究', href: '/explore/' },
-  { label: '日常', href: '/daily/' },
-  { label: '小萌', href: '/xiaomeng/' },
-  { label: '关于', href: '/about/' },
+  { label: '项目', href: '/project/', icon: 'project', sep: false },
+  { label: '工具', href: '/tool/', icon: 'tool', sep: false },
+  { label: '探究', href: '/explore/', icon: 'explore', sep: false },
+  { label: '日常', href: '/daily/', icon: 'daily', sep: false },
+  { label: '小萌', href: '/xiaomeng/', icon: 'xiaomeng', sep: false },
+  { label: '标签', href: '/tags/', icon: 'tags', sep: true },
+  { label: '关于', href: '/about/', icon: 'about', sep: false },
 ] as const;
 
 // 首页思维导图的根节点，也是关于页的名片
 // avatar 留空则渲染成占位线框；要换成照片就填 OSS 完整 URL
 export const profile = {
-  avatar: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/profile_website/profile.webp',
+  avatar: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/profile.webp?v=20261027',
   name: '诺诺',
   bio: '在写代码，也在记笔记。把踩过的坑和读过的东西留在这里',
   // 第三方链接：href 换成自己的即可。图标源文件 viewBox 各不相同
@@ -49,35 +69,35 @@ export const branches = [
     label: '项目',
     href: '/project/',
     desc: '做过的项目与笔记',
-    cover: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/profile_website/project.webp',
+    cover: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/project.webp?v=20261027',
   },
   {
     key: 'tool',
     label: '工具',
     href: '/tool/',
     desc: '对使用的工具进行整理，包含教程清单',
-    cover: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/profile_website/tool.webp',
+    cover: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/tool.webp?v=20261027',
   },
   {
     key: 'explore',
     label: '探究',
     href: '/explore/',
     desc: '自己奇思妙想或时代的自我研究成果展示',
-    cover: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/profile_website/explore.webp',
+    cover: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/explore.webp?v=20261027',
   },
   {
     key: 'daily',
     label: '日常',
     href: '/daily/',
     desc: '生活里的碎片记录',
-    cover: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/profile_website/daily.webp',
+    cover: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/daily.webp?v=20261027',
   },
   {
     key: 'xiaomeng',
     label: '小萌',
     href: '/xiaomeng/',
     desc: '小萌的一些资料与设计构想',
-    cover: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/profile_website/xiaomeng.webp',
+    cover: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/xiaomeng.webp?v=20261027',
   },
 ] as const;
 
@@ -92,6 +112,38 @@ export const palettes = [
 ] as const;
 
 export type PaletteKey = (typeof palettes)[number]['key'];
+
+// 五个分类列表页和关于页的背景插画：白天 / 夜里各一套，横屏 / 竖屏各一张，都在同一个 OSS 目录下按名字取。
+// 换图时上传到新日期的目录，改 PAGE_BACKDROP_DIR 即可（新目录名顺带绕开 CDN 缓存）
+const PAGE_BACKDROP_DIR =
+  'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/category_backgrounds/20261030';
+
+export interface PageBackdrop {
+  light: string;
+  dark: string;
+  lightPortrait: string;
+  darkPortrait: string;
+}
+
+function pageBackdrop(name: string): PageBackdrop {
+  return {
+    light: `${PAGE_BACKDROP_DIR}/${name}-landscape.webp`,
+    dark: `${PAGE_BACKDROP_DIR}/night/${name}-landscape.webp`,
+    lightPortrait: `${PAGE_BACKDROP_DIR}/${name}-portrait.webp`,
+    darkPortrait: `${PAGE_BACKDROP_DIR}/night/${name}-portrait.webp`,
+  };
+}
+
+export const pageBackdrops = {
+  project: pageBackdrop('project'),
+  tool: pageBackdrop('tool'),
+  explore: pageBackdrop('explore'),
+  daily: pageBackdrop('daily'),
+  xiaomeng: pageBackdrop('xiaomeng'),
+  about: pageBackdrop('about'),
+  tags: pageBackdrop('tags'),
+  tagDetail: pageBackdrop('tag-detail'),
+} as const;
 
 // 每条分支在首页最多展示几篇
 export const BRANCH_LEAF_LIMIT = 5;

@@ -10,14 +10,24 @@ interface Env {
   GATE_COOKIE_SECRET?: string;
 }
 
-// 分类改名前发出去的链接要继续可用。
-// 放在闸门校验之前：重定向不涉及内容，没必要先过 Turnstile
-const RENAMED = [
+// 分类改名、文章换分类之前发出去的链接要继续可用。
+// 放在闸门校验之前：重定向不涉及内容，没必要先过 Turnstile。
+// 请求里的中文路径是百分号编码过的，所以单篇文章的映射要 encodeURI
+const RENAMED: ReadonlyArray<readonly [string, string]> = [
   ['/article', '/project'],
   ['/info', '/tool'],
-] as const;
+  [encodeURI('/daily/日常随笔-人生没有标准答案'), encodeURI('/explore/人生没有标准答案')],
+  [
+    encodeURI('/daily/日常随笔-在算法的荒原上，做一只看月亮的鸟'),
+    encodeURI('/explore/在算法的荒原上，做一只看月亮的鸟'),
+  ],
+];
+
+// 标签总览以前分页，现在一页放下了，老的分页地址统一回到总览
+const RETIRED_TAG_PAGES = /^\/tags\/page\/\d+\/?$/;
 
 function renamedTarget(pathname: string): string | null {
+  if (RETIRED_TAG_PAGES.test(pathname)) return '/tags/';
   for (const [from, to] of RENAMED) {
     if (pathname === from || pathname === `${from}/`) return `${to}/`;
     if (pathname.startsWith(`${from}/`)) return to + pathname.slice(from.length);
