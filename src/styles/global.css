@@ -456,6 +456,26 @@ body.is-canvas > main {
 
 /* 点击那一下图标转半圈再回来 */
 .icon-btn[data-spin='1'] svg { transform: rotate(180deg) scale(0.82); }
+
+/* 公告铃铛：KindIcon 按 1em 定大小，这里把 1em 调成和其他工具图标一样大 */
+.bell {
+  position: relative;
+  font-size: 1.0625rem;
+}
+
+.bell[aria-current='page'] { color: var(--accent); }
+
+/* 红点固定用红色，不跟主题色走：淡雅绿下强调色是绿的，那就不是红点了 */
+.bell__dot {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.45rem;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 50%;
+  background: #e5484d;
+}
+
 :root[data-theme="dark"] .icon-sun { display: none; }
 :root:not([data-theme="dark"]) .icon-moon { display: none; }
 
@@ -540,11 +560,21 @@ body.is-canvas > main {
   background: var(--dot, var(--accent));
 }
 
-/* 窄屏：顶栏分两行。第一行站名（短名）和右边三个图标，第二行六个导航项平均铺满。
-   以前是硬挤在一行，导航加到六项、图标加到三个以后 375px 宽就放不下，整页横向溢出 */
+/* 中屏（<= 66.5rem）：右侧工具栏加到五个图标后，全称站名与七项导航同处一行会超宽，
+   先切换成短站名并收紧导航间距，保持单行不溢出 */
 .brand__short { display: none; }
 
-@media (max-width: 40rem) {
+@media (max-width: 66.5rem) {
+  .site-header__inner { gap: 0.75rem; }
+  .brand__full { display: none; }
+  .brand__short { display: inline; }
+  .site-nav { gap: 0.1rem; }
+  .site-nav a { padding: 0.4rem 0.5rem; }
+  .tools { margin-left: 0.5rem; padding-left: 0.5rem; }
+}
+
+/* 窄屏（<= 48rem，含竖屏平板与手机）：顶栏分两行。第一行站名（短名）和右边五个图标，第二行七个导航项平均铺满 */
+@media (max-width: 48rem) {
   .site-header__inner {
     flex-wrap: wrap;
     gap: 0;
@@ -553,8 +583,6 @@ body.is-canvas > main {
   }
 
   .brand { font-size: 0.9375rem; }
-  .brand__full { display: none; }
-  .brand__short { display: inline; }
 
   .tools {
     margin-left: auto;
