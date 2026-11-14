@@ -6,42 +6,52 @@ import PageBackdrop from '../../components/PageBackdrop.astro';
 import PixelBackdrop from '../../components/PixelBackdrop.astro';
 import KindIcon from '../../components/KindIcon.astro';
 import TargetCursor from '../../components/TargetCursor.astro';
-import { games as fallbackGames, jelly2048Art, pageBackdrops, site } from '../../config/site';
+import { gameAlbums, games as fallbackGames, jelly2048Art, pageBackdrops, site } from '../../config/site';
 import { getGames } from '../../lib/content';
 import { resolveEmbeds } from '../../lib/embeds';
 
 const collectionGames = await getGames();
 
+const GAME_TAG_OVERRIDES: Record<string, string> = {
+  '/game/pelican-ride/': '街机 / 跑酷',
+};
+
 const items =
   collectionGames.length > 0
     ? await Promise.all(
-        collectionGames.map(async (entry, idx) => ({
-          id: String(idx + 1).padStart(2, '0'),
-          slug: entry.data.slug,
-          title: entry.data.title,
-          summary: entry.data.summary,
-          tag: entry.data.tags.slice(0, 2).join(' / ') || '小游戏',
-          cover: entry.data.play === jelly2048Art.play ? jelly2048Art.cover.light : entry.data.cover ?? '',
-          coverDark: entry.data.play === jelly2048Art.play ? jelly2048Art.cover.dark : '',
-          href: entry.data.play ?? '',
-          rulesHtml: entry.body?.trim()
-            ? await resolveEmbeds(entry.rendered?.html ?? '')
-            : '',
-        })),
+        collectionGames.map(async (entry, idx) => {
+          const href = entry.data.play ?? '';
+          const album = gameAlbums[href] ?? [];
+          return {
+            id: String(idx + 1).padStart(2, '0'),
+            slug: entry.data.slug,
+            title: entry.data.title,
+            summary: entry.data.summary,
+            tag: GAME_TAG_OVERRIDES[href] ?? (entry.data.tags.slice(0, 2).join(' / ') || '小游戏'),
+            cover: href === jelly2048Art.play ? jelly2048Art.cover.light : entry.data.cover ?? '',
+            coverDark: href === jelly2048Art.play ? jelly2048Art.cover.dark : '',
+            href,
+            rulesHtml: entry.body?.trim()
+              ? await resolveEmbeds(entry.rendered?.html ?? '')
+              : '',
+            album,
+          };
+        }),
       )
     : fallbackGames.map((item) => ({
         ...item,
         slug: item.id,
         coverDark: '',
         rulesHtml: '',
+        album: gameAlbums[item.href] ?? [],
       }));
 ---
 
 <BaseLayout title="游戏" description={site.gameLine}>
   <PageBackdrop art={pageBackdrops.game} />
   <PixelBackdrop />
-  <!-- 和首页导图同一套瞄准光标，只在正文里接管（和首页只管画布一样，顶栏、页脚是普通鼠标）：瞄准游戏卡片和规则按钮。具体游戏页不用 -->
-  <TargetCursor area="main" targets=".game-card, .game-card__rules-btn" />
+  <!-- 和首页导图同一套瞄准光标，只在正文里接管（和首页只管画布一样，顶栏、页脚是普通鼠标）：瞄准游戏卡片、规则按钮与画册按钮。具体游戏页不用 -->
+  <TargetCursor area="main" targets=".game-card, .game-card__rules-btn, .game-card__album-btn" />
 
   <section class="wrap game-head">
     <div class="game-head__row" data-reveal>
@@ -63,6 +73,7 @@ const items =
         items.map((item, i) => {
           const ready = Boolean(item.href);
           const hasRules = Boolean(item.rulesHtml);
+          const hasAlbum = item.album.length > 0;
           // 最新上架、能玩的那一款挂一枚「正热乎」小印章
           const hot = ready && i === items.length - 1;
           return (
@@ -107,19 +118,37 @@ const items =
                 </div>
 
                 <footer class="game-card__foot">
-                  {hasRules ? (
-                    <button
-                      type="button"
-                      class="game-card__rules-btn"
-                      data-open-rules={`game-rules-${item.slug}`}
-                    >
-                      <svg class="game-card__rules-icon" viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M3.5 5.5c2.8-1 5.6-.8 8.5.8v13c-2.9-1.6-5.7-1.8-8.5-.8z" />
-                        <path d="M20.5 5.5c-2.8-1-5.6-.8-8.5.8v13c2.9-1.6 5.7-1.8 8.5-.8z" />
-                        <path class="game-card__rules-mark" d="M15.5 5.6v5.2l1.4-1 1.4 1V5.4" />
-                      </svg>
-                      游戏规则
-                    </button>
+                  {(hasRules || hasAlbum) ? (
+                    <div class="game-card__actions">
+                      {hasRules && (
+                        <button
+                          type="button"
+                          class="game-card__rules-btn"
+                          data-open-rules={`game-rules-${item.slug}`}
+                        >
+                          <svg class="game-card__rules-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M3.5 5.5c2.8-1 5.6-.8 8.5.8v13c-2.9-1.6-5.7-1.8-8.5-.8z" />
+                            <path d="M20.5 5.5c-2.8-1-5.6-.8-8.5.8v13c2.9-1.6 5.7-1.8 8.5-.8z" />
+                            <path class="game-card__rules-mark" d="M15.5 5.6v5.2l1.4-1 1.4 1V5.4" />
+                          </svg>
+                          游戏规则
+                        </button>
+                      )}
+                      {hasAlbum && (
+                        <button
+                          type="button"
+                          class="game-card__album-btn"
+                          data-open-album={`game-album-${item.slug}`}
+                        >
+                          <svg class="game-card__album-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <rect x="3.5" y="5" width="17" height="14" />
+                            <path d="M4.5 16.2l4.4-4.2 3.3 3 3-3.5 4.3 4.7" />
+                            <circle class="game-card__album-dot" cx="8.6" cy="9.4" r="1.2" />
+                          </svg>
+                          游戏画册
+                        </button>
+                      )}
+                    </div>
                   ) : (
                     <span />
                   )}
@@ -154,6 +183,65 @@ const items =
                   </div>
                 </dialog>
               )}
+
+              {hasAlbum && (
+                <dialog class="game-album-modal" id={`game-album-${item.slug}`} aria-label={`${item.title} 游戏画册`}>
+                  <div class="game-album-modal__panel">
+                    <header class="game-album-modal__head">
+                      <h3 class="game-album-modal__title">{item.title} · 游戏画册</h3>
+                      <button type="button" class="game-album-modal__close" data-close-album aria-label="关闭画册">
+                        ×
+                      </button>
+                    </header>
+
+                    <div class="game-album-modal__body">
+                      <ol class:list={['game-album__grid', item.album.length === 9 && 'game-album__grid--nine']}>
+                        {item.album.map((shot, shotIdx) => {
+                          const hasSrc = Boolean(shot.src);
+                          return (
+                            <li
+                              class:list={[
+                                'game-album-card',
+                                item.album.length === 9
+                                  ? 'game-album-card--cell'
+                                  : shotIdx < 2
+                                    ? 'game-album-card--wide'
+                                    : 'game-album-card--std',
+                                !hasSrc && 'game-album-card--empty',
+                              ]}
+                            >
+                              {hasSrc ? (
+                                <div class="game-album-card__stage">
+                                  <img
+                                    class="game-album-card__img"
+                                    src={shot.src}
+                                    alt={`${item.title} — ${shot.title}`}
+                                    loading="lazy"
+                                  />
+                                </div>
+                              ) : (
+                                <div class="game-album-card__stage game-album-card__stage--ph cover-ph">
+                                  <svg class="game-album-card__ph-svg" viewBox="0 0 72 46" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
+                                    <rect x="8" y="6" width="56" height="34" />
+                                    <path d="M12 34l13-12 9 8.5 9.5-10.5L60 34" />
+                                    <circle class="game-album-card__ph-dot" cx="22" cy="15" r="2.2" />
+                                  </svg>
+                                  <span class="game-album-card__ph-label">插画绘制中 · 待上传 OSS</span>
+                                </div>
+                              )}
+
+                              <div class="game-album-card__meta">
+                                <h4 class="game-album-card__title">{shot.title}</h4>
+                                <p class="game-album-card__caption">{shot.caption}</p>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    </div>
+                  </div>
+                </dialog>
+              )}
             </li>
           );
         })
@@ -163,31 +251,34 @@ const items =
 </BaseLayout>
 
 <script>
-  function wireGameRules() {
-    document.querySelectorAll<HTMLButtonElement>('[data-open-rules]').forEach((btn) => {
+  function wireGameModals() {
+    document.querySelectorAll<HTMLButtonElement>('[data-open-rules], [data-open-album]').forEach((btn) => {
       if (btn.dataset.wired) return;
       btn.dataset.wired = '1';
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
-        const id = btn.dataset.openRules;
+        const id = btn.dataset.openRules || btn.dataset.openAlbum;
         const dialog = id ? (document.getElementById(id) as HTMLDialogElement | null) : null;
         dialog?.showModal();
       });
     });
 
-    document.querySelectorAll<HTMLDialogElement>('.game-rules-modal').forEach((dialog) => {
+    document.querySelectorAll<HTMLDialogElement>('.game-rules-modal, .game-album-modal').forEach((dialog) => {
       if (dialog.dataset.wired) return;
       dialog.dataset.wired = '1';
       dialog.addEventListener('click', (e) => {
-        if (e.target === dialog || (e.target as HTMLElement).closest('[data-close-rules]')) {
+        if (
+          e.target === dialog ||
+          (e.target as HTMLElement).closest('[data-close-rules], [data-close-album]')
+        ) {
           dialog.close();
         }
       });
     });
   }
 
-  wireGameRules();
-  document.addEventListener('astro:page-load', wireGameRules);
+  wireGameModals();
+  document.addEventListener('astro:page-load', wireGameModals);
 </script>
 
 <style>
@@ -522,8 +613,18 @@ const items =
     gap: 0.4rem;
   }
 
-  /* 规则按钮：一本小书加粉色书签，左上角一个粉色折角 */
-  .game-card__rules-btn {
+  .game-card__actions {
+    position: relative;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+  }
+
+  /* 规则与画册按钮：统一样式的 1px 发丝框，左上角粉色折角 */
+  .game-card__rules-btn,
+  .game-card__album-btn {
     position: relative;
     z-index: 2;
     display: inline-flex;
@@ -542,7 +643,8 @@ const items =
       color var(--dur-1) var(--ease-out);
   }
 
-  .game-card__rules-btn::before {
+  .game-card__rules-btn::before,
+  .game-card__album-btn::before {
     content: "";
     position: absolute;
     top: -1px;
@@ -553,7 +655,8 @@ const items =
     border-left: 1.5px solid var(--icon-pink);
   }
 
-  .game-card__rules-icon {
+  .game-card__rules-icon,
+  .game-card__album-icon {
     width: 0.95rem;
     height: 0.95rem;
     fill: none;
@@ -562,12 +665,14 @@ const items =
     stroke-linejoin: round;
   }
 
-  .game-card__rules-mark {
+  .game-card__rules-mark,
+  .game-card__album-dot {
     stroke: var(--icon-pink);
     fill: var(--icon-pink);
   }
 
-  .game-card__rules-btn:hover {
+  .game-card__rules-btn:hover,
+  .game-card__album-btn:hover {
     border-color: var(--accent);
     color: var(--accent);
   }
@@ -606,8 +711,9 @@ const items =
     z-index: 1;
   }
 
-  /* 游戏规则弹窗：和内容区差不多宽，规则写成一格一格的特性卡，不出滚动条 */
-  .game-rules-modal {
+  /* 游戏规则 / 游戏画册弹窗：共享外观与快速渐显渐隐过渡，不出滚动条 */
+  .game-rules-modal,
+  .game-album-modal {
     margin: auto;
     padding: 0;
     width: min(calc(var(--page-max) - 2 * var(--gut)), calc(100vw - 2 * var(--gut)));
@@ -617,15 +723,44 @@ const items =
     background: var(--bg);
     color: var(--fg);
     scrollbar-width: none;
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+    transition:
+      opacity var(--dur-1) var(--ease-out),
+      transform var(--dur-1) var(--ease-out),
+      overlay var(--dur-1) allow-discrete,
+      display var(--dur-1) allow-discrete;
+  }
+
+  .game-rules-modal[open],
+  .game-album-modal[open] {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  @starting-style {
+    .game-rules-modal[open],
+    .game-album-modal[open] {
+      opacity: 0;
+      transform: translateY(6px) scale(0.985);
+    }
+
+    .game-rules-modal[open]::backdrop,
+    .game-album-modal[open]::backdrop {
+      opacity: 0;
+    }
   }
 
   .game-rules-modal::-webkit-scrollbar,
-  .game-rules-modal__body::-webkit-scrollbar {
+  .game-rules-modal__body::-webkit-scrollbar,
+  .game-album-modal::-webkit-scrollbar,
+  .game-album-modal__body::-webkit-scrollbar {
     display: none;
   }
 
-  /* 左上粉色折角，和卡片上的规则按钮呼应 */
-  .game-rules-modal__panel::before {
+  /* 左上粉色折角，和卡片上的按钮呼应 */
+  .game-rules-modal__panel::before,
+  .game-album-modal__panel::before {
     content: "";
     position: absolute;
     top: -1px;
@@ -641,6 +776,11 @@ const items =
   /* 小萌提示框自带的上边距叠在内边距上太空，弹窗里第一个元素贴着内边距 */
   .game-rules-modal__body > :global(:first-child) {
     margin-top: 0;
+  }
+
+  .game-rules-modal__body :global(.notice__tip) {
+    margin-bottom: 0.85rem;
+    padding-block: 0.55rem;
   }
 
   .game-rules-modal__body :global(ul) {
@@ -659,21 +799,21 @@ const items =
   .game-rules-modal__body :global(li) {
     position: relative;
     margin: 0;
-    padding: 1rem 1.25rem 1.1rem;
+    padding: 0.72rem 1rem 0.78rem;
     border-right: var(--hair) solid var(--line);
     border-bottom: var(--hair) solid var(--line);
-    font-size: 0.875rem;
-    line-height: 1.7;
+    font-size: 0.84rem;
+    line-height: 1.56;
     color: var(--fg-muted);
     counter-increment: rule;
     transition: background var(--dur-1) var(--ease-out);
   }
 
   .game-rules-modal__body :global(li::after) {
-    content: "0" counter(rule);
+    content: counter(rule, decimal-leading-zero);
     position: absolute;
-    top: 0.85rem;
-    right: 1rem;
+    top: 0.65rem;
+    right: 0.85rem;
     font-family: var(--font-mono);
     font-size: 0.6875rem;
     letter-spacing: 0.12em;
@@ -722,40 +862,95 @@ const items =
     background: var(--icon-pink);
   }
 
-  .game-rules-modal::backdrop {
-    background: color-mix(in srgb, var(--bg) 65%, transparent);
-    backdrop-filter: blur(2px);
+  /* 一格里有几条小规则时写成嵌套列表，每条一行、开头一个粉色的「·」。
+     选择器是 li li，特异性比上面和窄屏里的 li 高，格子的边框、编号、折角都不会套到小规则上 */
+  .game-rules-modal__body :global(li ul) {
+    display: block;
+    margin: 0;
+    padding: 0;
+    border: 0;
   }
 
-  .game-rules-modal__panel {
+  .game-rules-modal__body :global(li li) {
+    padding: 0 0 0 0.85rem;
+    border: 0;
+    background: none;
+    counter-increment: none;
+  }
+
+  .game-rules-modal__body :global(li li + li) {
+    margin-top: 0.12rem;
+  }
+
+  .game-rules-modal__body :global(li li::after) {
+    content: none;
+  }
+
+  .game-rules-modal__body :global(li li::before) {
+    content: "·";
+    top: 0;
+    left: 0.15rem;
+    width: auto;
+    height: auto;
+    border: 0;
+    opacity: 1;
+    font-weight: 700;
+    color: var(--icon-pink);
+  }
+
+  .game-rules-modal__body :global(li li:hover) {
+    background: none;
+  }
+
+  .game-rules-modal::backdrop,
+  .game-album-modal::backdrop {
+    background: color-mix(in srgb, var(--bg) 65%, transparent);
+    backdrop-filter: blur(2px);
+    opacity: 0;
+    transition:
+      opacity var(--dur-1) var(--ease-out),
+      overlay var(--dur-1) allow-discrete,
+      display var(--dur-1) allow-discrete;
+  }
+
+  .game-rules-modal[open]::backdrop,
+  .game-album-modal[open]::backdrop {
+    opacity: 1;
+  }
+
+  .game-rules-modal__panel,
+  .game-album-modal__panel {
     position: relative;
     display: flex;
     flex-direction: column;
-    max-height: calc(100dvh - 3rem);
+    max-height: calc(100dvh - 2rem);
   }
 
-  .game-rules-modal__head {
+  .game-rules-modal__head,
+  .game-album-modal__head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    padding: 1.15rem 1.5rem;
+    padding: 0.85rem 1.35rem;
     border-bottom: var(--hair) solid var(--line);
   }
 
-  .game-rules-modal__title {
+  .game-rules-modal__title,
+  .game-album-modal__title {
     margin: 0;
     font-family: var(--font-serif);
-    font-size: 1.25rem;
+    font-size: 1.18rem;
     font-weight: 600;
   }
 
   /* 关闭：一个方形小框里一个 ×，悬停时变强调色 */
-  .game-rules-modal__close {
+  .game-rules-modal__close,
+  .game-album-modal__close {
     display: grid;
     place-items: center;
-    width: 1.9rem;
-    height: 1.9rem;
+    width: 1.85rem;
+    height: 1.85rem;
     padding: 0;
     border: var(--hair) solid var(--line);
     background: transparent;
@@ -769,19 +964,139 @@ const items =
       color var(--dur-1) var(--ease-out);
   }
 
-  .game-rules-modal__close:hover {
+  .game-rules-modal__close:hover,
+  .game-album-modal__close:hover {
     border-color: var(--accent);
     color: var(--accent);
   }
 
-  /* 正文版心宽度不变，在弹窗里水平居中 */
-  /* 正文铺满弹窗宽度（不受文章版心限制），格子更宽、左右不留大片空白 */
-  .game-rules-modal__body {
+  /* 正文铺满弹窗宽度（不受文章版心限制），桌面端整体控高，不出现上下滚动条 */
+  .game-rules-modal__body,
+  .game-album-modal__body {
     width: 100%;
     max-width: none;
-    padding: 1.25rem 1.5rem 1.75rem;
+    padding: 0.9rem 1.35rem 1.1rem;
     overflow-y: auto;
     scrollbar-width: none;
+  }
+
+  /* 游戏画册：五张的是 6 列展陈网格，前 2 张各占半行、后 3 张均分第二行；九张的排成三行三列的九宫格 */
+  .game-album-modal {
+    width: min(54rem, calc(100vw - 2 * var(--gut)));
+    max-height: calc(100dvh - 2rem);
+  }
+
+  .game-album__grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.85rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .game-album-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    border: var(--hair) solid var(--line);
+    background: color-mix(in srgb, var(--bg) 90%, transparent);
+    transition: border-color var(--dur-1) var(--ease-out);
+  }
+
+  .game-album-card--wide {
+    grid-column: span 3;
+  }
+
+  .game-album-card--std {
+    grid-column: span 2;
+  }
+
+  .game-album__grid--nine {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .game-album-card--cell {
+    grid-column: span 1;
+  }
+
+  .game-album-card:not(.game-album-card--empty):hover {
+    border-color: var(--accent);
+  }
+
+  .game-album-card__stage {
+    position: relative;
+    display: block;
+    width: 100%;
+    border-bottom: var(--hair) solid var(--line);
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    background-color: color-mix(in srgb, var(--fg) 2.5%, transparent);
+    background-image: radial-gradient(color-mix(in srgb, var(--fg) 10%, transparent) 1px, transparent 1px);
+    background-size: 16px 16px;
+  }
+
+  .game-album-card__img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+  }
+
+  .game-album-card__stage--ph {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    color: var(--fg-faint);
+  }
+
+  .game-album-card__ph-svg {
+    width: 2.9rem;
+    height: 1.9rem;
+    opacity: 0.65;
+  }
+
+  .game-album-card__ph-dot {
+    fill: var(--icon-pink);
+    stroke: none;
+  }
+
+  .game-album-card__ph-label {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.1em;
+  }
+
+  .game-album-card__meta {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.65rem;
+    padding: 0.56rem 0.8rem;
+  }
+
+  .game-album-card__title {
+    margin: 0;
+    flex-shrink: 0;
+    white-space: nowrap;
+    font-family: var(--font-serif);
+    font-size: 0.94rem;
+    font-weight: 600;
+    color: var(--fg);
+  }
+
+  .game-album-card__caption {
+    margin: 0;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: right;
+    font-size: 0.78rem;
+    line-height: 1.4;
+    color: var(--fg-muted);
   }
 
   /* 平板端：两列排布 */
@@ -792,6 +1107,29 @@ const items =
 
     .game-rules-modal__body :global(ul) {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .game-album__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .game-album-card--wide,
+    .game-album-card--std {
+      grid-column: span 1;
+    }
+
+    /* 九宫格在平板上仍是三列，两列会剩下孤零零的一张；标题和说明放不下一行就上下排 */
+    .game-album__grid--nine {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .game-album__grid--nine .game-album-card__meta {
+      flex-wrap: wrap;
+      row-gap: 0.1rem;
+    }
+
+    .game-album__grid--nine .game-album-card__caption {
+      text-align: left;
     }
 
     .game-head__row {
@@ -830,19 +1168,37 @@ const items =
     }
 
     .game-rules-modal__head,
-    .game-rules-modal__body {
+    .game-rules-modal__body,
+    .game-album-modal__head,
+    .game-album-modal__body {
       padding-inline: 1.1rem;
     }
 
-    /* 手机：规则从底部升起的一张抽屉，铺满宽度，最多占屏幕 85%，特性一条一行 */
-    .game-rules-modal {
+    /* 手机：规则与画册从底部升起的一张抽屉，铺满宽度，最多占屏幕 85% */
+    .game-rules-modal,
+    .game-album-modal {
       width: 100%;
       max-height: 85dvh;
       margin: auto 0 0;
       border-width: var(--hair) 0 0;
+      transform: translateY(14px);
     }
 
-    .game-rules-modal__panel {
+    .game-rules-modal[open],
+    .game-album-modal[open] {
+      transform: translateY(0);
+    }
+
+    @starting-style {
+      .game-rules-modal[open],
+      .game-album-modal[open] {
+        opacity: 0;
+        transform: translateY(14px);
+      }
+    }
+
+    .game-rules-modal__panel,
+    .game-album-modal__panel {
       max-height: 85dvh;
     }
 
@@ -860,6 +1216,25 @@ const items =
 
     .game-rules-modal__body :global(li:last-child) {
       border-bottom: 0;
+    }
+
+    .game-album__grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .game-rules-modal,
+    .game-album-modal {
+      transform: none;
+    }
+
+    @starting-style {
+      .game-rules-modal[open],
+      .game-album-modal[open] {
+        opacity: 0;
+        transform: none;
+      }
     }
   }
 </style>
