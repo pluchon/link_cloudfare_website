@@ -3,9 +3,11 @@
 // 右边按首字母分组（每组一行、单列往下排），中文按拼音首字母归进同一套 A–Z。
 // 标签一共几十个，一页放得下，所以不再分页（老的 /tags/page/N/ 由中间件 301 回来）
 import BaseLayout from './BaseLayout.astro';
+import EmptyState from '../components/EmptyState.astro';
 import PageBackdrop from '../components/PageBackdrop.astro';
 import { pageBackdrops } from '../config/site';
 import KindIcon from '../components/KindIcon.astro';
+import { encodePinyin } from '../lib/search-index';
 
 interface Props {
   tags: { tag: string; count: number }[];
@@ -78,7 +80,8 @@ const anchor = (letter: string) => (letter === '#' ? 'tag-other' : `tag-${letter
 
         <div class="dict">
           <div class="dict__tools" data-reveal style="--reveal-i: 2">
-            <label class="filter">
+            <label class="filter glow-field">
+              <span class="glow-field__halo" aria-hidden="true"></span>
               <svg class="filter__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
                 <circle cx="11" cy="11" r="7"></circle>
                 <path d="M20 20l-3.5-3.5" stroke-linecap="round"></path>
@@ -91,7 +94,6 @@ const anchor = (letter: string) => (letter === '#' ? 'tag-other' : `tag-${letter
                 autocomplete="off"
                 data-tag-filter
               />
-              <span class="filter__count" data-tag-count aria-live="polite"></span>
             </label>
 
           </div>
@@ -102,7 +104,7 @@ const anchor = (letter: string) => (letter === '#' ? 'tag-other' : `tag-${letter
               <h2 class="dict__letter">{group.letter}</h2>
               <ul class="dict__tags">
                 {group.items.map(({ tag, count }) => (
-                  <li data-tag={tag.toLowerCase()}>
+                  <li data-tag={tag} data-py={encodePinyin(tag, true)}>
                     <a class="chip" href={tagHref(tag)}>
                       <span class="chip__name">{tag}</span>
                       <span class="chip__count">{count}</span>
@@ -117,12 +119,12 @@ const anchor = (letter: string) => (letter === '#' ? 'tag-other' : `tag-${letter
           ))}
           </div>
 
-          <p class="empty" data-tag-empty hidden>没有匹配的标签。</p>
+          <EmptyState data-tag-empty hidden text="没有匹配内容" />
         </div>
       </section>
     ) : (
-      <section class="wrap body">
-        <p class="empty-state">这里还空着...</p>
+      <section class="wrap body body--empty">
+        <EmptyState text="这里还空着" />
       </section>
     )
   }
@@ -183,13 +185,8 @@ const anchor = (letter: string) => (letter === '#' ? 'tag-other' : `tag-${letter
     padding-bottom: 4rem;
   }
 
-  .empty-state {
-    display: grid;
-    place-content: center;
-    min-height: 45vh;
-    margin: 0;
-    color: var(--fg-faint);
-    font-size: 0.9375rem;
+  .body--empty {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   /* ---------- 热度榜 ---------- */
@@ -302,14 +299,6 @@ const anchor = (letter: string) => (letter === '#' ? 'tag-other' : `tag-${letter
 
   .filter__input::placeholder { color: var(--fg-faint); }
 
-  .filter__count {
-    font-family: var(--font-mono);
-    font-size: 0.6875rem;
-    letter-spacing: 0.08em;
-    color: var(--fg-faint);
-    white-space: nowrap;
-  }
-
   /* 每组：左边一个大字母，右边一串标签；组与组之间一道发丝线 */
   .dict__group {
     display: grid;
@@ -383,10 +372,12 @@ const anchor = (letter: string) => (letter === '#' ? 'tag-other' : `tag-${letter
     cursor: pointer;
   }
 
-  .empty {
-    margin: 2rem 0 0;
-    color: var(--fg-faint);
-    font-size: 0.9375rem;
+  .dict__tags :global(mark) {
+    background: none;
+    color: var(--accent);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
   }
 
   @media (max-width: 56rem) {
@@ -416,113 +407,196 @@ const anchor = (letter: string) => (letter === '#' ? 'tag-other' : `tag-${letter
   }
 </style>
 
-<script is:inline>
-  (function () {
-    // 每组标签平时最多三行，超出时第三行末尾换成「更多...」，每点一次多放两行；
-    // 筛选框有内容时不收，只按名字过滤，组里一个不剩就整组藏起来
-    var FIRST = 3;
-    var STEP = 2;
+<script>
+  import { bindBorderGlow } from '../lib/border-glow';
+  import {
+    highlightRanges,
+    matchField,
+    parseQuery,
+    prepareField,
+    type PreparedField,
+  } from '../lib/search-engine';
 
-    function init() {
-      var root = document.querySelector('[data-tag-index]');
-      if (!root) return;
-      var input = root.querySelector('[data-tag-filter]');
-      var counter = root.querySelector('[data-tag-count]');
-      var empty = root.querySelector('[data-tag-empty]');
-      var items = root.querySelectorAll('[data-tag]');
-      var groups = root.querySelectorAll('[data-group]');
+  // 每组标签平时最多三行，超出时第三行末尾换成「更多...」，每点一次多放两行；
+  // 筛选框有内容时不收，只按名字/拼音/注音/容错过滤与高亮，组里一个不剩就整组藏起来
+  const FIRST = 3;
+  const STEP = 2;
+
+  interface TagEntry {
+    li: HTMLLIElement;
+    nameEl: HTMLElement | null;
+    raw: string;
+    field: PreparedField;
+  }
+
+  interface TagGroupEl extends HTMLElement {
+    __lines?: number;
+  }
+
+  let cleanupTags: (() => void) | null = null;
+
+  function teardown() {
+    cleanupTags?.();
+    cleanupTags = null;
+  }
+
+  function init() {
+    teardown();
+
+    const root = document.querySelector<HTMLElement>('[data-tag-index]');
+    if (!root) return;
+    const input = root.querySelector<HTMLInputElement>('[data-tag-filter]');
+    const empty = root.querySelector<HTMLElement>('[data-tag-empty]');
+    const itemEls = root.querySelectorAll<HTMLLIElement>('[data-tag]');
+    const groups = root.querySelectorAll<TagGroupEl>('[data-group]');
+    if (!input) return;
+
+    const tags: TagEntry[] = Array.from(itemEls).map((li) => {
+      const raw = li.getAttribute('data-tag') || '';
+      const py = li.getAttribute('data-py') || '';
+      return {
+        li,
+        nameEl: li.querySelector<HTMLElement>('.chip__name'),
+        raw,
+        field: prepareField(raw, py),
+      };
+    });
+
+    function lines(list: Element): number {
+      const tops: Record<number, number> = {};
+      let n = 0;
+      for (let i = 0; i < list.children.length; i++) {
+        const li = list.children[i] as HTMLElement;
+        if (li.hidden) continue;
+        const key = Math.round(li.offsetTop);
+        if (!tops[key]) {
+          tops[key] = 1;
+          n += 1;
+        }
+      }
+      return n;
+    }
+
+    function clamp(group: TagGroupEl) {
+      const list = group.querySelector('.dict__tags');
+      const items = group.querySelectorAll<HTMLElement>('[data-tag]');
+      const more = group.querySelector<HTMLElement>('[data-more]');
+      if (!list || !more) return;
+      const max = group.__lines || FIRST;
+      items.forEach((li) => {
+        li.hidden = false;
+      });
+      more.hidden = true;
+      if (lines(list) <= max) return;
+      more.hidden = false;
+      for (let k = items.length - 1; k > 0; k--) {
+        items[k].hidden = true;
+        if (lines(list) <= max) break;
+      }
+    }
+
+    function clampAll() {
+      if (input?.value.trim()) return;
+      groups.forEach(clamp);
+    }
+
+    function onRootClick(event: Event) {
+      const target = event.target as HTMLElement | null;
+      const btn = target?.closest?.('[data-more]');
+      if (!btn) return;
+      const group = btn.closest<TagGroupEl>('[data-group]');
+      if (!group) return;
+      group.__lines = (group.__lines || FIRST) + STEP;
+      clamp(group);
+    }
+
+    function onInput() {
       if (!input) return;
-
-      function fold(text) {
-        return String(text || '').normalize('NFKC').toLowerCase().trim();
+      const parsed = parseQuery(input.value);
+      if (!parsed.terms.length) {
+        tags.forEach((entry) => {
+          entry.li.hidden = false;
+          if (entry.nameEl && (entry.nameEl.firstElementChild || entry.nameEl.textContent !== entry.raw)) {
+            entry.nameEl.textContent = entry.raw;
+          }
+        });
+        groups.forEach((group) => {
+          group.hidden = false;
+        });
+        clampAll();
+        if (empty) empty.hidden = true;
+        return;
       }
 
-      // 一组标签实际排了几行：按每个可见项的 offsetTop 去重
-      function lines(list) {
-        var tops = {};
-        var n = 0;
-        for (var i = 0; i < list.children.length; i++) {
-          var li = list.children[i];
-          if (li.hidden) continue;
-          var key = Math.round(li.offsetTop);
-          if (!tops[key]) {
-            tops[key] = 1;
-            n += 1;
+      let shown = 0;
+      tags.forEach((entry) => {
+        const ranges: [number, number][] = [];
+        let ok = true;
+        for (let i = 0; i < parsed.terms.length; i++) {
+          const m = matchField(entry.field, parsed.terms[i], { allowTypo: true, collectAll: true });
+          if (!m) {
+            ok = false;
+            break;
+          }
+          ranges.push(...m.ranges);
+        }
+        if (ok && parsed.phrase) {
+          const pm = matchField(entry.field, parsed.phrase, { allowTypo: false, collectAll: true });
+          if (pm) ranges.push(...pm.ranges);
+        }
+
+        entry.li.hidden = !ok;
+        if (entry.nameEl) {
+          if (ok) {
+            entry.nameEl.innerHTML = highlightRanges(entry.raw, ranges);
+          } else if (entry.nameEl.firstElementChild || entry.nameEl.textContent !== entry.raw) {
+            entry.nameEl.textContent = entry.raw;
           }
         }
-        return n;
-      }
-
-      function clamp(group) {
-        var list = group.querySelector('.dict__tags');
-        var tags = group.querySelectorAll('[data-tag]');
-        var more = group.querySelector('[data-more]');
-        if (!list || !more) return;
-        var max = group.__lines || FIRST;
-        tags.forEach(function (li) {
-          li.hidden = false;
-        });
-        more.hidden = true;
-        if (lines(list) <= max) return;
-        // 从最后一个往前藏，直到连同「更多...」一起回到 max 行以内
-        more.hidden = false;
-        for (var k = tags.length - 1; k > 0; k--) {
-          tags[k].hidden = true;
-          if (lines(list) <= max) break;
-        }
-      }
-
-      function clampAll() {
-        if (fold(input.value)) return;
-        groups.forEach(clamp);
-      }
-
-      root.addEventListener('click', function (event) {
-        var btn = event.target.closest ? event.target.closest('[data-more]') : null;
-        if (!btn) return;
-        var group = btn.closest('[data-group]');
-        group.__lines = (group.__lines || FIRST) + STEP;
-        clamp(group);
+        if (ok) shown += 1;
       });
 
-      input.addEventListener('input', function () {
-        var q = fold(input.value);
-        if (!q) {
-          groups.forEach(function (group) {
-            group.hidden = false;
-          });
-          clampAll();
-          if (counter) counter.textContent = '';
-          if (empty) empty.hidden = true;
-          return;
-        }
-        var shown = 0;
-        items.forEach(function (li) {
-          var hit = fold(li.getAttribute('data-tag')).indexOf(q) !== -1;
-          li.hidden = !hit;
-          if (hit) shown += 1;
-        });
-        groups.forEach(function (group) {
-          var more = group.querySelector('[data-more]');
-          if (more) more.hidden = true;
-          group.hidden = !group.querySelector('[data-tag]:not([hidden])');
-        });
-        if (counter) counter.textContent = shown + ' / ' + items.length;
-        if (empty) empty.hidden = shown > 0;
+      groups.forEach((group) => {
+        const more = group.querySelector<HTMLElement>('[data-more]');
+        if (more) more.hidden = true;
+        group.hidden = !group.querySelector('[data-tag]:not([hidden])');
       });
 
-      clampAll();
-      var timer = 0;
-      window.addEventListener('resize', function () {
-        clearTimeout(timer);
-        timer = setTimeout(clampAll, 120);
-      });
+      if (empty) empty.hidden = shown > 0;
     }
 
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', init);
-    } else {
-      init();
+    function onKey(event: KeyboardEvent) {
+      if (!input || event.key !== 'Escape' || !input.value) return;
+      input.value = '';
+      onInput();
     }
-  })();
+
+    let timer = 0;
+    function onResize() {
+      clearTimeout(timer);
+      timer = window.setTimeout(clampAll, 120);
+    }
+
+    const filterBox = input.closest<HTMLElement>('.filter');
+    const stopGlow = filterBox ? bindBorderGlow(filterBox) : () => {};
+
+    root.addEventListener('click', onRootClick);
+    input.addEventListener('input', onInput);
+    input.addEventListener('keydown', onKey);
+    window.addEventListener('resize', onResize);
+    clampAll();
+
+    cleanupTags = () => {
+      stopGlow();
+      clearTimeout(timer);
+      root.removeEventListener('click', onRootClick);
+      input.removeEventListener('input', onInput);
+      input.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', onResize);
+    };
+  }
+
+  init();
+  document.addEventListener('astro:page-load', init);
+  document.addEventListener('astro:before-swap', teardown);
 </script>

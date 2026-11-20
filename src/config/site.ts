@@ -31,6 +31,8 @@ export const site = {
   gameLine: '快和诺诺一起玩游戏吧~ ヾ(≧▽≦*)o',
   galleryLine: '诺诺的角色设定、常服图鉴与基地日常相册 ♪',
   galleryEmptyArt: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/nuonuo_gallery/20261111/ui/empty.webp',
+  // 搜索无结果及通用空状态可复用的透明背景诺诺插画（独立于 404 海报与画廊空画框）
+  emptyArt: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/empty/20261119/no-match.webp',
   notFoundPoster: {
     light: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/404/20261103/404-landscape.webp?v=7b4f2b54fbf8',
     dark: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/404/20261103/night/404-landscape.webp?v=a33d14e2fa4e',
@@ -56,7 +58,7 @@ export const nav = [
 export const profile = {
   avatar: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/profile.webp?v=20261110',
   name: '诺诺',
-  bio: '在写代码，也在记笔记。把踩过的坑和读过的东西留在这里',
+  bio: '敲代码捉小虫，也抬头看星星，把踩过的坑和喜欢的小世界都收在这里 ✦',
   // 第三方链接：href 换成自己的即可。图标源文件 viewBox 各不相同
   // （24 / 512 / 32 / 128），所以渲染时统一用固定盒子 + object-fit 保证一样大。
   // mono 标记纯单色深色图标：它们在深色模式下会隐形，渲染时整体反色
@@ -162,6 +164,8 @@ const JELLY_2048_ALBUM_DIR =
 const PELICAN_ALBUM_DIR =
   'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/game/pelican-ride/album/20261113';
 const PELICAN_ALBUM_VERSION = '?v=20261114';
+const COSMIC_ROAM_ALBUM_DIR =
+  'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/game/cosmic-roam/album/20261117';
 
 export interface GameAlbumEntry {
   readonly id: string;
@@ -179,6 +183,22 @@ export const jelly2048Art = {
   emptyRecords: {
     light: `${JELLY_2048_ART_DIR}/empty-day.webp`,
     dark: `${JELLY_2048_ART_DIR}/empty-night.webp`,
+  },
+} as const;
+
+export const pelicanRideArt = {
+  play: '/game/pelican-ride/',
+  cover: {
+    light: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/game/pelican-ride/20261112/cover.webp',
+    dark: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/game/pelican-ride/20261117/cover-night.webp',
+  },
+} as const;
+
+export const cosmicRoamArt = {
+  play: '/game/cosmic-roam/',
+  cover: {
+    light: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/game/cosmic-roam/20261117/cover-day.webp',
+    dark: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/game/cosmic-roam/20261117/cover-night.webp',
   },
 } as const;
 
@@ -271,6 +291,38 @@ export const gameAlbums: Record<string, readonly GameAlbumEntry[]> = {
       title: '水晶洞穴',
       caption: '光团在身边引路',
       src: `${PELICAN_ALBUM_DIR}/09-cave.webp${PELICAN_ALBUM_VERSION}`,
+    },
+  ],
+  '/game/cosmic-roam/': [
+    {
+      id: '01',
+      title: '斯隆脊梁',
+      caption: '沿四道星流巡航星系团之间',
+      src: `${COSMIC_ROAM_ALBUM_DIR}/01-sloan.webp`,
+    },
+    {
+      id: '02',
+      title: '视界掠影',
+      caption: '擦着黑洞光子环触发引力弹弓',
+      src: `${COSMIC_ROAM_ALBUM_DIR}/02-horizon.webp`,
+    },
+    {
+      id: '03',
+      title: '翡翠棱镜',
+      caption: '标签星域里悬浮的光谱阵列',
+      src: `${COSMIC_ROAM_ALBUM_DIR}/03-emerald.webp`,
+    },
+    {
+      id: '04',
+      title: '浑仪星环',
+      caption: '关于星域中缓缓旋转的赤道环',
+      src: `${COSMIC_ROAM_ALBUM_DIR}/04-armillary.webp`,
+    },
+    {
+      id: '05',
+      title: '深空拾遗',
+      caption: '寻访漂流在长城中的古老探测器',
+      src: `${COSMIC_ROAM_ALBUM_DIR}/05-relics.webp`,
     },
   ],
 };
