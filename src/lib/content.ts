@@ -47,6 +47,57 @@ export function entryHref(kind: ContentKind, slug: string): string {
   return `/${kind}/${slug}/`;
 }
 
+// 公告不算内容分类，单独取
+export type NoticeEntry = CollectionEntry<'notice'>;
+
+// tags 里写「置顶」的公告排在最前面
+const PINNED_TAG = '置顶';
+
+export function isPinned(entry: NoticeEntry): boolean {
+  return entry.data.tags.includes(PINNED_TAG);
+}
+
+// 公告类型：tags 里除「置顶」以外的第一个
+export function noticeType(entry: NoticeEntry): string | undefined {
+  return entry.data.tags.find((tag) => tag !== PINNED_TAG);
+}
+
+// 列表顺序：置顶的在前，各自按时间倒序
+export async function getNotices(): Promise<NoticeEntry[]> {
+  const entries = await getCollection('notice');
+  return entries.sort(
+    (a, b) =>
+      Number(isPinned(b)) - Number(isPinned(a)) ||
+      b.data.publishedAt.valueOf() - a.data.publishedAt.valueOf(),
+  );
+}
+
+// 顶栏铃铛的红点看发布时间最新的一条。不能取列表第一条：那可能是很久以前的置顶公告
+export async function getLatestNotice(): Promise<NoticeEntry | undefined> {
+  const entries = await getCollection('notice');
+  return entries.reduce<NoticeEntry | undefined>(
+    (latest, entry) =>
+      !latest || entry.data.publishedAt > latest.data.publishedAt ? entry : latest,
+    undefined,
+  );
+}
+
+export function noticeHref(slug: string): string {
+  return `/notice/${slug}/`;
+}
+
+// 游戏条目：每个 .md 文件既是游戏大厅卡片，也承载该游戏的规则说明正文
+export type GameCollectionEntry = CollectionEntry<'game'>;
+
+export async function getGames(): Promise<GameCollectionEntry[]> {
+  const entries = await getCollection('game');
+  return entries.sort(
+    (a, b) =>
+      a.data.publishedAt.valueOf() - b.data.publishedAt.valueOf() ||
+      a.id.localeCompare(b.id, 'zh-CN', { numeric: true }),
+  );
+}
+
 // 中文按字计、西文按词计的字数估算
 export function countWords(body: string): number {
   const text = body
@@ -84,25 +135,6 @@ export function tagCounts(entries: { data: { tags: string[] } }[]) {
     .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
 }
 
-// 同标签相关阅读：按共同标签数排序，取前 N 条
-export function relatedEntries<T extends { id: string; data: { tags: string[] } }>(
-  current: T,
-  pool: T[],
-  limit = 3,
-): T[] {
-  const tags = new Set(current.data.tags);
-  return pool
-    .filter((item) => item.id !== current.id)
-    .map((item) => ({
-      item,
-      score: item.data.tags.filter((tag) => tags.has(tag)).length,
-    }))
-    .filter(({ score }) => score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit)
-    .map(({ item }) => item);
-}
-
 // 列表分页大小
 export const PAGE_SIZE = 5;
 
@@ -128,6 +160,11 @@ export function plainText(body = ''): string {
     .replace(/[*_`~|]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+// 列表页首屏内嵌的正文前段，搜索未加载完整全文索引前用于即时检索与摘录
+export function bodyPreview(entry: { body?: string }): string {
+  return plainText(entry.body).slice(0, 500);
 }
 
 // 列表页内嵌的检索文本：标题 + 摘要 + 分类 + 标签 + 正文前段，页面一打开就能搜。
@@ -157,7 +194,7 @@ export function entryCover(entry: {
   return html ? html[1] : undefined;
 }
 
-// 首页导图专用的缩略图地址。只对自家 OSS 的图生效，
+// 首页导图和画廊共用的缩略图地址。只对自家 OSS 的图生效，
 // 外链图和已经带了处理参数的地址原样返回，不去猜别人的服务支持什么
 const OSS_HOST = '.oss-cn-guangzhou.aliyuncs.com';
 
