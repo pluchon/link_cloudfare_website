@@ -15,10 +15,10 @@ export const site = {
   // 人物都在左下角，导图在宽屏会往右让开。留空就用 CSS 画的同构图占位；
   // 竖屏（手机）可以单独给一张，不给就用横屏那张居中裁切
   homeBackdrop: {
-    light: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/home-day.webp?v=20261029',
-    dark: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/home-night.webp?v=20261029',
-    lightPortrait: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/home-day-portrait.webp?v=20261029',
-    darkPortrait: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/home-night-portrait.webp?v=20261029',
+    light: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/home-day.webp?v=20261129',
+    dark: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/home-night.webp?v=20261129',
+    lightPortrait: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/home-day-portrait.webp?v=20261129',
+    darkPortrait: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/home-night-portrait.webp?v=20261129',
   },
   // 门户页标题区的装饰文字：眉题、英文副行、坐标行（人马座 A* 的天球坐标，银河系中心那个黑洞）
   door: {
@@ -30,14 +30,14 @@ export const site = {
   footerNote: '今天也辛苦啦，要不要在这里休息一会儿？小萌会陪着你的♪٩(´ω`)و♪',
   gameLine: '快和诺诺一起玩游戏吧~ ヾ(≧▽≦*)o',
   galleryLine: '诺诺的角色设定、常服图鉴与基地日常相册 ♪',
-  galleryEmptyArt: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/nuonuo_gallery/20261111/ui/empty.webp',
+  galleryEmptyArt: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/nuonuo_gallery/20261111/ui/empty.webp?v=20261129',
   // 搜索无结果及通用空状态可复用的透明背景诺诺插画（独立于 404 海报与画廊空画框）
-  emptyArt: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/empty/20261119/no-match.webp',
+  emptyArt: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/empty/20261119/no-match.webp?v=20261129',
   notFoundPoster: {
-    light: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/404/20261103/404-landscape.webp?v=7b4f2b54fbf8',
-    dark: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/404/20261103/night/404-landscape.webp?v=a33d14e2fa4e',
-    lightPortrait: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/404/20261103/404-portrait.webp?v=e29b719d072c',
-    darkPortrait: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/404/20261103/night/404-portrait.webp?v=bd465813f231',
+    light: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/404/20261103/404-landscape.webp?v=20261129',
+    dark: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/404/20261103/night/404-landscape.webp?v=20261129',
+    lightPortrait: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/404/20261103/404-portrait.webp?v=20261129',
+    darkPortrait: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/404/20261103/night/404-portrait.webp?v=20261129',
   },
 } as const;
 
@@ -56,7 +56,7 @@ export const nav = [
 // 首页思维导图的根节点，也是关于页的名片
 // avatar 留空则渲染成占位线框；要换成照片就填 OSS 完整 URL
 export const profile = {
-  avatar: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/profile.webp?v=20261110',
+  avatar: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/profile.webp?v=20261129',
   name: '诺诺',
   bio: '敲代码捉小虫，也抬头看星星，把踩过的坑和喜欢的小世界都收在这里 ✦',
   // 第三方链接：href 换成自己的即可。图标源文件 viewBox 各不相同
@@ -79,35 +79,35 @@ export const branches = [
     label: '项目',
     href: '/project/',
     desc: '做过的项目与笔记',
-    cover: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/project.webp?v=20261110',
+    cover: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/project.webp?v=20261129',
   },
   {
     key: 'tool',
     label: '工具',
     href: '/tool/',
     desc: '对使用的工具进行整理，包含教程清单',
-    cover: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/tool.webp?v=20261110',
+    cover: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/tool.webp?v=20261129',
   },
   {
     key: 'explore',
     label: '探究',
     href: '/explore/',
     desc: '自己奇思妙想或时代的自我研究成果展示',
-    cover: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/explore.webp?v=20261110',
+    cover: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/explore.webp?v=20261129',
   },
   {
     key: 'daily',
     label: '日常',
     href: '/daily/',
     desc: '生活里的碎片记录',
-    cover: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/daily.webp?v=20261110',
+    cover: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/daily.webp?v=20261129',
   },
   {
     key: 'xiaomeng',
     label: '小萌',
     href: '/xiaomeng/',
     desc: '小萌的一些资料与设计构想',
-    cover: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/xiaomeng.webp?v=20261110',
+    cover: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/xiaomeng.webp?v=20261129',
   },
 ] as const;
 
@@ -137,10 +137,10 @@ export interface PageBackdrop {
 
 function pageBackdrop(name: string, directory = PAGE_BACKDROP_DIR): PageBackdrop {
   return {
-    light: `${directory}/${name}-landscape.webp`,
-    dark: `${directory}/night/${name}-landscape.webp`,
-    lightPortrait: `${directory}/${name}-portrait.webp`,
-    darkPortrait: `${directory}/night/${name}-portrait.webp`,
+    light: `${directory}/${name}-landscape.webp?v=20261129`,
+    dark: `${directory}/night/${name}-landscape.webp?v=20261129`,
+    lightPortrait: `${directory}/${name}-portrait.webp?v=20261129`,
+    darkPortrait: `${directory}/night/${name}-portrait.webp?v=20261129`,
   };
 }
 
@@ -177,28 +177,28 @@ export interface GameAlbumEntry {
 export const jelly2048Art = {
   play: '/game/jelly-2048/',
   cover: {
-    light: `${JELLY_2048_ART_DIR}/cover-day.webp`,
-    dark: `${JELLY_2048_ART_DIR}/cover-night.webp`,
+    light: `${JELLY_2048_ART_DIR}/cover-day.webp?v=20261129`,
+    dark: `${JELLY_2048_ART_DIR}/cover-night.webp?v=20261129`,
   },
   emptyRecords: {
-    light: `${JELLY_2048_ART_DIR}/empty-day.webp`,
-    dark: `${JELLY_2048_ART_DIR}/empty-night.webp`,
+    light: `${JELLY_2048_ART_DIR}/empty-day.webp?v=20261129`,
+    dark: `${JELLY_2048_ART_DIR}/empty-night.webp?v=20261129`,
   },
 } as const;
 
 export const pelicanRideArt = {
   play: '/game/pelican-ride/',
   cover: {
-    light: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/game/pelican-ride/20261112/cover.webp',
-    dark: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/game/pelican-ride/20261117/cover-night.webp',
+    light: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/game/pelican-ride/20261112/cover.webp?v=20261129',
+    dark: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/game/pelican-ride/20261117/cover-night.webp?v=20261129',
   },
 } as const;
 
 export const cosmicRoamArt = {
   play: '/game/cosmic-roam/',
   cover: {
-    light: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/game/cosmic-roam/20261117/cover-day.webp',
-    dark: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/game/cosmic-roam/20261117/cover-night.webp',
+    light: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/game/cosmic-roam/20261117/cover-day.webp?v=20261129',
+    dark: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/game/cosmic-roam/20261117/cover-night.webp?v=20261129',
   },
 } as const;
 
@@ -209,31 +209,31 @@ export const gameAlbums: Record<string, readonly GameAlbumEntry[]> = {
       id: '01',
       title: '虚线瞄准',
       caption: '抛物落点清晰可见',
-      src: `${JELLY_2048_ALBUM_DIR}/live-01.webp`,
+      src: `${JELLY_2048_ALBUM_DIR}/live-01.webp?v=20261129`,
     },
     {
       id: '02',
       title: '彩冻堆叠',
       caption: '软弹方块饱满聚拢',
-      src: `${JELLY_2048_ALBUM_DIR}/live-02.webp`,
+      src: `${JELLY_2048_ALBUM_DIR}/live-02.webp?v=20261129`,
     },
     {
       id: '03',
       title: '夜灯微光',
       caption: '深色模式柔光续局',
-      src: `${JELLY_2048_ALBUM_DIR}/live-03.webp`,
+      src: `${JELLY_2048_ALBUM_DIR}/live-03.webp?v=20261129`,
     },
     {
       id: '04',
       title: '双冻相撞',
       caption: '六四融成一二八',
-      src: `${JELLY_2048_ALBUM_DIR}/art-04.webp`,
+      src: `${JELLY_2048_ALBUM_DIR}/art-04.webp?v=20261129`,
     },
     {
       id: '05',
       title: '桌面静隅',
       caption: '玻璃井边歇口气',
-      src: `${JELLY_2048_ALBUM_DIR}/art-05.webp`,
+      src: `${JELLY_2048_ALBUM_DIR}/art-05.webp?v=20261129`,
     },
   ],
   // 实机截图，从游戏画布直接导出（1280×800）。2026-11-14 重拍了一遍、同名覆盖上传；地址后面带 ?v= 是让看过旧图的浏览器拿新的（OSS 上缓存头是一年不变）

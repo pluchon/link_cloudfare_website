@@ -60,6 +60,10 @@ def build_body(args: argparse.Namespace, prompt: str) -> dict[str, object]:
     }
     if args.background:
         body["background"] = args.background
+    if args.frames:
+        body["frame_count"] = args.frames
+    if args.frame_ms:
+        body["frame_duration_ms"] = args.frame_ms
     if args.ref:
         body["input_references"] = [
             {"type": "image_url", "image_url": {"url": encode_ref(Path(p))}} for p in args.ref
@@ -97,6 +101,8 @@ def main() -> None:
     ap.add_argument("--background", default="")
     ap.add_argument("--format", default="png")
     ap.add_argument("--n", type=int, default=1)
+    ap.add_argument("--frames", type=int, default=0, help="仅 gif：帧数 2-64")
+    ap.add_argument("--frame-ms", type=int, default=0, help="仅 gif：每帧毫秒 20-2000")
     ap.add_argument("--out", required=True)
     ap.add_argument("--timeout", type=int, default=600)
     args = ap.parse_args()

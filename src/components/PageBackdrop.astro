@@ -12,7 +12,8 @@ interface Props {
 
 const { art, quiet = false } = Astro.props;
 
-const QUALITY = '?x-oss-process=image/quality,q_85';
+// 图片地址自带 ?v= 版本号，处理参数用 & 接在后面
+const QUALITY = '&x-oss-process=image/quality,q_85';
 const vars = [
   `--pb-day: url('${art.light}${QUALITY}')`,
   `--pb-night: url('${art.dark}${QUALITY}')`,
