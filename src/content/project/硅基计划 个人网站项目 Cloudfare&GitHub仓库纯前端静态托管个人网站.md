@@ -182,7 +182,7 @@ flowchart LR
 
 ## 游戏大厅：果冻 2048、鹈鹕骑车与星海漫游
 
-![星海漫游：白天封面](https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/game/cosmic-roam/20261117/cover-day.webp)
+![星海漫游：白天封面](https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/game/cosmic-roam/20261117/cover-day.webp?v=20261129)
 
 顶栏手柄图标通向 `/game/` 游戏大厅。每款游戏的标题、昼夜双封面、标签、`play:` 入口、小萌提示与玩法规则都写在 `src/content/game/` 的零 frontmatter Markdown 里，最新上线的可玩游戏自动挂上 `HOT · 正热乎` 角标，点击「游戏规则」弹出规则面板，点击「游戏画册」看实机截图。
 

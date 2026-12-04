@@ -61,7 +61,7 @@
 
 ## 5–6. 首页、门户与 3D 书房（约束摘要；现状详述见 `docs/site-architecture.md`，改这些模块前先读）
 
-- 3D 书房（`/door/#study`）嵌在 `/door/` 的单一 WebGL 场景里：不单设 URL、不开第二块画布；资源清单 `src/room/assets.json`，由 `src/room/*` 载入。
+- 3D 书房（`/door/#study`）嵌在 `/door/` 的单一 WebGL 场景里：不单设 URL、不开第二块画布；资源清单 `src/room/assets.json`，由 `src/room/*` 载入。书房模式 `controls.minDistance = 1.15`，热点机位离目标须 ≥ 1.15m（近景用窄 `fov` 拉近），否则会被钳制推远而偏离构图。
 - 首页 `/`：禁止 `.node > *` 通配子选择器；量坐标用 `offsetLeft` 链（`boxIn`），不用 `getBoundingClientRect`；缩放前先终止进行中的过渡；手风琴收起分支必须在 `fit()` 重算前保存并精确还原展开前视口；封面走 `?x-oss-process=style/thumb`，超过 14 条连线不生成流光点；`TargetCursor` 仅在 `(hover: hover) and (pointer: fine)` 的首页启用。
 - `/door/`：`sky()` 在片元着色器里只保留单一调用点，用无分支权重混色主题；终端数据构建时写入，禁止改用 iframe（`_headers` 的 `X-Frame-Options: DENY`）；像素比升档门槛不低于 `16.7ms`（建议 `>= 18ms`）；灯光必须 `layers.enable(IMAGE_LAYER)`；`STAR_NODES` 由 `/door/` 与 `cosmic-roam` 共用。
 
@@ -87,11 +87,11 @@
   - 鹈鹕骑车：自定义几何体必须有法线；点光源复用 `world.lamp`；画质只降不升。星海漫游：黑洞周边保持真实天体结构，不摆奇幻石碑；星点 `MIN_POINT = 5.0`、不加时间 `shimmer`、`coreSigma >= 0.62` px；手机 DPR 起步 `0.95`、上限 `1.3`（升档门槛 `18ms`）。
   - 画廊：清单 `src/content/gallery.json`，分类限定 `插画`/`漫画`/`海报`/`角色立绘`/`常服设定`/`头像特写`；透明底设定设 `cutout: true`；每条 `summary` 单行（约 24～32 字、不超过 36 字）；角色设定与常服不画「call-out 拆分图」，统一画完整穿戴效果。
 - **角色设定与生图作画规范**（`nuonuo_role/` 与 `xiaomeng_role/`）：
-  - **画风底线**：精致日漫 Q 版赛璐璐风（温润细紫描边、干净清透平涂与柔和光影），**零颗粒噪点、零纸纹杂斑、零脏影**。
+  - **画风底线**（2026-11-29 改版）：清新萌系日漫插画风，正常动漫比例的小个子（诺诺约 5 头身、小萌约 4.5 头身，不画圆滚滚的 Q 版），很细的淡紫描边、清透浅色平涂与少量柔和阴影；旧 Q 版图仅作归档，不作身份参考图（会把脸带回 Q 版）；**零颗粒噪点、零纸纹杂斑、零脏影**。
   - **姐妹锚点**：姐姐诺诺为浅紫白及腰长发、纯紫瞳、仅头顶一对白猫耳（无人类耳）、自身右侧（正面看画面左侧）五瓣粉花夹 + 淡紫发带、白卷尾尖系粉缎带与玫瑰粉圆铃铛；亲妹妹小萌矮半头、及肩微卷发 + 头顶小呆毛、同款白猫耳无人类耳、自身左侧（正面看画面右侧）四瓣小白花夹 + 柔粉发带、尾尖柔粉蝴蝶结 + 浅金星形铃铛；同框严禁画反长幼或串饰。
   - **尾巴自然度**：正/侧/背三视图及场景图中，猫尾巴必须从腰后尾椎、裙摆下缘自然探出（背面由裙摆自然遮住尾根），**严禁像贴纸一样直接粘在衣服表面**。
   - **表情与氛围**：日常插画/漫画/头像优先使用鲜活卡哇伊的猫娘小表情（小得意挑眉、纯紫瞳内星形高光、俏皮小虎牙笑、饱满柔粉腮红、软萌眯眼害羞笑），可少量点缀四角星芒、淡紫猫爪印与小爱心；借鉴外部梗图时**仅参考神态与装饰，严禁混入外部角色特征**（不异瞳、不串角色）。
-  - **生图工作流**：经 OpenRouter `POST /api/v1/images`（密钥读用户环境变量 `OPENROUTER_API_KEY`，不落盘、不打印）调用 GPT Image 2.6：`openai/gpt-image-2.6-flare` 快速出构图草稿，`openai/gpt-image-2.6-sunburst` 出定稿与多轮一致性编辑；角色设定图经 `input_references`（base64 data URL，最多 16 张）作身份锚点，交代简洁自然的中文要求让模型自主构思细节；临时成图放 `test-output/`，记录每张返回的 `usage.cost`；成图须逐张目视复核，透明底设定（`background: transparent` + png/webp）额外校验 RGBA Alpha 通道。
+  - **生图工作流**：用 `py -3.14 scripts/image-gen/openrouter_image.py` 经 OpenRouter `POST /api/v1/images`（密钥读用户环境变量 `OPENROUTER_API_KEY`，不落盘、不打印）调用 GPT Image 2.6：`openai/gpt-image-2.6-flare` 快速出构图草稿，`openai/gpt-image-2.6-sunburst` 出定稿与多轮一致性编辑；角色设定图经 `input_references`（base64 data URL，最多 16 张）作身份锚点，交代简洁自然的中文要求让模型自主构思细节；临时成图放 `test-output/`，记录每张返回的 `usage.cost`；成图须逐张目视复核，透明底设定（`background: transparent` + png/webp）额外校验 RGBA Alpha 通道。
 
 ---
 

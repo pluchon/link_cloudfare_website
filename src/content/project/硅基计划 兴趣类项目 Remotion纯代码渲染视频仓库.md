@@ -58,7 +58,6 @@ npm run render -- Hello       # 按登记参数渲染到 out/hello.mp4
 
 | 期 | 成片 ID | 片名 | 时长 | 一句话 | 标签 | 渲染参数 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 0 | [`MohengOJ`](https://github.com/pluchon/vedio_studio_remotion_personal/blob/main/src/videos/moheng-oj/README.md) | 墨衡 OJ 介绍 | 120 秒 | 项目介绍视频：网页截图做成图版，镜头推拉，朱砂圈注 | 项目介绍、网页截图、图版推拉 | — |
 | 1 | [`WindDiary`](https://github.com/pluchon/vedio_studio_remotion_personal/blob/main/src/videos/wind-diary/README.md) | 风经过的地方 | 约 90 秒 | 日常生活三则：2D 程序化画面、手写式字幕、拍立得 | 日常、2D、手写字幕、拍立得 | — |
 | 2 | [`CloudSky`](https://github.com/pluchon/vedio_studio_remotion_personal/blob/main/src/videos/cloud-sky/README.md) | 云走过的地方，天空都记得 | 77 秒 | 一团团叠起来的云与形变 | 日常、2D、云、形变 | — |
 | 3 | [`LookingUp`](https://github.com/pluchon/vedio_studio_remotion_personal/blob/main/src/videos/looking-up/README.md) | 我们一直在仰望 | 5 分钟 | 人类仰望星空的历史，32 幕，按年代换画法（铜版画、海报、写实深空、光与回路），three.js 3D | 天文、历史、three.js、多种画法、铜版画 | `--gl=angle` |
@@ -115,7 +114,7 @@ flowchart LR
 | `docs.mjs` | `npm run docs`：重写上面的视频列表 |
 | `check.mjs` | `npm run check`：检查视频登记、各期 README、组合 ID、视频列表与资料库目录 |
 | `stills.mjs` | `node tools/common/stills.mjs <输出目录> <组合ID:帧>... [--gl=angle] [--props=<json>]`，批量渲染静帧自查 |
-| `shoot.mjs` | `node tools/common/shoot.mjs <site.json> <清单.json> <输出目录> [名字...]`，批量截图（puppeteer + 本机 Chrome），用法见 `src/videos/moheng-oj/README.md` |
+| `shoot.mjs` | `node tools/common/shoot.mjs <site.json> <清单.json> <输出目录> [名字...]`，批量截图（puppeteer + 本机 Chrome） |
 | `fetch_samples.py` | `python tools/common/fetch_samples.py <VCSL 或 VSCO-2-CE> "<乐器文件夹>" [--match 字样]`，按需下 CC0 乐器采样到 `samples/`；`--list` 看有哪些 |
 | `midi_render.py` | `python tools/common/midi_render.py demo <输出.wav>`；用 sfizz 和 `samples/` 中的 CC0 乐器采样渲染 MIDI，具体接口见脚本 |
 | `separate.py` | `python tools/common/separate.py <音频> [输出目录] [--keep-vocals]`，用 Demucs 去掉人声留下配乐；Demucs 装在仓库外，安装命令写在文件开头，换了位置设 `DEMUCS_PYTHON` |
