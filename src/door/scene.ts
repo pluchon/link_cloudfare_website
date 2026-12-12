@@ -1,12 +1,54 @@
 import * as THREE from 'three';
+import { supportsWebGL2 } from '@shared/utils/webgl';
+import {
+  BASE_MAX_DIST,
+  BASE_MIN_DIST,
+  DIVE_MS,
+  DISK_N,
+  DISK_U,
+  DISK_V,
+  DOCK_MS,
+  EYE_LOCAL,
+  FOLD_MS,
+  FREE_DISTANCE,
+  FREE_PHI,
+  GALAXY_FLY_MS,
+  IMAGE_LAYER,
+  LEAVE_MS,
+  MAP_ENTER_MS,
+  MAP_LEAVE_MS,
+  MAP_MAX_DIST,
+  MAP_MIN_DIST,
+  MAP_OVERVIEW_POS,
+  ORIGIN,
+  PROBE_BEACONS,
+  PROBE_ORBITS,
+  RETURN_MS,
+  SCALE_SPLIT,
+  STATION_ORBIT,
+  STUDY_FLY_BH_MS,
+  STUDY_FLY_MS,
+  STUDY_LEAVE_MAP_MS,
+  UNDOCK_MS,
+  asymmetricCruise,
+  baseDistToU,
+  bezier,
+  clamp01,
+  mapDistToU,
+  smooth,
+  smoother,
+  uToBaseDist,
+  uToMapDist,
+} from './constants';
+export { supportsWebGL2 };
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { holeVertex, holeFragment, dustVertex, dustFragment } from './shaders';
-import { buildStation } from './station';
+import { holeVertex, holeFragment, dustVertex, dustFragment } from '@shared/cosmos/shaders';
+import { buildStation } from '@shared/cosmos/station';
 import { buildProbe, orbitFrame, orbitPath, orbitPosition, type Orbit } from './orbits';
 import { travel, type LoaderUI } from './loader';
-import { buildRocks } from './rocks';
-import { warpBeta, warpCenter, warpImage, warpMaterial, warpObject, warpScale, lensPoint } from './warp';
-import { AZIMUTH_LABELS, DOOR_STAR_NODES, STAR_NODES, STUDY_NODE, buildStarMap, renderMiniMap, type StarNodeSpec } from './starmap';
+import { buildRocks } from '@shared/cosmos/rocks';
+import { warpBeta, warpCenter, warpImage, warpMaterial, warpObject, warpScale, lensPoint } from '@shared/cosmos/warp';
+import { AZIMUTH_LABELS, DOOR_STAR_NODES, STUDY_NODE, buildStarMap, renderMiniMap, type StarNodeSpec } from '@shared/cosmos/starmap';
 import {
   createStudyRoomModule,
   STUDY_OVERVIEW_PRESET,
@@ -128,98 +170,6 @@ type Mode =
   | 'flyingStudyToBh'
   | 'leavingStudyToMap';
 
-// 五条探测器轨道都在盘面里（共面），半长轴 13 到 37 Rs，都在吸积盘（外径 10）外面；
-// 偏心率和近心点方向各不相同，俯视时是五个错开的椭圆
-const PROBE_ORBITS: Orbit[] = [
-  { a: 13, e: 0.12, inc: 0, node: 0, peri: 40, m0: 0.5 },
-  { a: 18, e: 0.08, inc: 0, node: 0, peri: 120, m0: 2.0 },
-  { a: 24, e: 0.16, inc: 0, node: 0, peri: 200, m0: 3.6 },
-  { a: 30, e: 0.1, inc: 0, node: 0, peri: 300, m0: 5.0 },
-  { a: 37, e: 0.18, inc: 0, node: 0, peri: 60, m0: 1.2 },
-];
-
-// 五个探测器的信标灯颜色：项目琥珀、工具青、探究紫、日常绿、小萌粉
-const PROBE_BEACONS = [0xffc070, 0x8fd4ff, 0xc8a0ff, 0x9fe6b0, 0xffa6c9];
-
-// 空间站：45 Rs 的圆轨道，和盘面只差 3°，所以甲板上看到的几乎是侧视的经典造型。
-// 起点放在盘面上方最高处，开场是从盘面上方一点点俯看
-const STATION_ORBIT: Orbit = { a: 45, e: 0, inc: -3, node: 0, peri: 0, m0: -Math.PI / 2 };
-
-// 甲板局部坐标里的人眼：离扶栏 1.4，眼高 0.32，扶栏在视线下方约 6.5°。
-// 黑洞在 45 Rs 外，阴影加下方光弧约占 5°，再近扶栏就太大、再远就挡住光弧
-const EYE_LOCAL = new THREE.Vector3(0, 0.32, 0.95);
-
-// 自由视角：绕人马座 A* 黑洞巡航，略压低仰角让空间站、五颗探测器与吸积盘更有史诗纵深
-const FREE_DISTANCE = 68;
-const FREE_PHI = 0.76;
-
-const DISK_N = new THREE.Vector3(0, 1, 0);
-const DISK_U = new THREE.Vector3(1, 0, 0);
-const DISK_V = new THREE.Vector3(0, 0, -1);
-
-const LEAVE_MS = 3800;
-const RETURN_MS = 5200;
-const DOCK_MS = 2400;
-const UNDOCK_MS = 2600;
-const MAP_ENTER_MS = 2400;
-const MAP_LEAVE_MS = 2000;
-const GALAXY_FLY_MS = 3800;
-const STUDY_FLY_MS = 2350;
-const STUDY_SCOPE_MS = 820;
-const STUDY_FLY_BH_MS = 2200;
-const STUDY_LEAVE_MAP_MS = 1600;
-// 点屏幕后，屏幕收起要这么久，收完才开始俯冲
-const FOLD_MS = 650;
-const DIVE_MS = 4600;
-// 要画次像的物体和灯光额外放在这一层
-const IMAGE_LAYER = 1;
-
-// 斯隆长城高空俯瞰默认机位与共用对数尺度参数（顶部 6 Rs -> 分界 35% -> 底部 1.4 GLY）
-const BASE_MIN_DIST = 6;
-const BASE_MAX_DIST = 240;
-const SCALE_SPLIT = 0.35;
-const MAP_OVERVIEW_POS = new THREE.Vector3(22, 114, 224);
-const MAP_MIN_DIST = 42;
-const MAP_MAX_DIST = 460;
-
-const ORIGIN = new THREE.Vector3();
-const smooth = (t: number) => t * t * (3 - 2 * t);
-// 五次平滑阶跃：起步与刹停零加速度冲击，转场平移顺滑不晕
-const smoother = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
-// 慢加速巡航曲线（Beta(3,4) 精确积分）：极缓磁吸起步 -> 中段加速跃迁 -> 悠长失重悬停刹停
-const asymmetricCruise = (t: number) => t * t * t * (20 - 45 * t + 36 * t * t - 10 * t * t * t);
-const clamp01 = (t: number) => Math.min(Math.max(t, 0), 1);
-
-const baseDistToU = (d: number) =>
-  SCALE_SPLIT *
-  clamp01((Math.log(Math.max(d, BASE_MIN_DIST)) - Math.log(BASE_MIN_DIST)) / (Math.log(BASE_MAX_DIST) - Math.log(BASE_MIN_DIST)));
-const uToBaseDist = (u: number) =>
-  Math.exp(THREE.MathUtils.lerp(Math.log(BASE_MIN_DIST), Math.log(BASE_MAX_DIST), clamp01(u / SCALE_SPLIT)));
-const mapDistToU = (d: number) =>
-  SCALE_SPLIT +
-  (1 - SCALE_SPLIT) *
-    clamp01((Math.log(Math.max(d, MAP_MIN_DIST)) - Math.log(MAP_MIN_DIST)) / (Math.log(MAP_MAX_DIST) - Math.log(MAP_MIN_DIST)));
-const uToMapDist = (u: number) =>
-  Math.exp(THREE.MathUtils.lerp(Math.log(MAP_MIN_DIST), Math.log(MAP_MAX_DIST), clamp01((u - SCALE_SPLIT) / (1 - SCALE_SPLIT))));
-
-// 三次贝塞尔：飞行路线用，起点终点每帧可以重新算（空间站、探测器都在动）
-function bezier(p0: THREE.Vector3, p1: THREE.Vector3, p2: THREE.Vector3, p3: THREE.Vector3, t: number, out: THREE.Vector3) {
-  const u = 1 - t;
-  return out
-    .copy(p0)
-    .multiplyScalar(u * u * u)
-    .addScaledVector(p1, 3 * u * u * t)
-    .addScaledVector(p2, 3 * u * t * t)
-    .addScaledVector(p3, t * t * t);
-}
-
-export function supportsWebGL2(): boolean {
-  try {
-    return !!document.createElement('canvas').getContext('webgl2');
-  } catch {
-    return false;
-  }
-}
 
 export function mountDoor(options: DoorOptions): DoorController {
   const { canvas, target, veil, copy, hud } = options;
@@ -649,7 +599,7 @@ export function mountDoor(options: DoorOptions): DoorController {
     if (mode === 'galaxy' || mode === 'flyingGalaxy') return 58;
     if (mode === 'flyingStudyToBh') return 54;
     if (mode === 'studyScope') return 17;
-    if (mode === 'study') return STUDY_OVERVIEW_PRESET.fov;
+    if (mode === 'study') return STUDY_OVERVIEW_PRESET.fov ?? 44;
     if (mode === 'starmap' || mode === 'enteringMap') return 42;
     return 41;
   }
@@ -2041,12 +1991,12 @@ export function mountDoor(options: DoorOptions): DoorController {
       controls.target.lerpVectors(from.target, ORIGIN, smoother(clamp01(k / 0.88)));
       camera.fov = THREE.MathUtils.lerp(from.fov, camera.aspect < 1 ? 62 : 42, e);
       camera.updateProjectionMatrix();
-      holeAlpha = from.holeAlpha * (1 - smooth(clamp01(k / 0.38)));
+      holeAlpha = from.holeAlpha * (1 - smoother(clamp01((k - 0.08) / 0.68)));
       holeScale = THREE.MathUtils.lerp(from.holeScale, from.holeScale * 0.28, clamp01(k / 0.42));
       dustAlpha = holeAlpha;
       const fromGalaxy = activeGalaxy !== null;
       nucleusGlow = fromGalaxy ? Math.pow(Math.sin(clamp01((k - 0.14) / 0.36) * Math.PI), 1.4) * 0.44 : 0;
-      mapOpacity = THREE.MathUtils.lerp(from.mapOpacity, 1, smoother(clamp01((k - 0.24) / 0.76)));
+      mapOpacity = THREE.MathUtils.lerp(from.mapOpacity, 1, smoother(clamp01((k - 0.12) / 0.72)));
       cosmosMix = THREE.MathUtils.lerp(from.mapOpacity, 1, smoother(clamp01((k - 0.12) / 0.72)));
       if (k >= 1) {
         activeGalaxy = null;
@@ -2097,7 +2047,7 @@ export function mountDoor(options: DoorOptions): DoorController {
       mapOpacity = 1 - smoother(clamp01(k / 0.68));
       cosmosMix = mapOpacity;
       nucleusGlow = 0;
-      holeAlpha = smooth(clamp01((k - 0.32) / 0.68));
+      holeAlpha = smoother(clamp01((k - 0.16) / 0.74));
       dustAlpha = holeAlpha;
       holeScale = 1;
       if (k >= 1) {

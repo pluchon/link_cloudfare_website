@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /gate/
 
-Sitemap: https://www.nuonuoya.cn/sitemap.xml
+Sitemap: https://www.nuonuoya.cn/sitemap-index.xml

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { buildStarMap, renderMiniMap, STAR_NODES } from '../../door/starmap';
-import { dustFragment, dustVertex, holeFragment, holeVertex } from '../../door/shaders';
-import { warpBeta, warpCenter, warpImage, warpScale } from '../../door/warp';
+import { buildStarMap, renderMiniMap, STAR_NODES } from '@shared/cosmos/starmap';
+import { dustFragment, dustVertex, holeFragment, holeVertex } from '@shared/cosmos/shaders';
+import { warpBeta, warpCenter, warpImage, warpScale } from '@shared/cosmos/warp';
 import { createCosmicAudio } from './audio';
 import { getAtlasModelSvg } from './models';
 import { buildShip, SHIPS, type ShipModel, type ShipSpec } from './ship';

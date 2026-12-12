@@ -6,9 +6,9 @@ const poster = site.notFoundPoster;
 ---
 
 <BaseLayout title="页面不存在" description="没有找到这个页面。" noindex>
-  <section class="wrap notfound">
+  <section class="wrap flex flex-col min-h-[calc(100dvh-16rem)] sm:min-h-[calc(100dvh-12rem)] py-[clamp(1.5rem,4vw,2.5rem)]">
     <div
-      class="notfound__poster"
+      class="notfound__poster flex-auto min-h-0 w-full aspect-video border border-line bg-center bg-cover bg-no-repeat"
       aria-hidden="true"
       data-reveal
       style={{
@@ -19,30 +19,26 @@ const poster = site.notFoundPoster;
       }}
     />
 
-    <div class="notfound__row" data-reveal style="--reveal-i: 1">
-      <h1 class="notfound__title">这里啥也没有</h1>
-      <p class="notfound__text">链接可能过期了，或者这篇内容还没写</p>
+    <div
+      class="mt-7 flex flex-col items-start gap-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-[clamp(1.5rem,4vw,3rem)]"
+      data-reveal
+      style="--reveal-i: 1"
+    >
+      <h1 class="m-0 font-serif text-[clamp(1.75rem,5vw,2.5rem)] font-semibold tracking-[0.02em] sm:whitespace-nowrap">
+        这里啥也没有
+      </h1>
+      <p class="m-0 text-fg-muted text-[0.9375rem] text-left sm:text-right">
+        链接可能过期了，或者这篇内容还没写
+      </p>
     </div>
   </section>
 </BaseLayout>
 
 <style>
-  .notfound {
-    display: flex;
-    flex-direction: column;
-    min-height: calc(100dvh - 12rem);
-    padding-block: clamp(1.5rem, 4vw, 2.5rem);
-  }
-
   .notfound__poster {
     --poster-light: var(--poster-day);
     --poster-dark: var(--poster-night);
-    flex: 1 0 auto;
-    min-height: 0;
-    width: 100%;
-    aspect-ratio: 16 / 9;
-    background: var(--poster-light) center / cover no-repeat;
-    border: var(--hair) solid var(--line);
+    background-image: var(--poster-light);
   }
 
   :global(:root[data-theme='dark']) .notfound__poster {
@@ -55,44 +51,5 @@ const poster = site.notFoundPoster;
       --poster-dark: var(--poster-night-tall);
       aspect-ratio: 9 / 16;
     }
-  }
-
-  /* 标题在左，说明贴到同一行的最右侧 */
-  .notfound__row {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: clamp(1.5rem, 4vw, 3rem);
-    margin-top: 1.75rem;
-  }
-
-  .notfound__title {
-    font-family: var(--font-serif);
-    font-size: clamp(1.75rem, 5vw, 2.5rem);
-    font-weight: 600;
-    margin: 0;
-    letter-spacing: 0.02em;
-    white-space: nowrap;
-  }
-
-  .notfound__text {
-    margin: 0;
-    color: var(--fg-muted);
-    font-size: 0.9375rem;
-    text-align: right;
-  }
-
-  @media (max-width: 44rem) {
-    /* 窄屏页脚会换行变高，12rem 的预留不够，整页会溢出半屏 */
-    .notfound { min-height: calc(100dvh - 16rem); }
-
-    .notfound__row {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 0.75rem;
-    }
-
-    .notfound__title { white-space: normal; }
-    .notfound__text { text-align: left; }
   }
 </style>

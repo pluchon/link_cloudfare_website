@@ -1,4 +1,6 @@
-import { COOKIE_MAX_AGE, buildSetCookie, signGateValue } from '../_lib/gate';
+import type { PagesFunction } from '@cloudflare/workers-types';
+
+import { buildSetCookie, COOKIE_MAX_AGE, signGateValue } from '../_lib/gate';
 
 interface Env {
   TURNSTILE_SECRET_KEY?: string;

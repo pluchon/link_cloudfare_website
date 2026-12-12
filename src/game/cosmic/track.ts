@@ -1,5 +1,6 @@
+import { mulberry32 } from '@shared/utils/prng';
 import * as THREE from 'three';
-import { STAR_NODES, type StarNodeSpec } from '../../door/starmap';
+import { STAR_NODES, type StarNodeSpec } from '@shared/cosmos/starmap';
 import { buildStargatePair, createStargatePortalMaterial } from './models';
 
 export const COSMOS_SCALE = 11.5;
@@ -44,16 +45,6 @@ const WORLD_UP = new THREE.Vector3(0, 1, 0);
 // 3D 书房相对「书房星系」紫粉黑洞中心的等比例宇宙偏移量（STUDY_ROOM_POS × HOLE_SCALE_MULT）
 const STUDY_CABIN_OFFSET = new THREE.Vector3(78, -9, 121);
 
-function mulberry32(seed: number) {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 export function buildCosmicTrack(): CosmicTrack {
   const railsGroup = new THREE.Group();

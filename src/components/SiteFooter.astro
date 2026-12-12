@@ -5,9 +5,9 @@ const year = new Date().getFullYear();
 const range = year > site.since ? `${site.since}–${year}` : `${site.since}`;
 ---
 
-<footer class="site-footer">
-  <div class="wrap site-footer__inner">
-    <span>© {range} {site.name}</span>
-    <span class="footer-note">{site.footerNote}</span>
+<footer class="site-footer border-t border-line py-7 text-[0.8125rem] text-fg-muted">
+  <div class="wrap site-footer__inner flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+    <span class="font-mono tracking-[0.02em]">© {range} {site.name}</span>
+    <span class="footer-note text-fg-faint">{site.footerNote}</span>
   </div>
 </footer>

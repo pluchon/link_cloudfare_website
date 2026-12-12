@@ -1,7 +1,9 @@
-import { getCollection, type CollectionEntry } from 'astro:content';
-import { OSS_THUMB_STYLE } from '../config/site';
+import { type CollectionEntry, getCollection } from 'astro:content';
+import { thumbUrl } from '@shared/assets/oss';
 
-export type ContentKind = 'project' | 'tool' | 'explore' | 'daily' | 'xiaomeng';
+export { thumbUrl };
+export const CONTENT_KINDS = ['project', 'tool', 'explore', 'daily', 'xiaomeng'] as const;
+export type ContentKind = (typeof CONTENT_KINDS)[number];
 export type AnyEntry =
   | CollectionEntry<'project'>
   | CollectionEntry<'tool'>
@@ -10,9 +12,7 @@ export type AnyEntry =
   | CollectionEntry<'xiaomeng'>;
 
 // 按发布时间倒序。草稿（文件名以下划线开头）在加载器里就已排除
-export async function getPublished<K extends ContentKind>(
-  kind: K,
-): Promise<CollectionEntry<K>[]> {
+export async function getPublished<K extends ContentKind>(kind: K): Promise<CollectionEntry<K>[]> {
   const entries = await getCollection(kind);
   return entries.sort(
     (a, b) => b.data.publishedAt.valueOf() - a.data.publishedAt.valueOf(),
@@ -20,9 +20,7 @@ export async function getPublished<K extends ContentKind>(
 }
 
 // 两个集合合并后的统一视图，用于标签页与归档
-export async function getAllPublished(): Promise<
-  { kind: ContentKind; entry: AnyEntry }[]
-> {
+export async function getAllPublished(): Promise<{ kind: ContentKind; entry: AnyEntry }[]> {
   const [project, tool, explore, daily, xiaomeng] = await Promise.all([
     getPublished('project'),
     getPublished('tool'),
@@ -36,10 +34,7 @@ export async function getAllPublished(): Promise<
     ...explore.map((entry) => ({ kind: 'explore' as const, entry })),
     ...daily.map((entry) => ({ kind: 'daily' as const, entry })),
     ...xiaomeng.map((entry) => ({ kind: 'xiaomeng' as const, entry })),
-  ].sort(
-    (a, b) =>
-      b.entry.data.publishedAt.valueOf() - a.entry.data.publishedAt.valueOf(),
-  );
+  ].sort((a, b) => b.entry.data.publishedAt.valueOf() - a.entry.data.publishedAt.valueOf());
 }
 
 // 详情页路径统一由 frontmatter 的 slug 决定
@@ -180,10 +175,7 @@ export function searchText(entry: {
 }
 
 // 封面在加载器里就已经从元信息区取好了；这里保留正文兜底
-export function entryCover(entry: {
-  body?: string;
-  data: { cover?: string };
-}): string | undefined {
+export function entryCover(entry: { body?: string; data: { cover?: string } }): string | undefined {
   if (entry.data.cover) return entry.data.cover;
 
   const body = entry.body ?? '';
@@ -192,14 +184,4 @@ export function entryCover(entry: {
 
   const html = body.match(/<img[^>]+src=["']([^"']+)["']/i);
   return html ? html[1] : undefined;
-}
-
-// 首页导图和画廊共用的缩略图地址。只对自家 OSS 的图生效，
-// 外链图和已经带了处理参数的地址原样返回，不去猜别人的服务支持什么
-const OSS_HOST = '.oss-cn-guangzhou.aliyuncs.com';
-
-export function thumbUrl(url?: string): string | undefined {
-  if (!url || !url.includes(OSS_HOST)) return url;
-  if (url.includes('x-oss-process=')) return url;
-  return `${url}${url.includes('?') ? '&' : '?'}x-oss-process=style/${OSS_THUMB_STYLE}`;
 }

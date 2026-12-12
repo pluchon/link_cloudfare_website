@@ -8,6 +8,7 @@ import PageBackdrop from '../components/PageBackdrop.astro';
 import { pageBackdrops } from '../config/site';
 import KindIcon from '../components/KindIcon.astro';
 import { encodePinyin } from '../lib/search-index';
+import TagFilter, { type TagGroupData } from '@features/search/TagFilter';
 
 interface Props {
   tags: { tag: string; count: number }[];
@@ -46,6 +47,15 @@ const topMax = top[0]?.count ?? 1;
 
 const tagHref = (tag: string) => `/tags/${encodeURIComponent(tag)}/`;
 const anchor = (letter: string) => (letter === '#' ? 'tag-other' : `tag-${letter}`);
+const tagGroups: TagGroupData[] = groups.map((group) => ({
+  letter: group.letter,
+  anchor: anchor(group.letter),
+  items: group.items.map(({ tag, count }) => ({
+    tag,
+    count,
+    py: encodePinyin(tag, true),
+  })),
+}));
 ---
 
 <BaseLayout title="标签" description="按话题浏览全部内容。">
@@ -78,49 +88,7 @@ const anchor = (letter: string) => (letter === '#' ? 'tag-other' : `tag-${letter
           </ol>
         </aside>
 
-        <div class="dict">
-          <div class="dict__tools" data-reveal style="--reveal-i: 2">
-            <label class="filter glow-field">
-              <span class="glow-field__halo" aria-hidden="true"></span>
-              <svg class="filter__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                <circle cx="11" cy="11" r="7"></circle>
-                <path d="M20 20l-3.5-3.5" stroke-linecap="round"></path>
-              </svg>
-              <input
-                class="filter__input"
-                type="search"
-                placeholder="筛选标签"
-                aria-label="筛选标签"
-                autocomplete="off"
-                data-tag-filter
-              />
-            </label>
-
-          </div>
-
-          <div class="dict__groups">
-          {groups.map((group, i) => (
-            <section class="dict__group" id={anchor(group.letter)} data-group={group.letter} data-reveal style={`--reveal-i: ${Math.min(i + 3, 9)}`}>
-              <h2 class="dict__letter">{group.letter}</h2>
-              <ul class="dict__tags">
-                {group.items.map(({ tag, count }) => (
-                  <li data-tag={tag} data-py={encodePinyin(tag, true)}>
-                    <a class="chip" href={tagHref(tag)}>
-                      <span class="chip__name">{tag}</span>
-                      <span class="chip__count">{count}</span>
-                    </a>
-                  </li>
-                ))}
-                <li data-more hidden>
-                  <button class="chip chip--more" type="button">更多...</button>
-                </li>
-              </ul>
-            </section>
-          ))}
-          </div>
-
-          <EmptyState data-tag-empty hidden text="没有匹配内容" />
-        </div>
+        <TagFilter client:load groups={tagGroups} />
       </section>
     ) : (
       <section class="wrap body body--empty">
@@ -130,7 +98,7 @@ const anchor = (letter: string) => (letter === '#' ? 'tag-other' : `tag-${letter
   }
 </BaseLayout>
 
-<style>
+<style is:global>
   /* 背景是 fixed 的，内容层要抬上来 */
   .head,
   .body {
@@ -407,196 +375,3 @@ const anchor = (letter: string) => (letter === '#' ? 'tag-other' : `tag-${letter
   }
 </style>
 
-<script>
-  import { bindBorderGlow } from '../lib/border-glow';
-  import {
-    highlightRanges,
-    matchField,
-    parseQuery,
-    prepareField,
-    type PreparedField,
-  } from '../lib/search-engine';
-
-  // 每组标签平时最多三行，超出时第三行末尾换成「更多...」，每点一次多放两行；
-  // 筛选框有内容时不收，只按名字/拼音/注音/容错过滤与高亮，组里一个不剩就整组藏起来
-  const FIRST = 3;
-  const STEP = 2;
-
-  interface TagEntry {
-    li: HTMLLIElement;
-    nameEl: HTMLElement | null;
-    raw: string;
-    field: PreparedField;
-  }
-
-  interface TagGroupEl extends HTMLElement {
-    __lines?: number;
-  }
-
-  let cleanupTags: (() => void) | null = null;
-
-  function teardown() {
-    cleanupTags?.();
-    cleanupTags = null;
-  }
-
-  function init() {
-    teardown();
-
-    const root = document.querySelector<HTMLElement>('[data-tag-index]');
-    if (!root) return;
-    const input = root.querySelector<HTMLInputElement>('[data-tag-filter]');
-    const empty = root.querySelector<HTMLElement>('[data-tag-empty]');
-    const itemEls = root.querySelectorAll<HTMLLIElement>('[data-tag]');
-    const groups = root.querySelectorAll<TagGroupEl>('[data-group]');
-    if (!input) return;
-
-    const tags: TagEntry[] = Array.from(itemEls).map((li) => {
-      const raw = li.getAttribute('data-tag') || '';
-      const py = li.getAttribute('data-py') || '';
-      return {
-        li,
-        nameEl: li.querySelector<HTMLElement>('.chip__name'),
-        raw,
-        field: prepareField(raw, py),
-      };
-    });
-
-    function lines(list: Element): number {
-      const tops: Record<number, number> = {};
-      let n = 0;
-      for (let i = 0; i < list.children.length; i++) {
-        const li = list.children[i] as HTMLElement;
-        if (li.hidden) continue;
-        const key = Math.round(li.offsetTop);
-        if (!tops[key]) {
-          tops[key] = 1;
-          n += 1;
-        }
-      }
-      return n;
-    }
-
-    function clamp(group: TagGroupEl) {
-      const list = group.querySelector('.dict__tags');
-      const items = group.querySelectorAll<HTMLElement>('[data-tag]');
-      const more = group.querySelector<HTMLElement>('[data-more]');
-      if (!list || !more) return;
-      const max = group.__lines || FIRST;
-      items.forEach((li) => {
-        li.hidden = false;
-      });
-      more.hidden = true;
-      if (lines(list) <= max) return;
-      more.hidden = false;
-      for (let k = items.length - 1; k > 0; k--) {
-        items[k].hidden = true;
-        if (lines(list) <= max) break;
-      }
-    }
-
-    function clampAll() {
-      if (input?.value.trim()) return;
-      groups.forEach(clamp);
-    }
-
-    function onRootClick(event: Event) {
-      const target = event.target as HTMLElement | null;
-      const btn = target?.closest?.('[data-more]');
-      if (!btn) return;
-      const group = btn.closest<TagGroupEl>('[data-group]');
-      if (!group) return;
-      group.__lines = (group.__lines || FIRST) + STEP;
-      clamp(group);
-    }
-
-    function onInput() {
-      if (!input) return;
-      const parsed = parseQuery(input.value);
-      if (!parsed.terms.length) {
-        tags.forEach((entry) => {
-          entry.li.hidden = false;
-          if (entry.nameEl && (entry.nameEl.firstElementChild || entry.nameEl.textContent !== entry.raw)) {
-            entry.nameEl.textContent = entry.raw;
-          }
-        });
-        groups.forEach((group) => {
-          group.hidden = false;
-        });
-        clampAll();
-        if (empty) empty.hidden = true;
-        return;
-      }
-
-      let shown = 0;
-      tags.forEach((entry) => {
-        const ranges: [number, number][] = [];
-        let ok = true;
-        for (let i = 0; i < parsed.terms.length; i++) {
-          const m = matchField(entry.field, parsed.terms[i], { allowTypo: true, collectAll: true });
-          if (!m) {
-            ok = false;
-            break;
-          }
-          ranges.push(...m.ranges);
-        }
-        if (ok && parsed.phrase) {
-          const pm = matchField(entry.field, parsed.phrase, { allowTypo: false, collectAll: true });
-          if (pm) ranges.push(...pm.ranges);
-        }
-
-        entry.li.hidden = !ok;
-        if (entry.nameEl) {
-          if (ok) {
-            entry.nameEl.innerHTML = highlightRanges(entry.raw, ranges);
-          } else if (entry.nameEl.firstElementChild || entry.nameEl.textContent !== entry.raw) {
-            entry.nameEl.textContent = entry.raw;
-          }
-        }
-        if (ok) shown += 1;
-      });
-
-      groups.forEach((group) => {
-        const more = group.querySelector<HTMLElement>('[data-more]');
-        if (more) more.hidden = true;
-        group.hidden = !group.querySelector('[data-tag]:not([hidden])');
-      });
-
-      if (empty) empty.hidden = shown > 0;
-    }
-
-    function onKey(event: KeyboardEvent) {
-      if (!input || event.key !== 'Escape' || !input.value) return;
-      input.value = '';
-      onInput();
-    }
-
-    let timer = 0;
-    function onResize() {
-      clearTimeout(timer);
-      timer = window.setTimeout(clampAll, 120);
-    }
-
-    const filterBox = input.closest<HTMLElement>('.filter');
-    const stopGlow = filterBox ? bindBorderGlow(filterBox) : () => {};
-
-    root.addEventListener('click', onRootClick);
-    input.addEventListener('input', onInput);
-    input.addEventListener('keydown', onKey);
-    window.addEventListener('resize', onResize);
-    clampAll();
-
-    cleanupTags = () => {
-      stopGlow();
-      clearTimeout(timer);
-      root.removeEventListener('click', onRootClick);
-      input.removeEventListener('input', onInput);
-      input.removeEventListener('keydown', onKey);
-      window.removeEventListener('resize', onResize);
-    };
-  }
-
-  init();
-  document.addEventListener('astro:page-load', init);
-  document.addEventListener('astro:before-swap', teardown);
-</script>

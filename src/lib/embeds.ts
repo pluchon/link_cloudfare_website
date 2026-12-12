@@ -1,4 +1,5 @@
-import { site } from '../config/site';
+import { site } from '@config/site';
+import { escapeHtml } from '@shared/utils/html';
 import { entryCover, entryHref, formatDate, getAllPublished, thumbUrl } from './content';
 
 // 把 remark-embed 留下的占位换成真正的内容，只有公告页会调用。
@@ -6,19 +7,15 @@ import { entryCover, entryHref, formatDate, getAllPublished, thumbUrl } from './
 
 const PLACEHOLDER = /<div data-embed="(post|link|xiaomeng)" data-value="([^"]*)"><\/div>/g;
 
-const ESCAPE: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
-
-function escapeHtml(text: string): string {
-  return text.replace(/[&<>"]/g, (ch) => ESCAPE[ch]);
-}
-
 // 视窗的标题栏：三颗小圆点，后面是分类和时间，不写网址
 function windowBar(kind: string, date?: string): string {
   return `<span class="window__bar"><span class="window__dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="window__kind">${escapeHtml(kind)}</span>${date ? `<time>${date}</time>` : ''}</span>`;
 }
 
 function windowCover(url?: string): string {
-  return url ? `<img class="window__cover" src="${escapeHtml(url)}" alt="" loading="lazy" decoding="async" />` : '';
+  return url
+    ? `<img class="window__cover" src="${escapeHtml(url)}" alt="" loading="lazy" decoding="async" />`
+    : '';
 }
 
 type Published = Awaited<ReturnType<typeof getAllPublished>>;

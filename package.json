@@ -5,14 +5,34 @@
   "private": true,
   "scripts": {
     "dev": "astro dev",
-    "build": "node scripts/unshallow.mjs && astro build",
-    "preview": "astro preview"
+    "build": "node scripts/check-dates.mjs && astro build",
+    "preview": "astro preview",
+    "check": "astro check && tsc -p functions/tsconfig.json --noEmit && biome check src/shared src/features/search src/features/theme-transition functions src/door/constants.ts src/door/constants.test.ts",
+    "lint": "biome check src functions",
+    "format": "biome format --write src functions",
+    "test": "vitest run"
   },
   "dependencies": {
     "astro": "^5.13.0",
+    "opencc-js": "^1.4.2",
+    "preact": "^10.29.8",
     "three": "^0.186.1"
   },
   "devDependencies": {
-    "pinyin-pro": "^3.29.5"
+    "@astrojs/check": "^0.9.4",
+    "@astrojs/language-server": "^2.15.4",
+    "@astrojs/preact": "^4.1.3",
+    "@astrojs/rss": "^4.0.20",
+    "@astrojs/sitemap": "^3.7.8",
+    "@biomejs/biome": "^2.6.10",
+    "@cloudflare/workers-types": "^5.20261210.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/three": "^0.187.0",
+    "pinyin-pro": "^3.29.5",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3",
+    "unist-util-visit": "^5.2.0",
+    "vite-plugin-glsl": "^1.6.4",
+    "vitest": "^5.1.2"
   }
 }

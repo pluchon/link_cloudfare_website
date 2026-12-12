@@ -20,7 +20,7 @@
 
 ## 2. 基建与环境
 
-- Astro 5 静态站（`output: 'static'`），`npm run build` 先跑 `scripts/unshallow.mjs` 再生成 `dist/`（Cloudflare Pages 为浅克隆，补全 git 历史失败则中止构建）。
+- Astro 5 静态站（`output: 'static'`），`npm run build` 先跑 `scripts/check-dates.mjs` 再生成 `dist/`（Cloudflare Pages 为浅克隆，补全 git 历史失败则中止构建）。
 - **运行时依赖只有 `astro` 与 `three`**：手写 RSS / sitemap、首页背景 WebGL2 着色器；`three` **仅允许**在门户页 `/door/`（含嵌入式 3D 书房 `/door/#study`）、`pelican-ride` 与 `cosmic-roam` 使用，其他页面禁止 import。
 - `astro.config.mjs` 的 `vite.optimizeDeps.include` 预构建了 `three` 及全站用到的一批 `three/addons/*` 子模块；若本地 `astro dev` 运行期间执行过 `build` 或重优化导致 `504 Outdated Optimize Dep`，停掉 dev、删 `node_modules/.vite` 再重启即可。
 - `public/_routes.json` 将 `/_astro/*` 等静态资源目录排除在 Pages Functions 之外以节省免费调用额度；新增纯静态资源目录时记得同步加入。

@@ -9,6 +9,7 @@ import { pageBackdrops, type PageBackdrop as BackdropArt } from '../config/site'
 import type { AnyEntry, ContentKind } from '../lib/content';
 import { getPublished, entryHref, formatDate, bodyPreview, entryCover } from '../lib/content';
 import { encodePinyin } from '../lib/search-index';
+import CategorySearch from '@features/search/CategorySearch';
 
 type Item = { kind: ContentKind; entry: AnyEntry };
 
@@ -74,7 +75,7 @@ const index = all.map(({ kind: itemKind, entry }) => {
   };
 });
 // 全文索引按分类分文件，标签页的条目来自哪几个分类就拉哪几份
-const fullIndex = [...new Set(all.map((item) => item.kind))].map((k) => `/search/${k}.json`).join(',');
+const fullIndexUrls = [...new Set(all.map((item) => item.kind))].map((k) => `/search/${k}.json`);
 const headIcon: IconName = icon ?? kind ?? 'tags';
 const art = backdrop ?? (kind ? pageBackdrops[kind] : pageBackdrops.tags);
 
@@ -114,21 +115,14 @@ const nextUrl = page < totalPages ? pageHref(page + 1) : undefined;
         <p class="list-desc">{description}</p>
       </div>
 
-      <div class="search glow-field" data-reveal style="--reveal-i: 2" hidden={isEmpty}>
-        <span class="glow-field__halo" aria-hidden="true"></span>
-        <svg class="search__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-          <circle cx="11" cy="11" r="7"></circle>
-          <path d="M20 20l-3.5-3.5" stroke-linecap="round"></path>
-        </svg>
-        <input
-          class="search__input"
-          type="search"
-          data-search-input
-          placeholder="搜索标题或内容"
-          aria-label={`在${title}中搜索`}
-          autocomplete="off"
+      {!isEmpty && (
+        <CategorySearch
+          client:load
+          title={title}
+          items={index}
+          fullIndexUrls={fullIndexUrls}
         />
-      </div>
+      )}
     </div>
   </section>
 
@@ -176,11 +170,9 @@ const nextUrl = page < totalPages ? pageHref(page + 1) : undefined;
       )
     }
   </section>
-
-  <script type="application/json" data-search-index data-full={fullIndex} set:html={JSON.stringify(index)} />
 </BaseLayout>
 
-<style>
+<style is:global>
   /* 背景是 fixed 的，内容层要抬上来 */
   .list-head,
   .list-body,
@@ -391,336 +383,3 @@ const nextUrl = page < totalPages ? pageHref(page + 1) : undefined;
   }
 </style>
 
-<script>
-  import { bindBorderGlow } from '../lib/border-glow';
-  import {
-    escapeHtml,
-    extractSnippet,
-    highlightRanges,
-    matchField,
-    parseQuery,
-    prepareField,
-    type ParsedQuery,
-    type PreparedField,
-  } from '../lib/search-engine';
-
-  interface RawIndexItem {
-    t: string;
-    pt?: string;
-    s: string;
-    ps?: string;
-    d: string;
-    p: string;
-    h: string;
-    c: string;
-    g?: string[];
-    pg?: string[];
-    k?: string;
-    pk?: string;
-    q: string;
-    pq?: string;
-  }
-
-  interface PreparedItem extends RawIndexItem {
-    ft: PreparedField;
-    fs: PreparedField;
-    fg: PreparedField[];
-    fk: PreparedField;
-    fq: PreparedField;
-  }
-
-  interface FullRow {
-    h: string;
-    b: string;
-    pb?: string;
-  }
-
-  interface SearchHit {
-    item: PreparedItem;
-    score: number;
-    inBody: boolean;
-    bodyField: PreparedField;
-    titleRanges: [number, number][];
-    summaryRanges: [number, number][];
-  }
-
-  interface ActiveSearch {
-    input: HTMLInputElement;
-    onInput: () => void;
-    loadFull: () => void;
-    onKey: (event: KeyboardEvent) => void;
-    stopGlow: () => void;
-  }
-
-  declare global {
-    interface Window {
-      __nnSearch?: ActiveSearch | null;
-      nnMarkNew?: (root: ParentNode) => void;
-    }
-  }
-
-  function teardown() {
-    const active = window.__nnSearch;
-    if (!active) return;
-    active.stopGlow();
-    active.input.removeEventListener('input', active.onInput);
-    active.input.removeEventListener('focus', active.loadFull);
-    active.input.removeEventListener('keydown', active.onKey);
-    window.__nnSearch = null;
-  }
-
-  function init() {
-    teardown();
-
-    const input = document.querySelector<HTMLInputElement>('[data-search-input]');
-    const source = document.querySelector<HTMLScriptElement>('[data-search-index]');
-    const list = document.querySelector<HTMLElement>('[data-entry-list]');
-    const results = document.querySelector<HTMLElement>('[data-search-results]');
-    const empty = document.querySelector<HTMLElement>('[data-search-empty]');
-    const pagination = document.querySelector<HTMLElement>('[data-pagination]');
-    if (!input || !source || !results) return;
-
-    let rawIndex: RawIndexItem[] = [];
-    try {
-      rawIndex = JSON.parse(source.textContent || '[]');
-    } catch {
-      return;
-    }
-
-    const index: PreparedItem[] = rawIndex.map((item) => {
-      const tags = item.g || [];
-      const tagPys = item.pg || [];
-      return {
-        ...item,
-        ft: prepareField(item.t, item.pt || ''),
-        fs: prepareField(item.s, item.ps || ''),
-        fg: tags.map((tag, i) => prepareField(tag, tagPys[i] || '')),
-        fk: prepareField(item.k || '', item.pk || ''),
-        fq: prepareField(item.q || '', item.pq || ''),
-      };
-    });
-
-    // 全文：链接 → PreparedField。没拉到之前退回内嵌的正文前 500 字
-    let full: Record<string, PreparedField> | null = null;
-    let loading = false;
-
-    function loadFull() {
-      if (full || loading || !source?.dataset.full) return;
-      loading = true;
-      Promise.all(
-        source.dataset.full.split(',').map((url) =>
-          fetch(url).then((res) => {
-            if (!res.ok) throw new Error(String(res.status));
-            return res.json() as Promise<FullRow[]>;
-          }),
-        ),
-      )
-        .then((parts) => {
-          const map: Record<string, PreparedField> = {};
-          parts.forEach((rows) => {
-            rows.forEach((row) => {
-              map[row.h] = prepareField(row.b, row.pb || '');
-            });
-          });
-          full = map;
-          if (input && input.value.trim()) onInput();
-        })
-        .catch(() => {
-          loading = false;
-        });
-    }
-
-    // 每个词都要命中（与搜索），按 标题 > 标签 > 摘要 > 分类 > 正文 给分并乘上匹配精确度，同分按时间新的在前
-    function search(parsed: ParsedQuery): SearchHit[] {
-      const hits: SearchHit[] = [];
-      const { terms, phrase } = parsed;
-
-      index.forEach((item) => {
-        const bodyField = full && full[item.h] ? full[item.h] : item.fq;
-        let score = 0;
-        let inBody = false;
-        const titleRanges: [number, number][] = [];
-        const summaryRanges: [number, number][] = [];
-
-        for (let i = 0; i < terms.length; i++) {
-          const term = terms[i];
-          let gain = 0;
-
-          const tm = matchField(item.ft, term, { allowTypo: true, collectAll: true });
-          if (tm) {
-            const atStart = tm.ranges.some((r) => r[0] === 0);
-            gain += (atStart ? 12 : 8.5) * tm.quality;
-            titleRanges.push(...tm.ranges);
-          }
-
-          let bestTagScore = 0;
-          for (let j = 0; j < item.fg.length; j++) {
-            const gf = item.fg[j];
-            const gm = matchField(gf, term, { allowTypo: true });
-            if (gm) {
-              const fullTag = gm.ranges.some((r) => r[0] === 0 && r[1] === gf.raw.length);
-              const sc = (fullTag ? 6.5 : 4.5) * gm.quality;
-              if (sc > bestTagScore) bestTagScore = sc;
-            }
-          }
-          gain += bestTagScore;
-
-          const sm = matchField(item.fs, term, { allowTypo: true, collectAll: true });
-          if (sm) {
-            gain += 3.2 * sm.quality;
-            summaryRanges.push(...sm.ranges);
-          }
-
-          if (item.fk.raw) {
-            const km = matchField(item.fk, term, { allowTypo: false });
-            if (km) gain += 2.2 * km.quality;
-          }
-
-          const bm = matchField(bodyField, term, { isBody: true, allowTypo: false, collectAll: true });
-          if (bm) {
-            gain += (1.1 + bm.count * 0.3) * bm.quality;
-            inBody = true;
-          }
-
-          if (!gain) return;
-          score += gain;
-        }
-
-        if (phrase) {
-          const pt = matchField(item.ft, phrase, { allowTypo: false, collectAll: true });
-          if (pt) {
-            score += 4.5 * pt.quality;
-            titleRanges.push(...pt.ranges);
-          }
-          for (let j = 0; j < item.fg.length; j++) {
-            const pgm = matchField(item.fg[j], phrase, { allowTypo: false });
-            if (pgm) {
-              score += 2.5 * pgm.quality;
-              break;
-            }
-          }
-          const ps = matchField(item.fs, phrase, { allowTypo: false, collectAll: true });
-          if (ps) {
-            score += 1.8 * ps.quality;
-            summaryRanges.push(...ps.ranges);
-          }
-          const pb = matchField(bodyField, phrase, { isBody: true, allowTypo: false });
-          if (pb) score += 1.2 * pb.quality;
-        }
-
-        hits.push({ item, score, inBody, bodyField, titleRanges, summaryRanges });
-      });
-
-      hits.sort((a, b) => b.score - a.score || (a.item.p < b.item.p ? 1 : -1));
-      return hits;
-    }
-
-    function card(hit: SearchHit, parsed: ParsedQuery): HTMLElement {
-      const { item } = hit;
-      const a = document.createElement('article');
-      a.className = 'entry';
-      a.innerHTML =
-        '<div class="entry__cover-wrap"></div>' +
-        '<div class="entry__body">' +
-        '<div class="entry__date"><time></time><span class="new-badge" hidden>NEW</span></div>' +
-        '<h3 class="entry__title"><a></a></h3>' +
-        '<p class="entry__summary"></p>' +
-        '</div>' +
-        '<a class="entry__hit"></a>';
-
-      const wrap = a.querySelector('.entry__cover-wrap')!;
-      if (item.c) {
-        const img = document.createElement('img');
-        img.className = 'entry__cover';
-        img.src = item.c;
-        img.alt = '';
-        img.loading = 'lazy';
-        wrap.appendChild(img);
-      } else {
-        const ph = document.createElement('div');
-        ph.className = 'entry__cover cover-ph';
-        ph.textContent = '封面待补';
-        wrap.appendChild(ph);
-      }
-
-      const date = a.querySelector<HTMLTimeElement>('.entry__date time')!;
-      date.textContent = item.d;
-      date.dateTime = item.p;
-      a.querySelector('.new-badge')!.setAttribute('data-new-since', item.p);
-      if (window.nnMarkNew) window.nnMarkNew(a);
-
-      const link = a.querySelector<HTMLAnchorElement>('.entry__title a')!;
-      link.innerHTML = highlightRanges(item.t, hit.titleRanges);
-      link.href = item.h;
-
-      const summaryEl = a.querySelector('.entry__summary')!;
-      if (hit.summaryRanges.length > 0) {
-        summaryEl.innerHTML = highlightRanges(item.s, hit.summaryRanges);
-      } else if (hit.inBody) {
-        const snip = extractSnippet(hit.bodyField, parsed.terms, parsed.phrase);
-        summaryEl.innerHTML = snip ? highlightRanges(snip.text, snip.ranges) : escapeHtml(item.s);
-      } else {
-        summaryEl.textContent = item.s;
-      }
-
-      const cover = a.querySelector<HTMLAnchorElement>('.entry__hit')!;
-      cover.href = item.h;
-      cover.setAttribute('aria-label', item.t);
-      return a;
-    }
-
-    function onInput() {
-      if (!input || !results) return;
-      const parsed = parseQuery(input.value);
-
-      if (!parsed.terms.length) {
-        results.hidden = true;
-        results.innerHTML = '';
-        if (empty) empty.hidden = true;
-        if (list) list.hidden = false;
-        if (pagination) pagination.hidden = false;
-        if (list && list.parentElement && pagination) {
-          list.parentElement.dataset.reserve = '1';
-        }
-        return;
-      }
-
-      loadFull();
-      const hits = search(parsed);
-
-      if (list) list.hidden = true;
-      if (pagination) pagination.hidden = true;
-      if (list && list.parentElement) list.parentElement.dataset.reserve = '';
-
-      results.innerHTML = '';
-      hits.forEach((hit, i) => {
-        const node = card(hit, parsed);
-        node.style.setProperty('--reveal-i', String(Math.min(i, 7)));
-        node.classList.add('is-in');
-        node.setAttribute('data-reveal', '');
-        results.appendChild(node);
-      });
-
-      results.hidden = hits.length === 0;
-      if (empty) empty.hidden = hits.length > 0;
-    }
-
-    function onKey(event: KeyboardEvent) {
-      if (!input || event.key !== 'Escape' || !input.value) return;
-      input.value = '';
-      onInput();
-    }
-
-    const searchBox = input.closest<HTMLElement>('.search');
-    const stopGlow = searchBox ? bindBorderGlow(searchBox) : () => {};
-
-    input.addEventListener('input', onInput);
-    input.addEventListener('focus', loadFull);
-    input.addEventListener('keydown', onKey);
-    window.__nnSearch = { input, onInput, loadFull, onKey, stopGlow };
-  }
-
-  init();
-  document.addEventListener('astro:page-load', init);
-  document.addEventListener('astro:before-swap', teardown);
-</script>
