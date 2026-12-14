@@ -7,7 +7,7 @@
     "dev": "astro dev",
     "build": "node scripts/check-dates.mjs && astro build",
     "preview": "astro preview",
-    "check": "astro check && tsc -p functions/tsconfig.json --noEmit && biome check src/shared src/features/search src/features/theme-transition functions src/door/constants.ts src/door/constants.test.ts",
+    "check": "astro check && tsc -p functions/tsconfig.json --noEmit && biome check src/shared src/features/search src/features/theme-transition src/features/study-room src/room/camera.ts src/room/camera.test.ts functions src/door/constants.ts src/door/constants.test.ts",
     "lint": "biome check src functions",
     "format": "biome format --write src functions",
     "test": "vitest run"

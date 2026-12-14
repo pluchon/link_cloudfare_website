@@ -1,4 +1,3 @@
-  ${warpGlsl}
   attribute float aRadius;
   attribute float aAngle;
   attribute float aLift;

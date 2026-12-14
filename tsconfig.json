@@ -26,6 +26,8 @@
   "exclude": [
     "dist",
     "node_modules",
-    "functions"
+    "functions",
+    "test-output",
+    "public/room/draco"
   ]
 }

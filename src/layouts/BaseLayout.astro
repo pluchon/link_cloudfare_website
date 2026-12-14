@@ -79,10 +79,6 @@ const canonical = new URL(Astro.url.pathname, site.url).href;
             };
             document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', out) : out();
           }
-          if (!sessionStorage.getItem('nn-entered')) {
-            sessionStorage.setItem('nn-entered', '1');
-            if (location.pathname === '/') location.replace('/door/');
-          }
           var t = localStorage.getItem('nn-theme');
           r.dataset.theme = t === 'dark' || (!t && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
           r.dataset.palette = localStorage.getItem('nn-palette') || 'ink';

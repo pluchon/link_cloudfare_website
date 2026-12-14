@@ -1,6 +1,12 @@
 {
-  "version": "20261129104427",
-  "study_room": "https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_other/room/study-room.glb?v=20261129104427",
-  "room_ao": "https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_other/room/room_ao.webp?v=20261129104427",
-  "room_night_lm": "https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_other/room/room_night_lm.webp?v=20261129104427"
+  "version": "20261214131110",
+  "study_room": "https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_other/room/study-room.glb?v=20261214131110",
+  "room_ao": "https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_other/room/room_ao.webp?v=20261214131110",
+  "room_dawn_lm": "https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_other/room/room_dawn_lm.webp?v=20261214131110",
+  "room_noon_lm": "https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_other/room/room_noon_lm.webp?v=20261214131110",
+  "room_noon_closed_lm": "https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_other/room/room_noon_closed_lm.webp?v=20261214131110",
+  "room_dusk_lm": "https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_other/room/room_dusk_lm.webp?v=20261214131110",
+  "room_night_lm": "https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_other/room/room_night_lm.webp?v=20261214131110",
+  "window_gobo": "https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_other/room/window_gobo.webp?v=20261214131110",
+  "first_frame": "https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_other/room/first_frame.webp?v=20261214131110"
 }

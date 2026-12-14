@@ -97,20 +97,32 @@ export function createFloorTextures(initialTheme: RoomThemeConfig): {
   const [rCanvas, rCtx] = makeCanvas(512, 512);
 
   const randR = seededRand(88);
-  rCtx.fillStyle = '#a4a4a4';
+  // Clean wood-grain-aligned matte roughness (0.84-0.90 -> 214..230), zero misaligned blocks
+  rCtx.fillStyle = 'rgb(222,222,222)';
   rCtx.fillRect(0, 0, 512, 512);
+  rCtx.lineWidth = 1.2;
+  for (let g = 0; g < 180; g++) {
+    const gx = randR() * 512;
+    const val = Math.round(214 + randR() * 16);
+    rCtx.strokeStyle = `rgb(${val},${val},${val})`;
+    rCtx.globalAlpha = 0.45 + randR() * 0.35;
+    rCtx.beginPath();
+    rCtx.moveTo(gx, 0);
+    rCtx.bezierCurveTo(
+      gx + (randR() - 0.5) * 4,
+      170,
+      gx + (randR() - 0.5) * 4,
+      340,
+      gx + (randR() - 0.5) * 2,
+      512,
+    );
+    rCtx.stroke();
+  }
+  rCtx.globalAlpha = 1;
+
   const cols = 8;
   const plankW = 512 / cols;
   const plankH = 256;
-  for (let c = 0; c < cols; c++) {
-    const stagger = (c % 2) * 128;
-    for (let row = -1; row < 3; row++) {
-      const y = row * plankH + stagger;
-      const val = Math.round(138 + randR() * 34);
-      rCtx.fillStyle = `rgb(${val},${val},${val})`;
-      rCtx.fillRect(c * plankW + 2, y + 2, plankW - 4, plankH - 4);
-    }
-  }
 
   const drawColor = (theme: RoomThemeConfig) => {
     const rand = seededRand(42);
@@ -179,18 +191,17 @@ export function createPlasterTexture(initialTheme: RoomThemeConfig): UpdatableTe
     const rand = seededRand(19);
     ctx.fillStyle = theme.plaster;
     ctx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 520; i++) {
-      ctx.fillStyle = rand() > 0.5 ? theme.plasterAlt : theme.trim;
-      ctx.globalAlpha = 0.08 + rand() * 0.12;
-      ctx.beginPath();
-      ctx.arc(rand() * 256, rand() * 256, 1 + rand() * 4.5, 0, Math.PI * 2);
-      ctx.fill();
+    // Clean warm ivory micro-grain fallback (zero blotchy circles)
+    for (let i = 0; i < 900; i++) {
+      ctx.fillStyle = rand() > 0.5 ? '#ffffff' : theme.plasterAlt;
+      ctx.globalAlpha = 0.012 + rand() * 0.014;
+      ctx.fillRect(Math.floor(rand() * 256), Math.floor(rand() * 256), 1.5, 1.5);
     }
     ctx.globalAlpha = 1;
   };
 
   draw(initialTheme);
-  const tex = configureColorTex(new THREE.CanvasTexture(canvas), 1.5, 1.5);
+  const tex = configureColorTex(new THREE.CanvasTexture(canvas), 2.5, 2.5);
   return {
     texture: tex,
     update(theme) {
@@ -198,9 +209,7 @@ export function createPlasterTexture(initialTheme: RoomThemeConfig): UpdatableTe
       tex.needsUpdate = true;
     },
   };
-}
-
-export function createRugTexture(initialTheme: RoomThemeConfig): UpdatableTexture {
+}export function createRugTexture(initialTheme: RoomThemeConfig): UpdatableTexture {
   const [canvas, ctx] = makeCanvas(512, 512);
 
   const draw = (theme: RoomThemeConfig) => {
@@ -287,9 +296,7 @@ export function createRugTexture(initialTheme: RoomThemeConfig): UpdatableTextur
       tex.needsUpdate = true;
     },
   };
-}
-
-export function createShelfPlateTexture(
+}export function createShelfPlateTexture(
   code: string,
   label: string,
   total: number,
@@ -329,9 +336,7 @@ export function createShelfPlateTexture(
       tex.needsUpdate = true;
     },
   };
-}
-
-export function createCalendarTexture(
+}export function createCalendarTexture(
   payload: RoomPayload,
   initialTheme: RoomThemeConfig,
 ): UpdatableTexture {
@@ -446,9 +451,7 @@ export function createCalendarTexture(
       tex.needsUpdate = true;
     },
   };
-}
-
-// 书桌电脑屏幕：直接渲染本站真实 /about/「关于」页面内容（导航栏 + 诺诺头像名片 + 同心圆弧 + 社交链接 + 技能标签 + 自述正文）
+}// 书桌电脑屏幕：直接渲染本站真实 /about/「关于」页面内容（导航栏 + 诺诺头像名片 + 同心圆弧 + 社交链接 + 技能标签 + 自述正文）
 export function createMonitorTexture(
   payload: RoomPayload,
   initialTheme: RoomThemeConfig,
@@ -666,9 +669,7 @@ export function createMonitorTexture(
       tex.needsUpdate = true;
     },
   };
-}
-
-export function createCorkBoardTexture(
+}export function createCorkBoardTexture(
   payload: RoomPayload,
   initialTheme: RoomThemeConfig,
 ): UpdatableTexture {
@@ -748,9 +749,15 @@ export function createCorkBoardTexture(
       tex.needsUpdate = true;
     },
   };
-}
+}// 复古电视 CRT 屏幕：展示《鹈鹕骑车》开局 / 选角色界面（对应 pelican-ride.astro 与 rider.ts）
+const PELICAN_CARDS: ReadonlyArray<{ name: string; swatch: readonly [string, string, string] }> = [
+  { name: '白鹈鹕', swatch: ['#fbfaf6', '#f2a23a', '#3d3f49'] },
+  { name: '褐鹈鹕', swatch: ['#8a8478', '#6a3f2c', '#f2e2a8'] },
+  { name: '粉背鹈鹕', swatch: ['#f3e7e4', '#ecc4c4', '#f2c870'] },
+  { name: '企鹅', swatch: ['#23262e', '#f7f6f2', '#f2a23a'] },
+  { name: '白熊', swatch: ['#f6f3ea', '#e6e1d4', '#2b2d33'] },
+];
 
-// 复古电视 CRT 屏幕：展示《星海漫游》（cosmic-roam）开局待命界面
 export function createTvScreenController(
   _payload: RoomPayload,
   initialTheme: RoomThemeConfig,
@@ -761,206 +768,134 @@ export function createTvScreenController(
   texture.minFilter = THREE.LinearFilter;
   let lastDraw = -1;
 
-  // 确定性深空星点与斯隆长城彩带
-  const starRand = seededRand(20261121);
-  const bgStars = Array.from({ length: 130 }, () => ({
-    x: starRand() * 512,
-    y: starRand() * 384,
-    r: 0.5 + Math.pow(starRand(), 2.2) * 1.4,
-    c: starRand() < 0.35 ? '#ffd6a0' : starRand() < 0.72 ? '#9fd8ff' : '#ffffff',
-    a: 0.35 + starRand() * 0.6,
-  }));
-
-  const routeColors = ['#ffc878', '#6ee7b7', '#ff9ec7', '#ff9d76', '#7ce2ff'];
-  const routeNames = ['基地', '标签', '画廊', '关于', '游戏'];
-  const skinColors = ['#8fd4ff', '#ffc878', '#d8b4fe', '#ff9ec7'];
-
   const drawFrame = (t: number, theme: RoomThemeConfig) => {
-    // 1. 深邃斯隆长城太空背景
-    const bgGrad = ctx.createRadialGradient(256, 178, 22, 256, 192, 310);
-    bgGrad.addColorStop(0, '#0c1833');
-    bgGrad.addColorStop(0.55, '#050a18');
-    bgGrad.addColorStop(1, '#02040b');
+    const accent = theme.accent || '#c6462f';
+    let bestScore = 1280;
+    try {
+      const saved = Number(localStorage.getItem('pelican_best') || localStorage.getItem('pelican-best') || '0');
+      if (Number.isFinite(saved) && saved > 0) bestScore = Math.round(saved);
+    } catch {
+      // ignore storage errors
+    }
+
+    // 1. 深海晚霞渐变背景（呼应跨海大桥背景）
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, 384);
+    bgGrad.addColorStop(0, '#14192b');
+    bgGrad.addColorStop(0.55, '#1e243c');
+    bgGrad.addColorStop(1, '#101422');
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, 512, 384);
 
-    // 倾斜星云微光带
-    const nebGrad = ctx.createLinearGradient(40, 290, 470, 95);
-    nebGrad.addColorStop(0, 'rgba(224, 103, 79, 0.08)');
-    nebGrad.addColorStop(0.5, 'rgba(110, 198, 255, 0.14)');
-    nebGrad.addColorStop(1, 'rgba(196, 152, 255, 0.09)');
-    ctx.fillStyle = nebGrad;
-    ctx.fillRect(0, 0, 512, 384);
+    // 2. 掌机顶部铭牌条（NUONUO · PELICAN RIDE）与最高分
+    ctx.fillStyle = '#0d101c';
+    ctx.fillRect(0, 0, 512, 34);
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    ctx.fillRect(0, 34, 512, 1);
 
-    for (const s of bgStars) {
-      ctx.fillStyle = s.c;
-      ctx.globalAlpha = s.a;
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-
-    // 2. 顶部三角对称 HUD：左「斯隆长城 + 图鉴 0/25」、中「五星系航程线」、右「声音 + 暂停」
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = 'rgba(12, 18, 34, 0.85)';
-    ctx.strokeStyle = 'rgba(143, 212, 255, 0.34)';
-    ctx.lineWidth = 1.2;
-    ctx.fillRect(18, 16, 78, 26);
-    ctx.strokeRect(18, 16, 78, 26);
-    ctx.fillStyle = '#eef4ff';
-    ctx.font = `600 12px ${FONT_SANS}`;
-    ctx.textAlign = 'center';
-    ctx.fillText('斯隆长城', 57, 29);
-
-    ctx.fillStyle = 'rgba(12, 18, 34, 0.85)';
-    ctx.fillRect(102, 16, 74, 26);
-    ctx.strokeRect(102, 16, 74, 26);
-    ctx.font = `500 11px ${FONT_SANS}`;
-    ctx.fillStyle = '#9bb6d8';
-    ctx.fillText('图鉴 ', 124, 29);
-    ctx.fillStyle = '#ffc878';
-    ctx.font = `700 11px ${FONT_MONO}`;
-    ctx.fillText('0/25', 155, 29);
-
-    // 居中五星系航程线
-    ctx.strokeStyle = 'rgba(143, 212, 255, 0.28)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(198, 26);
-    ctx.lineTo(354, 26);
-    ctx.stroke();
-    routeColors.forEach((rc, idx) => {
-      const rx = 204 + idx * 36;
-      ctx.fillStyle = rc;
-      ctx.beginPath();
-      ctx.arc(rx, 26, idx === 0 ? 4.2 : 3.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(218, 232, 255, 0.72)';
-      ctx.font = `500 9px ${FONT_SANS}`;
-      ctx.fillText(routeNames[idx], rx, 39);
-    });
-
-    // 右上 声音 & 暂停图标按钮
-    for (const bx of [442, 472]) {
-      ctx.fillStyle = 'rgba(12, 18, 34, 0.85)';
-      ctx.strokeStyle = 'rgba(143, 212, 255, 0.34)';
-      ctx.fillRect(bx, 16, 24, 24);
-      ctx.strokeRect(bx, 16, 24, 24);
-    }
-    ctx.fillStyle = '#cfe4ff';
-    ctx.fillRect(449, 24, 5, 8);
-    ctx.fillRect(479, 23, 3, 10);
-    ctx.fillRect(486, 23, 3, 10);
-
-    // 3. 中央《星海漫游》飞船剪影 + 双喷口加力尾焰
-    const hoverY = Math.sin(t * 2.2) * 5;
-    const flicker = 0.88 + 0.12 * Math.sin(t * 14.0);
-    ctx.save();
-    ctx.translate(256, 186 + hoverY);
-
-    // 推进器尾焰柔光（蓝青外焰 + 金白内核）
-    for (const ex of [-18, 18]) {
-      const flameGrad = ctx.createRadialGradient(ex, 40, 2, ex, 50, 32 * flicker);
-      flameGrad.addColorStop(0, 'rgba(255, 246, 210, 0.96)');
-      flameGrad.addColorStop(0.35, 'rgba(110, 210, 255, 0.72)');
-      flameGrad.addColorStop(1, 'rgba(40, 120, 255, 0)');
-      ctx.fillStyle = flameGrad;
-      ctx.beginPath();
-      ctx.moveTo(ex - 10, 24);
-      ctx.lineTo(ex + 10, 24);
-      ctx.lineTo(ex, 64 * flicker);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    // 飞船主三角翼与尾翼轮廓
-    ctx.fillStyle = '#dce6f8';
-    ctx.strokeStyle = '#8fd4ff';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(0, -52);
-    ctx.lineTo(54, 20);
-    ctx.lineTo(24, 16);
-    ctx.lineTo(18, 28);
-    ctx.lineTo(-18, 28);
-    ctx.lineTo(-24, 16);
-    ctx.lineTo(-54, 20);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // 驾驶舱舷窗与翼尖灯
-    ctx.fillStyle = '#1b2c4c';
-    ctx.beginPath();
-    ctx.moveTo(0, -34);
-    ctx.lineTo(10, -4);
-    ctx.lineTo(-10, -4);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = theme.accent;
-    ctx.fillRect(-52, 16, 4, 4);
-    ctx.fillRect(48, 16, 4, 4);
-    ctx.restore();
-
-    // 4. 底部左侧遥测 + 右侧微缩雷达 + 居中选船与「点击空白区域开始游戏」
     ctx.textAlign = 'left';
-    ctx.fillStyle = 'rgba(8, 13, 26, 0.86)';
-    ctx.strokeStyle = 'rgba(143, 212, 255, 0.28)';
-    ctx.fillRect(18, 304, 138, 62);
-    ctx.strokeRect(18, 304, 138, 62);
-    ctx.fillStyle = '#8fd4ff';
-    ctx.font = `600 9px ${FONT_MONO}`;
-    ctx.fillText('TELEMETRY // NAV-03', 26, 318);
-    ctx.fillStyle = '#cfe4ff';
-    ctx.fillText('WARP', 26, 336);
-    ctx.fillStyle = '#79e6b8';
-    ctx.fillRect(58, 333, 66, 5);
-    ctx.fillStyle = '#a4bbd8';
-    ctx.fillText('VEL 26.4 c · READY', 26, 353);
+    ctx.fillStyle = '#9aa3be';
+    ctx.font = `600 11px ${FONT_MONO}`;
+    ctx.fillText('NUONUO · PELICAN RIDE', 18, 17);
 
-    // 底部居中：飞船涂装选择 + 开局提示
-    const activeSkin = Math.floor(t / 2.6) % skinColors.length;
-    skinColors.forEach((sc, idx) => {
-      const bx = 208 + idx * 28;
-      ctx.fillStyle = sc;
-      ctx.fillRect(bx, 308, 16, 12);
-      if (idx === activeSkin) {
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.8;
-        ctx.strokeRect(bx - 3, 305, 22, 18);
+    // 右上角最高分徽章
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#f8c766';
+    ctx.font = `700 12px ${FONT_MONO}`;
+    ctx.fillText(`BEST ${String(bestScore).padStart(5, '0')}`, 494, 17);
+
+    // 3. 游戏主标题「鹈鹕骑车」与副标
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#f8f4ea';
+    ctx.font = `700 32px ${FONT_SERIF}`;
+    ctx.fillText('鹈鹕骑车', 256, 76);
+
+    ctx.fillStyle = accent;
+    ctx.fillRect(214, 98, 84, 2);
+
+    ctx.fillStyle = '#9aa3be';
+    ctx.font = `500 11px ${FONT_MONO}`;
+    ctx.fillText('SELECT YOUR RIDER · 选角色出发', 256, 114);
+
+    // 4. 5 张角色选择卡（对应 rider.ts CHARACTERS）
+    const activeIdx = Math.floor(t * 0.65) % PELICAN_CARDS.length;
+    const cardW = 84;
+    const cardH = 128;
+    const gap = 10;
+    const startX = (512 - (cardW * 5 + gap * 4)) / 2;
+    const cardY = 136;
+
+    PELICAN_CARDS.forEach((char, idx) => {
+      const cx = startX + idx * (cardW + gap);
+      const isSelected = idx === activeIdx;
+
+      ctx.fillStyle = isSelected ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 19, 32, 0.78)';
+      ctx.fillRect(cx, cardY, cardW, cardH);
+
+      ctx.strokeStyle = isSelected ? accent : 'rgba(154, 163, 190, 0.28)';
+      ctx.lineWidth = isSelected ? 2 : 1;
+      ctx.strokeRect(cx, cardY, cardW, cardH);
+
+      // 选中角标
+      if (isSelected) {
+        ctx.fillStyle = accent;
+        ctx.fillRect(cx, cardY, cardW, 4);
       }
+
+      // 角色小剪影徽章（头部圆 + 标志色点）
+      const midX = cx + cardW / 2;
+      ctx.fillStyle = char.swatch[0];
+      ctx.strokeStyle = '#181a24';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(midX, cardY + 42, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // 喙 / 特征点
+      ctx.fillStyle = char.swatch[1];
+      ctx.beginPath();
+      ctx.arc(midX + 10, cardY + 44, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 三色 Swatch 色块（与 pelican-ride.astro 一致）
+      char.swatch.forEach((col, si) => {
+        const sx = midX - 18 + si * 13;
+        ctx.fillStyle = col;
+        ctx.fillRect(sx, cardY + 72, 10, 10);
+        ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+        ctx.lineWidth = 0.8;
+        ctx.strokeRect(sx, cardY + 72, 10, 10);
+      });
+
+      // 角色名
+      ctx.fillStyle = isSelected ? '#ffffff' : '#b9c0d4';
+      ctx.font = `${isSelected ? '700' : '500'} 12px ${FONT_SANS}`;
+      ctx.fillText(char.name, midX, cardY + 105);
     });
 
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#eef4ff';
-    ctx.font = `600 14px ${FONT_SANS}`;
-    ctx.fillText('点击空白区域开始游戏', 256, 349);
+    // 5. 底部按键提示与开始按钮框
+    ctx.fillStyle = accent;
+    ctx.fillRect(166, 288, 180, 34);
+    ctx.strokeStyle = '#fff4dc';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(166, 288, 180, 34);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `700 14px ${FONT_SANS}`;
+    ctx.fillText('点击进入 · 开始骑行', 256, 305);
+
+    ctx.fillStyle = '#8b93ab';
+    ctx.font = `500 11px ${FONT_MONO}`;
+    ctx.fillText('← → 压车   ↑ 冲刺   SPACE 猛冲', 256, 346);
     ctx.textAlign = 'left';
 
-    // 右下星图小雷达
-    ctx.fillStyle = 'rgba(8, 13, 26, 0.86)';
-    ctx.strokeStyle = 'rgba(143, 212, 255, 0.28)';
-    ctx.fillRect(408, 304, 86, 62);
-    ctx.strokeRect(408, 304, 86, 62);
-    ctx.strokeStyle = 'rgba(143, 212, 255, 0.35)';
-    ctx.beginPath();
-    ctx.arc(451, 335, 22, 0, Math.PI * 2);
-    ctx.stroke();
-    routeColors.forEach((rc, i) => {
-      ctx.fillStyle = rc;
-      ctx.beginPath();
-      ctx.arc(430 + i * 11, 342 - (i % 3) * 10, 2.4, 0, Math.PI * 2);
-      ctx.fill();
-    });
-
-    // 5. CRT 细微扫描线 + 暗角框
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+    // 6. 轻微 CRT 扫描线 + 暗角框
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.14)';
     for (let y = 0; y < 384; y += 4) {
-      ctx.fillRect(0, y, 512, 1.4);
+      ctx.fillRect(0, y, 512, 1.2);
     }
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.45)';
-    ctx.lineWidth = 14;
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.42)';
+    ctx.lineWidth = 12;
     ctx.strokeRect(0, 0, 512, 384);
     texture.needsUpdate = true;
   };
@@ -1062,6 +997,235 @@ export function createGalleryFrameTexture(
     img.src = `${item.thumb}${sep}nn_tex=1`;
   }
 
+  return {
+    texture: tex,
+    update(theme) {
+      draw(theme);
+      tex.needsUpdate = true;
+    },
+  };
+}
+
+/** Framed medieval double-hemisphere celestial star chart for Mat_StarChart. */
+export function createStarChartTexture(initialTheme: RoomThemeConfig): UpdatableTexture {
+  const [canvas, ctx] = makeCanvas(512, 360);
+
+  const draw = (theme: RoomThemeConfig) => {
+    const rand = seededRand(8801);
+    ctx.fillStyle = '#efe5cf';
+    ctx.fillRect(0, 0, 512, 360);
+
+    // Subtle aged parchment vignette & double border
+    ctx.strokeStyle = '#6c563c';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(12, 12, 488, 336);
+    ctx.lineWidth = 1;
+    ctx.strokeRect(18, 18, 476, 324);
+
+    // Two celestial hemispheres
+    for (const cx of [146, 366]) {
+      const cy = 180;
+      const r = 98;
+      ctx.fillStyle = '#e7dac0';
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#5c4732';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Concentric declination & ecliptic rings
+      for (const rr of [34, 66, 90]) {
+        ctx.strokeStyle = 'rgba(92, 71, 50, 0.35)';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+        ctx.stroke();
+      }
+
+      // Ecliptic band
+      ctx.strokeStyle = theme.accentSoft;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 8, r * 0.85, r * 0.68, 0.28, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Stars & constellation lines
+      const pts: Array<[number, number]> = [];
+      for (let s = 0; s < 26; s++) {
+        const ang = rand() * Math.PI * 2;
+        const dist = Math.sqrt(rand()) * (r - 12);
+        const sx = cx + Math.cos(ang) * dist;
+        const sy = cy + Math.sin(ang) * dist;
+        pts.push([sx, sy]);
+        ctx.fillStyle = '#3b2d1f';
+        ctx.beginPath();
+        ctx.arc(sx, sy, 1 + rand() * 1.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = 'rgba(74, 55, 36, 0.45)';
+      ctx.lineWidth = 0.8;
+      for (let c = 0; c < pts.length - 1; c += 3) {
+        ctx.beginPath();
+        ctx.moveTo(pts[c][0], pts[c][1]);
+        ctx.lineTo(pts[c + 1][0], pts[c + 1][1]);
+        if (c + 2 < pts.length) ctx.lineTo(pts[c + 2][0], pts[c + 2][1]);
+        ctx.stroke();
+      }
+    }
+
+    // Corner compass rose medallions
+    for (const [mx, my] of [
+      [44, 44],
+      [468, 44],
+      [44, 316],
+      [468, 316],
+    ]) {
+      ctx.strokeStyle = 'rgba(92, 71, 50, 0.48)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(mx, my, 14, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  };
+
+  draw(initialTheme);
+  const tex = configureColorTex(new THREE.CanvasTexture(canvas), 1, 1);
+  return {
+    texture: tex,
+    update(theme) {
+      draw(theme);
+      tex.needsUpdate = true;
+    },
+  };
+}
+
+/** Circular woven medieval mandala rug for Mat_MandalaRug. */
+export function createMandalaRugTexture(initialTheme: RoomThemeConfig): UpdatableTexture {
+  const [canvas, ctx] = makeCanvas(512, 512);
+
+  const draw = (theme: RoomThemeConfig) => {
+    const cx = 256;
+    const cy = 256;
+    ctx.fillStyle = theme.rugBase;
+    ctx.fillRect(0, 0, 512, 512);
+
+    const rings = [
+      { r: 236, stroke: theme.rugBorder, w: 12 },
+      { r: 214, stroke: theme.rugPattern, w: 4 },
+      { r: 176, stroke: theme.rugBorder, w: 8 },
+      { r: 132, stroke: theme.rugPattern, w: 3 },
+      { r: 84, stroke: theme.rugBorder, w: 6 },
+      { r: 42, stroke: theme.rugPattern, w: 3 },
+    ];
+    for (const rg of rings) {
+      ctx.strokeStyle = rg.stroke;
+      ctx.lineWidth = rg.w;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rg.r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // 16-petal radial motif
+    ctx.strokeStyle = theme.rugPattern;
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * 44, cy + Math.sin(a) * 44);
+      ctx.lineTo(cx + Math.cos(a) * 208, cy + Math.sin(a) * 208);
+      ctx.stroke();
+    }
+  };
+
+  draw(initialTheme);
+  const tex = configureColorTex(new THREE.CanvasTexture(canvas), 1, 1);
+  return {
+    texture: tex,
+    update(theme) {
+      draw(theme);
+      tex.needsUpdate = true;
+    },
+  };
+}
+
+/** Vintage Roman-numeral parchment clock dial for Mat_WallClockDial. */
+export function createWallClockDialTexture(initialTheme: RoomThemeConfig): UpdatableTexture {
+  const [canvas, ctx] = makeCanvas(512, 512);
+  const romans = ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
+
+  const draw = (theme: RoomThemeConfig) => {
+    const cx = 256;
+    const cy = 256;
+    const isDark = theme.mode === 'dark';
+
+    const grad = ctx.createRadialGradient(cx, cy, 24, cx, cy, 250);
+    grad.addColorStop(0, isDark ? '#efe3cb' : '#fbf4e6');
+    grad.addColorStop(0.76, isDark ? '#dcc9a6' : '#eedec2');
+    grad.addColorStop(1, isDark ? '#b89f74' : '#d2bc93');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 512, 512);
+
+    // Outer & inner vintage railroad minute tracks
+    ctx.strokeStyle = '#3b2b1d';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 232, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 220, 0, Math.PI * 2);
+    ctx.stroke();
+
+    for (let m = 0; m < 60; m++) {
+      const a = (m / 60) * Math.PI * 2 - Math.PI / 2;
+      const isHour = m % 5 === 0;
+      const r0 = isHour ? 210 : 220;
+      const r1 = 232;
+      ctx.lineWidth = isHour ? 3.2 : 1.4;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+      ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+      ctx.stroke();
+    }
+
+    // Subtle astrolabe inner ring
+    ctx.strokeStyle = 'rgba(138, 102, 48, 0.42)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 138, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, 128, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Roman numerals
+    ctx.fillStyle = '#2d1f14';
+    ctx.font = `600 30px ${FONT_SERIF}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 - Math.PI / 2;
+      const rx = cx + Math.cos(a) * 176;
+      const ry = cy + Math.sin(a) * 176;
+      ctx.save();
+      ctx.translate(rx, ry);
+      ctx.fillText(romans[i], 0, 1);
+      ctx.restore();
+    }
+  };
+
+  draw(initialTheme);
+  const tex = configureColorTex(new THREE.CanvasTexture(canvas), 1, 1);
   return {
     texture: tex,
     update(theme) {

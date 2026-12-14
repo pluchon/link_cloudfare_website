@@ -573,21 +573,33 @@
 
     float b = sqrt(h2);
     float r0 = length(pos);
+    float tailBend = 0.0;
+    vec3 tailPerp = vec3(0.0);
     bool away = r0 > 16.5 && dot(pos, rd) >= 0.0;
     bool far = hideHole || b > 16.5 || away;
     if (!hideHole && far) {
       vec3 toHole = normalize(-pos);
       float c = dot(rd, toHole);
-      float bend = away ? b / (r0 * r0 * max(1.0 - c, 1.0)) : (1.0 + c) / b;
+      float u0 = clamp(-c, -1.0, 1.0);
+      float bend = (1.0 - 0.5 * u0 * (3.0 - u0 * u0)) / max(b, 1e-4);
       vec3 perp = toHole - rd * c;
       float pl = length(perp);
       if (pl > 1e-5) rd = normalize(rd * cos(bend) + perp / pl * sin(bend));
       minR = away ? r0 : b;
     }
 
-    // 解析边界球快进：若摄像机在 16.5 Rs 强引力球外，直接沿射线跳到球面入口，省去十余步真空步进
+    // 解析边界球快进：若摄像机在 16.5 Rs 强引力球外，直接沿射线跳到球面入口并累计解析入界偏折，保证 b = 16.5 处 C¹ 连续无接缝
     if (!far && r0 > 16.5) {
-      float tEnter = max(-dot(pos, rd) - sqrt(max(16.5 * 16.5 - h2, 0.0)), 0.0);
+      vec3 toHole0 = normalize(-pos);
+      float c0 = dot(rd, toHole0);
+      float u0 = clamp(-c0, -1.0, 1.0);
+      float sIn = -sqrt(max(16.5 * 16.5 - h2, 0.0));
+      float uIn = clamp(sIn / 16.5, -1.0, 1.0);
+      tailBend = 0.5 * (uIn * (3.0 - uIn * uIn) - u0 * (3.0 - u0 * u0)) / max(b, 1e-4);
+      vec3 p0 = toHole0 - rd * c0;
+      float pl0 = length(p0);
+      if (pl0 > 1e-5) tailPerp = p0 / pl0;
+      float tEnter = max(-dot(pos, rd) + sIn, 0.0);
       pos += rd * tEnter;
     }
 
@@ -647,10 +659,35 @@
       float escR = 19.5;
       #endif
       if (r > escR && dot(pos, rd) > 0.0 && rr > width * 3.5) {
-        rd -= 0.5 * h2 * pos * (invR2 * invR2);
         break;
       }
       if (alpha > 0.96) break;
+    }
+
+    // 逃逸尾部解析偏折补偿（与 b = 16.5 解析公式精确衔接，消除双圈断层）
+    if (!far && !swallowed) {
+      vec3 rdN = normalize(rd);
+      float rOut = length(pos);
+      if (rOut > 12.0 && dot(pos, rdN) > 0.0) {
+        vec3 toHoleOut = -pos / rOut;
+        float cOut = dot(rdN, toHoleOut);
+        float uOut = clamp(-cOut, -1.0, 1.0);
+        float bOut = length(cross(pos, rdN));
+        float bendOut = (1.0 - 0.5 * uOut * (3.0 - uOut * uOut)) / max(bOut, 1e-4);
+        vec3 pOut = toHoleOut - rdN * cOut;
+        float plOut = length(pOut);
+        if (plOut > 1e-5) {
+          rdN = normalize(rdN * cos(bendOut) + (pOut / plOut) * sin(bendOut));
+        }
+      }
+      if (tailBend > 1e-5 && dot(tailPerp, tailPerp) > 0.5) {
+        vec3 pIn = tailPerp - rdN * dot(rdN, tailPerp);
+        float plIn = length(pIn);
+        if (plIn > 1e-5) {
+          rdN = normalize(rdN * cos(tailBend) + (pIn / plIn) * sin(tailBend));
+        }
+      }
+      rd = rdN;
     }
 
     float keep = swallowed ? alpha : 1.0;

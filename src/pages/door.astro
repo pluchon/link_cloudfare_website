@@ -4,30 +4,16 @@ import '@features/door/door.css';
 // 空间站、变成绕黑洞的自由视角（可以一直转到正上方俯视）；双击回到甲板。
 // 点黑洞（或引线上的文字）俯冲进去，落到思维导图首页；五个分类各是一个绕黑洞运行的探测器，点了直接去那个分类。
 // 每个会话第一次打开首页时会被送到这里（判断写在 BaseLayout 的首帧脚本里）
-import { getCollection } from 'astro:content';
-import { site, branches, games as fallbackGames, palettes, profile } from '../config/site';
-import KindIcon from '../components/KindIcon.astro';
+import { site, branches } from '../config/site';
 import {
   getPublished,
-  getAllPublished,
-  getGames,
-  getNotices,
-  getLatestNotice,
   formatDate,
   entryCover,
-  entryHref,
-  isPinned,
-  noticeHref,
-  noticeType,
-  plainText,
-  tagCounts,
   thumbUrl,
   type ContentKind,
 } from '../lib/content';
 import { AZIMUTH_LABELS, DOOR_STAR_NODES } from '@shared/cosmos/starmap';
-import galleryRaw from '../content/gallery.json';
-import bookColorsRaw from '../room/book-colors.json';
-import type { BranchKey, HotspotId, RoomPayload } from '../room/types';
+import { SCALE_TICKS } from '../door/constants';
 import '../styles/warp.css';
 
 // 五个探测器的信标色与轨道遥测参数（与 scene.ts 的 PROBE_ORBITS / PROBE_BEACONS 严格对应）
@@ -68,175 +54,6 @@ const tags = [
   { id: 'hole', text: '穿越黑洞来到基地', href: '/', sub: 'EVENT HORIZON' },
   { id: 'base', text: '基地', href: '', sub: 'BASE' },
   ...branches.map((b) => ({ id: b.key, text: b.label, href: b.href, sub: b.key.toUpperCase() })),
-];
-
-// ---- 嵌入 3D 基地书房构建期数据（文章 1:1 实体书本 + 游戏大厅 + 公告 + 画廊 + 标签 + 关于） ----
-const bookColors = bookColorsRaw as Record<string, string>;
-
-const SHELF_HOTSPOT_MAP: Record<ContentKind, HotspotId> = {
-  project: 'shelf-project',
-  tool: 'shelf-tool',
-  explore: 'shelf-explore',
-  daily: 'shelf-daily',
-  xiaomeng: 'shelf-xiaomeng',
-};
-
-const FALLBACK_COLORS: Record<ContentKind, string> = {
-  project: '#4e6b8a',
-  tool: '#5e7a68',
-  explore: '#6c5b8c',
-  daily: '#b87a56',
-  xiaomeng: '#c985a8',
-};
-
-function extractHeadings(body = ''): string[] {
-  const out: string[] = [];
-  for (const line of body.split(/\r?\n/)) {
-    const m = line.match(/^\s*##\s+(.+?)\s*$/);
-    if (m) {
-      out.push(m[1].replace(/[*_`~]/g, '').trim());
-      if (out.length >= 6) break;
-    }
-  }
-  return out;
-}
-
-function buildExcerpt(body = ''): string {
-  const cleaned = body
-    .replace(/^\s*#\s+.*$/m, '')
-    .replace(/^\s*>\s*.*$/gm, '')
-    .trim();
-  const txt = plainText(cleaned);
-  return txt.length > 260 ? `${txt.slice(0, 260)}……` : txt;
-}
-
-const roomBranches = await Promise.all(
-  branches.map(async (b) => {
-    const kind = b.key as ContentKind;
-    const entries = await getPublished(kind);
-    return {
-      key: b.key as BranchKey,
-      hotspotId: SHELF_HOTSPOT_MAP[kind],
-      label: b.label,
-      desc: b.desc,
-      href: b.href,
-      total: entries.length,
-      books: entries.map((entry) => {
-        const key = `${kind}/${entry.data.slug}`;
-        const rawCover = entryCover(entry);
-        return {
-          id: key,
-          kind: kind as BranchKey,
-          categoryLabel: b.label,
-          title: entry.data.title,
-          summary: entry.data.summary,
-          excerpt: buildExcerpt(entry.body),
-          headings: extractHeadings(entry.body),
-          date: formatDate(entry.data.publishedAt),
-          at: entry.data.publishedAt.toISOString(),
-          href: entryHref(kind, entry.data.slug),
-          cover: thumbUrl(rawCover),
-          coverColor: bookColors[key] ?? FALLBACK_COLORS[kind],
-          tags: [...entry.data.tags.slice(0, 4)],
-        };
-      }),
-    };
-  }),
-);
-
-const collectionGames = await getGames();
-const roomGames =
-  collectionGames.length > 0
-    ? collectionGames.map((entry, idx) => ({
-        id: String(idx + 1).padStart(2, '0'),
-        title: entry.data.title,
-        summary: entry.data.summary,
-        tag: entry.data.tags.slice(0, 2).join(' / ') || '小游戏',
-        href: entry.data.play ?? '/game/',
-      }))
-    : fallbackGames.map((g) => ({
-        id: g.id,
-        title: g.title,
-        summary: g.summary,
-        tag: g.tag,
-        href: g.href || '/game/',
-      }));
-
-const roomNoticeEntries = await getNotices();
-const latestNotice = await getLatestNotice();
-const roomNotices = roomNoticeEntries.slice(0, 6).map((entry) => ({
-  title: entry.data.title,
-  summary: entry.data.summary,
-  date: formatDate(entry.data.publishedAt),
-  at: entry.data.publishedAt.toISOString(),
-  href: noticeHref(entry.data.slug),
-  pinned: isPinned(entry),
-  type: noticeType(entry),
-}));
-
-const roomGallery = galleryRaw.map((item) => ({
-  id: item.id,
-  title: item.title,
-  summary: item.summary,
-  category: item.category,
-  src: item.src,
-  thumb: thumbUrl(item.src) ?? item.src,
-  cutout: 'cutout' in item ? Boolean(item.cutout) : false,
-}));
-
-const allPublished = await getAllPublished();
-const roomTags = tagCounts(allPublished.map((x) => x.entry))
-  .slice(0, 18)
-  .map((item) => ({
-    tag: item.tag,
-    count: item.count,
-    href: `/tags/${encodeURIComponent(item.tag)}/`,
-  }));
-
-const profileDocs = await getCollection('profile');
-const introDoc = profileDocs.find((d) => d.id === 'my_introduction') ?? profileDocs[0];
-const introText = plainText(
-  (introDoc?.body ?? '')
-    .replace(/^\s*#\s+.*$/m, '')
-    .replace(/^\s*>\s*.*$/gm, '')
-    .trim(),
-).slice(0, 140);
-
-const roomPayload: RoomPayload = {
-  branches: roomBranches,
-  games: roomGames,
-  notices: roomNotices,
-  latestNoticeAt: latestNotice?.data.publishedAt.toISOString(),
-  gallery: roomGallery,
-  tags: roomTags,
-  profile: {
-    name: profile.name,
-    bio: profile.bio,
-    avatar: thumbUrl(profile.avatar) ?? profile.avatar,
-    skills: [...(introDoc?.data.skills ?? [])],
-    links: profile.links.map((l) => ({ label: l.label })),
-    intro: introText,
-  },
-  site: {
-    name: site.name,
-    tagline: site.tagline,
-  },
-};
-
-const shelfNav: { target: HotspotId; label: string; icon: 'project' | 'tool' | 'explore' | 'daily' | 'xiaomeng' }[] = [
-  { target: 'shelf-project', label: '项目', icon: 'project' },
-  { target: 'shelf-tool', label: '工具', icon: 'tool' },
-  { target: 'shelf-explore', label: '探究', icon: 'explore' },
-  { target: 'shelf-daily', label: '日常', icon: 'daily' },
-  { target: 'shelf-xiaomeng', label: '小萌', icon: 'xiaomeng' },
-];
-
-const featureNav: { target: HotspotId; label: string; icon: 'game' | 'notice' | 'gallery' | 'tags' | 'about' }[] = [
-  { target: 'tv-game', label: '游戏', icon: 'game' },
-  { target: 'calendar-notice', label: '公告', icon: 'notice' },
-  { target: 'gallery-wall', label: '画廊', icon: 'gallery' },
-  { target: 'board-tags', label: '标签', icon: 'tags' },
-  { target: 'desk-about', label: '关于', icon: 'about' },
 ];
 
 // 开场天球星图背景（构建期确定性生成，运行期零重绘开销）
@@ -767,15 +584,21 @@ const warpGalaxies = [
       <span class="starmap-mini__back-line">← 返回斯隆长城</span>
     </button>
 
-    <!-- 右侧共用竖向对数尺度滑尺：顶部 6 RS 为基地人马座 A* 最近处，穿过 35% 分界阈值平滑过渡至下方 1.4 GLY 斯隆长城全景 -->
-    <div class="starmap-scale" data-starmap-scale data-mode="deck" aria-label="基地至斯隆长城尺度缩放">
-      <span class="starmap-scale__end">6 RS</span>
+    <!-- 右侧连续对数尺度滑尺：6 Rs (黑洞) -> 100 AU -> 1 ly -> 50 kly -> 10 Mly -> 1.4 Gly (斯隆长城)，全程无分界停顿 -->
+    <div class="starmap-scale" data-starmap-scale data-mode="deck" aria-label="基地至斯隆长城连续对数尺度缩放">
       <span class="starmap-scale__track" data-starmap-track>
         <span class="starmap-scale__ticks" aria-hidden="true"></span>
-        <span class="starmap-scale__seam" aria-hidden="true"></span>
+        {
+          SCALE_TICKS.map((tick) => (
+            <span class="starmap-scale__milestone" style={`top: ${(tick.u * 100).toFixed(2)}%`} aria-hidden="true">
+              <span class="starmap-scale__label">{tick.label}</span>
+              <span class="starmap-scale__mark" />
+            </span>
+          ))
+        }
         <span class="starmap-scale__thumb" data-starmap-thumb></span>
+        <span class="starmap-scale__pill" data-starmap-pill aria-hidden="true"></span>
       </span>
-      <span class="starmap-scale__end">1.4 GLY</span>
     </div>
 
     <!-- 斯隆长城星图与星系黑洞近景专属 UI（始终保持在文档流中以便首帧量取文字宽度，平时透明且穿透鼠标） -->
@@ -1092,232 +915,121 @@ const warpGalaxies = [
         font-family: 'Songti SC', 'STSong', 'SimSun', 'Noto Serif CJK SC', serif;
         -webkit-font-smoothing: antialiased;
       }
+
+      /* 右侧加长连续对数尺度滑尺（6 Rs -> 1.4 Gly，零分界停顿） */
+      .starmap-scale[data-starmap-scale] {
+        right: 2rem;
+        top: calc(50% + 2.8rem);
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+
+      .starmap-scale[data-starmap-scale] .starmap-scale__track {
+        width: 2.2rem;
+        height: min(22rem, 54vh);
+        touch-action: none;
+      }
+
+      .starmap-scale__milestone {
+        position: absolute;
+        right: 0.35rem;
+        transform: translateY(-50%);
+        display: flex;
+        align-items: center;
+        gap: 0.42rem;
+        pointer-events: none;
+      }
+
+      .starmap-scale__label {
+        font-family: var(--door-mono);
+        font-size: 0.52rem;
+        letter-spacing: 0.08em;
+        color: rgba(143, 212, 255, 0.78);
+        white-space: nowrap;
+        text-align: right;
+      }
+
+      .starmap-scale__mark {
+        width: 0.65rem;
+        height: 1px;
+        background: rgba(143, 212, 255, 0.72);
+      }
+
+      .starmap-scale[data-starmap-scale] .starmap-scale__thumb {
+        left: 0.12rem;
+        right: 0.12rem;
+        height: 3px;
+        background: #8fd4ff;
+        transition:
+          height 120ms ease,
+          background-color 120ms ease;
+      }
+
+      .starmap-scale[data-dragging="true"] .starmap-scale__thumb {
+        height: 5px;
+        background: #fff4d8;
+      }
+
+      .starmap-scale__pill {
+        position: absolute;
+        right: calc(100% + 0.55rem);
+        top: 0;
+        transform: translateY(-50%);
+        padding: 0.18rem 0.46rem;
+        border: 1px solid rgba(143, 212, 255, 0.46);
+        background: rgba(4, 8, 18, 0.88);
+        color: #eef5ff;
+        font-family: var(--door-mono);
+        font-size: 0.62rem;
+        letter-spacing: 0.06em;
+        white-space: nowrap;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 140ms ease;
+      }
+
+      .starmap-scale[data-dragging="true"] .starmap-scale__pill {
+        opacity: 1;
+      }
+
+      @media (max-width: 767px) {
+        .starmap-scale[data-starmap-scale] {
+          right: 0.4rem;
+          top: calc(50% + 1.5rem);
+        }
+
+        .starmap-scale[data-starmap-scale] .starmap-scale__track {
+          width: 3.1rem;
+          height: min(17rem, 42vh);
+        }
+
+        .starmap-scale__milestone {
+          right: 0.25rem;
+          gap: 0.28rem;
+        }
+
+        .starmap-scale__label {
+          font-size: 0.48rem;
+          letter-spacing: 0.04em;
+        }
+
+        .starmap-scale[data-starmap-scale] .starmap-scale__thumb {
+          left: 0.35rem;
+          right: 0.12rem;
+          height: 4px;
+        }
+
+        .starmap-scale[data-dragging="true"] .starmap-scale__thumb {
+          height: 6px;
+        }
+
+        .starmap-scale__pill {
+          right: calc(100% + 0.35rem);
+          font-size: 0.6rem;
+        }
+      }
     </style>
-
-
-    <!-- 嵌入的 3D 基地书房 UI 浮层（共享门户同一条 WebGL 渲染管线与背景紫粉黑洞，零双画布） -->
-    <section class="room" data-room-stage hidden aria-label="诺诺的 3D 基地书房">
-      <!-- 望远镜光学目镜 HUD：聚焦观测窗外同一尊紫粉黑洞 -->
-      <div class="scope-hud" data-scope-hud hidden data-phase="hidden" role="region" aria-label="望远镜光学目镜">
-        <div class="scope-hud__mask" aria-hidden="true"></div>
-        <div class="scope-hud__reticle" aria-hidden="true">
-          <span class="scope-hud__ring scope-hud__ring--outer"></span>
-          <span class="scope-hud__ring scope-hud__ring--inner"></span>
-          <span class="scope-hud__axis scope-hud__axis--h"></span>
-          <span class="scope-hud__axis scope-hud__axis--v"></span>
-        </div>
-        <div class="scope-hud__actions">
-          <button class="scope-hud__btn" type="button" data-scope-exit>← 离开目镜</button>
-          <button class="scope-hud__btn scope-hud__btn--accent" type="button" data-scope-approach>抵近黑洞跃迁 →</button>
-        </div>
-      </div>
-
-      <!-- 极简深空悬浮提示条：家具仅写纯功能名，单本书仅写单行截断文章标题 -->
-      <div class="room-tip" data-room-tip hidden aria-hidden="true">
-        <span class="room-tip__c room-tip__c--tl"></span>
-        <span class="room-tip__c room-tip__c--tr"></span>
-        <span class="room-tip__c room-tip__c--bl"></span>
-        <span class="room-tip__c room-tip__c--br"></span>
-        <span class="room-tip__dot" data-tip-dot></span>
-        <span class="room-tip__text" data-tip-text></span>
-      </div>
-
-      <!-- 3D 纸质墨色摊开书本阅读册（左页含 50/50 合上与查看按钮，右页零滚动条呈现封面与摘要节选） -->
-      <div class="book-modal" data-book-modal hidden role="dialog" aria-modal="true" aria-labelledby="book-spread-title">
-        <div class="book-modal__scrim" data-book-close></div>
-        <article class="book-spread" data-book-spread>
-          <span class="book-spread__corner book-spread__corner--tl" aria-hidden="true"></span>
-          <span class="book-spread__corner book-spread__corner--tr" aria-hidden="true"></span>
-          <span class="book-spread__corner book-spread__corner--bl" aria-hidden="true"></span>
-          <span class="book-spread__corner book-spread__corner--br" aria-hidden="true"></span>
-          <button class="book-close-x" type="button" data-book-close aria-label="合上书本">×</button>
-
-          <div class="book-page book-page--left">
-            <div class="book-endpaper-band" data-book-band aria-hidden="true"></div>
-            <div class="book-left-inner">
-              <div class="book-seal-row">
-                <span class="book-seal" data-book-cat></span>
-                <time class="book-date" data-book-date></time>
-              </div>
-
-              <h2 class="book-title" id="book-spread-title" data-book-title></h2>
-
-              <div class="book-tags" data-book-tags></div>
-
-              <div class="book-toc">
-                <div class="book-toc__head">
-                  <span class="book-toc__label">CONTENTS // 目录</span>
-                  <span class="book-toc__rule" aria-hidden="true"></span>
-                </div>
-                <ol class="book-toc__list" data-book-toc></ol>
-              </div>
-
-              <footer class="book-left-foot">
-                <button class="book-action book-action--back" type="button" data-book-close>
-                  ← 合上放回书架
-                </button>
-                <a class="book-action book-action--read" data-book-href href="/">
-                  查看完整内容 →
-                </a>
-              </footer>
-            </div>
-          </div>
-
-          <div class="book-spine-crease" aria-hidden="true"></div>
-
-          <div class="book-page book-page--right">
-            <div class="book-right-content">
-              <figure class="book-cover-wrap" data-book-cover-wrap>
-                <img class="book-cover" data-book-cover alt="" />
-              </figure>
-
-              <blockquote class="book-summary" data-book-summary></blockquote>
-
-              <div class="book-excerpt-wrap">
-                <p class="book-excerpt" data-book-excerpt></p>
-              </div>
-            </div>
-          </div>
-        </article>
-      </div>
-
-      <!-- 聚焦家具时的极简深空一行直达条（点击家具/底栏后停留在目标视角展示此入口） -->
-      <div class="room-go" data-room-go hidden>
-        <button class="room-go__back" type="button" data-room-go-back>⇠ 返回房间全景</button>
-        <a class="room-go__link" data-room-go-link href="/">进入 →</a>
-      </div>
-
-      <!-- 黑暗宇宙主题底部功能导航栏（纯功能切换 + 色板 + 斯隆长城 + 观测甲板 + 思维导图） -->
-      <nav class="room-dock" aria-label="书房功能导航">
-        <span class="room-dock__c room-dock__c--tl" aria-hidden="true"></span>
-        <span class="room-dock__c room-dock__c--tr" aria-hidden="true"></span>
-        <span class="room-dock__c room-dock__c--bl" aria-hidden="true"></span>
-        <span class="room-dock__c room-dock__c--br" aria-hidden="true"></span>
-
-        <div class="room-dock__nav">
-          <button
-            class="room-dock__item"
-            type="button"
-            data-room-focus="overview"
-            aria-pressed="true"
-          >
-            <svg class="room-dock__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M4 7.5 12 3l8 4.5V17l-8 4.5L4 17z"></path>
-              <path d="M12 3v9.5M12 12.5 4 17M12 12.5l8 4.5"></path>
-            </svg>
-            <span>全景</span>
-          </button>
-
-          <span class="room-dock__sep" aria-hidden="true"></span>
-
-          {
-            shelfNav.map((item) => (
-              <button
-                class="room-dock__item"
-                type="button"
-                data-room-focus={item.target}
-                aria-pressed="false"
-              >
-                <KindIcon name={item.icon} class="room-dock__icon" />
-                <span>{item.label}</span>
-              </button>
-            ))
-          }
-
-          <span class="room-dock__sep" aria-hidden="true"></span>
-
-          {
-            featureNav.map((item) => (
-              <button
-                class="room-dock__item"
-                type="button"
-                data-room-focus={item.target}
-                aria-pressed="false"
-              >
-                <KindIcon name={item.icon} class="room-dock__icon" />
-                <span>{item.label}</span>
-                {item.target === 'calendar-notice' && latestNotice && (
-                  <span class="room-dock__dot" data-new-since={latestNotice.data.publishedAt.toISOString()} hidden />
-                )}
-              </button>
-            ))
-          }
-        </div>
-
-        <div class="room-dock__tools">
-          <div class="room-dock__palette">
-            <button
-              class="room-dock__tool"
-              data-room-palette-toggle
-              type="button"
-              aria-label="切换主题色"
-              title="切换主题色"
-              aria-expanded="false"
-              aria-controls="room-palette-menu"
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 3a9 9 0 1 0 0 18h1.5a2.5 2.5 0 0 0 2-4 2.5 2.5 0 0 1 2-4H19a2 2 0 0 0 2-2 9 9 0 0 0-9-8z"></path>
-                <circle cx="7.5" cy="11.5" r="1.1" fill="currentColor" stroke="none"></circle>
-                <circle cx="10.5" cy="7.5" r="1.1" fill="currentColor" stroke="none"></circle>
-                <circle cx="15" cy="8.5" r="1.1" fill="currentColor" stroke="none"></circle>
-              </svg>
-            </button>
-
-            <div class="room-palette__menu" id="room-palette-menu" data-room-palette-menu role="menu" hidden>
-              <span class="room-palette__caret" aria-hidden="true"></span>
-              {
-                palettes.map((item) => (
-                  <button
-                    class="room-palette__item"
-                    type="button"
-                    role="menuitemradio"
-                    data-room-palette-set={item.key}
-                    aria-checked="false"
-                  >
-                    <span class="room-palette__dot" style={`--dot: ${item.dot}`} aria-hidden="true" />
-                    <span class="room-palette__name">{item.label}</span>
-                    <svg class="room-palette__tick" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M3 8.5 6.5 12 13 4"></path>
-                    </svg>
-                  </button>
-                ))
-              }
-            </div>
-          </div>
-
-          <button class="room-dock__tool" type="button" data-room-to-starmap aria-label="返回斯隆长城星图" title="返回斯隆长城星图">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="6" cy="7" r="1.5" fill="currentColor" stroke="none"></circle>
-              <circle cx="18" cy="6" r="1.5" fill="currentColor" stroke="none"></circle>
-              <circle cx="13" cy="14" r="1.8" fill="currentColor" stroke="none"></circle>
-              <circle cx="7" cy="18" r="1.4" fill="currentColor" stroke="none"></circle>
-              <path d="M6 7l7 7 5-8M13 14l-6 4"></path>
-            </svg>
-          </button>
-
-          <button class="room-dock__tool" type="button" data-room-to-deck aria-label="观测甲板 · 前往黑洞跃迁" title="观测甲板 · 前往黑洞">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="6.4"></circle>
-              <path d="M1.6 12a10.4 3.4 0 0 0 20.8 0" transform="rotate(-22 12 12)"></path>
-            </svg>
-          </button>
-
-          <span class="room-dock__sep room-dock__sep--tight" aria-hidden="true"></span>
-
-          <a class="room-dock__tool" data-room-to-home href="/" aria-label="切换为思维导图主页" title="切换为思维导图主页">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="3" y="9" width="5.5" height="6" rx="1.2"></rect>
-              <rect x="15.5" y="3.5" width="5.5" height="4" rx="1"></rect>
-              <rect x="15.5" y="10" width="5.5" height="4" rx="1"></rect>
-              <rect x="15.5" y="16.5" width="5.5" height="4" rx="1"></rect>
-              <path d="M8.5 12h7M12 12V5.5h3.5M12 12v6.5h3.5"></path>
-            </svg>
-          </a>
-        </div>
-      </nav>
-
-      <script id="room-payload" type="application/json" is:inline set:html={JSON.stringify(roomPayload)} />
-    </section>
 
     <script>
       import '@features/door/door-client';

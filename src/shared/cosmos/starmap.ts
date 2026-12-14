@@ -95,25 +95,7 @@ export const STAR_NODES: StarNodeSpec[] = [
     holeScale: 1.85,
     diskTilt: [-0.2, 0.16],
   },
-  {
-    id: 'study',
-    kind: 'hub',
-    name: '书房',
-    code: 'STUDY CABIN · SLOAN SECTOR',
-    sub: 'STUDY',
-    scaleLabel: '34 MPC · 悬浮观测书房',
-    position: [56, 20, -10],
-    color: '#d8b4fe',
-    href: '#study',
-    targetLabel: '基地书房',
-    holeTheme: 1,
-    holeScale: 1.55,
-    diskTilt: [0.22, -0.14],
-  },
 ];
-
-// 书房节点已并入 STAR_NODES 第 6 座主星系枢纽（门户与星海漫游统一使用 6 星系坐标系）
-export const STUDY_NODE: StarNodeSpec = STAR_NODES[5];
 
 export const DOOR_STAR_NODES: StarNodeSpec[] = STAR_NODES;
 
@@ -574,7 +556,7 @@ export function buildStarMap(lite: boolean, _includeStudy = true): StarMapHandle
     return [x, y, z];
   };
 
-  // 拉尼亚凯亚五条星际引力流弧线：串联中心基地与五个外围核心星系枢纽（含书房观测扇区）
+  // 拉尼亚凯亚四条星际引力流弧线：串联中心基地与四个外围核心星系枢纽（标签 / 画廊 / 关于 / 游戏）
   const laniakeaStream = (branch: number, t: number): [number, number, number] => {
     if (branch === 0) {
       return [
@@ -597,17 +579,10 @@ export function buildStarMap(lite: boolean, _includeStudy = true): StarMapHandle
         THREE.MathUtils.lerp(-2, 64, t) - Math.sin(t * 2.4) * 8,
       ];
     }
-    if (branch === 3) {
-      return [
-        THREE.MathUtils.lerp(-8, -114, t) + Math.cos(t * 2.8) * 6,
-        THREE.MathUtils.lerp(-2, -44, t) - Math.sin(t * Math.PI) * 6,
-        THREE.MathUtils.lerp(2, 58, t) + Math.sin(t * 2.4) * 7,
-      ];
-    }
     return [
-      THREE.MathUtils.lerp(4, 58, t) + Math.sin(t * 2.9) * 5,
-      THREE.MathUtils.lerp(2, 22, t) + Math.sin(t * Math.PI) * 6,
-      THREE.MathUtils.lerp(-2, -12, t) - Math.cos(t * 2.6) * 5,
+      THREE.MathUtils.lerp(-8, -114, t) + Math.cos(t * 2.8) * 6,
+      THREE.MathUtils.lerp(-2, -44, t) - Math.sin(t * Math.PI) * 6,
+      THREE.MathUtils.lerp(2, 58, t) + Math.sin(t * 2.4) * 7,
     ];
   };
 
@@ -652,9 +627,9 @@ export function buildStarMap(lite: boolean, _includeStudy = true): StarMapHandle
   }
 
   const streamVeilPerBranch = lite ? 8 : 15;
-  const streamWarm = ['#7ce8bd', '#e284bc', '#eb986c', '#ff9b78', '#d8b4fe'];
-  const streamCool = ['#6cbdff', '#8a9eff', '#5dd6ff', '#8ea0ff', '#f9a8d4'];
-  for (let branch = 0; branch < 5; branch++) {
+  const streamWarm = ['#7ce8bd', '#e284bc', '#eb986c', '#ff9b78'];
+  const streamCool = ['#6cbdff', '#8a9eff', '#5dd6ff', '#8ea0ff'];
+  for (let branch = 0; branch < 4; branch++) {
     for (let i = 0; i < streamVeilPerBranch; i++) {
       const t = (i + 0.5) / streamVeilPerBranch;
       const p0 = new THREE.Vector3(...laniakeaStream(branch, Math.max(t - 0.025, 0)));
@@ -677,14 +652,13 @@ export function buildStarMap(lite: boolean, _includeStudy = true): StarMapHandle
     }
   }
 
-  // 六座交互中心外围也点亮柔和深空星云晕（令核心星系与纤维丝自然焊接）
+  // 五座交互中心外围也点亮柔和深空星云晕（令核心星系与纤维丝自然焊接）
   const hubVeils: [StarNodeSpec, string, string][] = [
     [STAR_NODES[0], '#ffb46e', '#6ea4ff'],
     [STAR_NODES[1], '#6ee7b7', '#7dd3fc'],
     [STAR_NODES[2], '#f078b0', '#7ca8ff'],
     [STAR_NODES[3], '#ff9671', '#8b9cf6'],
     [STAR_NODES[4], '#ffd078', '#52dcff'],
-    [STAR_NODES[5], '#d8b4fe', '#f9a8d4'],
   ];
   for (let i = 0; i < hubVeils.length; i++) {
     const [node, warm, cool] = hubVeils[i];
@@ -832,9 +806,8 @@ export function buildStarMap(lite: boolean, _includeStudy = true): StarMapHandle
     ['#e49ad0', '#96c4ff'],
     ['#7ecaff', '#ffd6a2'],
     ['#ff9d76', '#a8b6ff'],
-    ['#d8b4fe', '#f9a8d4'],
   ];
-  for (let b = 0; b < 5; b++) {
+  for (let b = 0; b < 4; b++) {
     pushTendril((t) => laniakeaStream(b, t), branchTendrilColors[b][0], 2.1, b * 1.7);
     pushTendril((t) => laniakeaStream(b, t), branchTendrilColors[b][1], 1.8, b * 1.7 + 2.4);
   }
@@ -875,7 +848,7 @@ export function buildStarMap(lite: boolean, _includeStudy = true): StarMapHandle
   const galaxyDefs: GalaxyDef[] = [
     {
       pos: STAR_NODES[0].position,
-      size: 12.0,
+      size: 4.2,
       euler: [Math.PI * 0.46, 0.12, 0.18],
       core: '#fff4dc',
       arm: '#ffb464',
@@ -923,16 +896,6 @@ export function buildStarMap(lite: boolean, _includeStudy = true): StarMapHandle
       type: 1,
       seed: 0.83,
     },
-    {
-      pos: STAR_NODES[5].position,
-      size: 11.5,
-      euler: [Math.PI * 0.28, 0.22, -0.14] as [number, number, number],
-      core: '#fff6ff',
-      arm: '#d8b4fe',
-      rim: '#f9a8d4',
-      type: 0 as const,
-      seed: 0.95,
-    },
   ];
 
   const palettes: [string, string, string][] = [
@@ -957,7 +920,7 @@ export function buildStarMap(lite: boolean, _includeStudy = true): StarMapHandle
     });
   }
   for (let i = 0; i < 6; i++) {
-    const branch = i % 5;
+    const branch = i % 4;
     const t = 0.25 + (i / 6) * 0.62;
     const [lx, ly, lz] = laniakeaStream(branch, t);
     const pal = palettes[(i + 1) % palettes.length];
@@ -1100,7 +1063,7 @@ export function buildStarMap(lite: boolean, _includeStudy = true): StarMapHandle
   // B. 拉尼亚凯亚星流中的星点（34%）
   const streamCount = Math.floor(total * 0.34);
   for (let i = 0; i < streamCount; i++) {
-    const branch = i % 5;
+    const branch = i % 4;
     const t = rand();
     const [lx, ly, lz] = laniakeaStream(branch, t);
     const spread = 2.6 + Math.sin(t * Math.PI) * 3.0;
@@ -1207,7 +1170,7 @@ export function buildStarMap(lite: boolean, _includeStudy = true): StarMapHandle
       y = sy + (rand() - 0.5) * 5;
       z = sz + (rand() - 0.5) * 5;
     } else {
-      const branch = i % 5;
+      const branch = i % 4;
       const t = 0.28 + ((i - Math.floor(pillarCount * 0.45)) / (pillarCount * 0.55)) * 0.62;
       const [lx, ly, lz] = laniakeaStream(branch, t);
       x = lx;

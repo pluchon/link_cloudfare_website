@@ -13,7 +13,9 @@ export type HotspotId =
   | 'gallery-wall'
   | 'desk-about'
   | 'board-tags'
-  | 'scope-door';
+  | 'scope-door'
+  | 'clock-time'
+  | 'lamp-toggle';
 
 export type FocusTarget = HotspotId | 'overview';
 
@@ -153,7 +155,7 @@ export interface HotspotMeta {
 }
 
 export interface HoverPayload {
-  kind: 'furniture' | 'book' | 'blackhole';
+  kind: 'furniture' | 'book' | 'skylight';
   label: string;
   color?: string;
 }

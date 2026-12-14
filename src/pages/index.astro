@@ -1,2165 +1,540 @@
 ---
-import BaseLayout from '../layouts/BaseLayout.astro';
+import { getCollection } from 'astro:content';
+import TimeDialHost from '@features/study-room/TimeDialHost';
+import '@features/study-room/room-ui.css';
 import KindIcon from '../components/KindIcon.astro';
-import TargetCursor from '../components/TargetCursor.astro';
-import { profile, branches, BRANCH_LEAF_LIMIT, site } from '../config/site';
+import { branches, games as fallbackGames, palettes, profile, site } from '../config/site';
+import galleryRaw from '../content/gallery.json';
+import BaseLayout from '../layouts/BaseLayout.astro';
 import {
-  getPublished,
-  formatDate,
-  entryHref,
-  entryCover,
-  thumbUrl,
   type ContentKind,
+  entryCover,
+  entryHref,
+  formatDate,
+  getAllPublished,
+  getGames,
+  getLatestNotice,
+  getNotices,
+  getPublished,
+  isPinned,
+  noticeHref,
+  noticeType,
+  plainText,
+  tagCounts,
+  thumbUrl,
 } from '../lib/content';
+import bookColorsRaw from '../room/book-colors.json';
+import type { BranchKey, HotspotId, RoomPayload } from '../room/types';
 
-type Leaf = {
-  id: string;
-  title: string;
-  meta: string;
-  at: string;
-  summary: string;
-  href: string;
-  cover?: string;
-  tags: string[];
+const bookColors = bookColorsRaw as Record<string, string>;
+
+const SHELF_HOTSPOT_MAP: Record<ContentKind, HotspotId> = {
+  project: 'shelf-project',
+  tool: 'shelf-tool',
+  explore: 'shelf-explore',
+  daily: 'shelf-daily',
+  xiaomeng: 'shelf-xiaomeng',
 };
 
-// 背景插画：有图就作为 CSS 变量交给背景层，没有就是 none，背景层退回 CSS 画的占位。
-// 竖屏图没给就沿用横屏那张
-const bg = site.homeBackdrop;
-const toUrl = (u: string) => (u ? `url("${u}")` : 'none');
-const backdropVars = [
-  `--bd-day: ${toUrl(bg.light)}`,
-  `--bd-night: ${toUrl(bg.dark)}`,
-  `--bd-day-tall: ${toUrl(bg.lightPortrait || bg.light)}`,
-  `--bd-night-tall: ${toUrl(bg.darkPortrait || bg.dark)}`,
-].join('; ');
+const FALLBACK_COLORS: Record<ContentKind, string> = {
+  project: '#4e6b8a',
+  tool: '#5e7a68',
+  explore: '#6c5b8c',
+  daily: '#b87a56',
+  xiaomeng: '#c985a8',
+};
 
-// 每条分支挂最新的若干篇；条数由 BRANCH_LEAF_LIMIT 统一控制
-// 首页的封面全部走 OSS 缩略图样式：展开五条分支就是十几张图，拉原图太费流量
-const avatar = thumbUrl(profile.avatar);
-const branchCovers: Record<string, string | undefined> = Object.fromEntries(
-  branches.map((branch) => [branch.key, thumbUrl(branch.cover)]),
+function extractHeadings(body = ''): string[] {
+  const out: string[] = [];
+  for (const line of body.split(/\r?\n/)) {
+    const m = line.match(/^\s*##\s+(.+?)\s*$/);
+    if (m) {
+      out.push(m[1].replace(/[*_`~]/g, '').trim());
+      if (out.length >= 6) break;
+    }
+  }
+  return out;
+}
+
+function buildExcerpt(body = ''): string {
+  const cleaned = body
+    .replace(/^\s*#\s+.*$/m, '')
+    .replace(/^\s*>\s*.*$/gm, '')
+    .trim();
+  const txt = plainText(cleaned);
+  return txt.length > 260 ? `${txt.slice(0, 260)}……` : txt;
+}
+
+const roomBranches = await Promise.all(
+  branches.map(async (b) => {
+    const kind = b.key as ContentKind;
+    const entries = await getPublished(kind);
+    return {
+      key: b.key as BranchKey,
+      hotspotId: SHELF_HOTSPOT_MAP[kind],
+      label: b.label,
+      desc: b.desc,
+      href: b.href,
+      total: entries.length,
+      books: entries.map((entry) => {
+        const key = `${kind}/${entry.data.slug}`;
+        const rawCover = entryCover(entry);
+        return {
+          id: key,
+          kind: kind as BranchKey,
+          categoryLabel: b.label,
+          title: entry.data.title,
+          summary: entry.data.summary,
+          excerpt: buildExcerpt(entry.body),
+          headings: extractHeadings(entry.body),
+          date: formatDate(entry.data.publishedAt),
+          at: entry.data.publishedAt.toISOString(),
+          href: entryHref(kind, entry.data.slug),
+          cover: thumbUrl(rawCover),
+          coverColor: bookColors[key] ?? FALLBACK_COLORS[kind],
+          tags: [...entry.data.tags.slice(0, 4)],
+        };
+      }),
+    };
+  }),
 );
 
-const leaves: Record<string, Leaf[]> = {};
-// 超出 BRANCH_LEAF_LIMIT 的部分不挂到图上，末尾用一张卡片交代还剩多少
-const overflow: Record<string, number> = {};
-// 每个分类最新一篇的时间，给「NEW」标记用。是否在 24 小时内要在浏览器里判断：
-// 静态站只在推送时构建，构建时算好的话，两天没推送 NEW 也会一直挂着
-const latest: Record<string, string | undefined> = {};
-// 「还有 N 篇」那张卡上顺手列出接下来的三篇标题
-const rest: Record<string, string[]> = {};
-for (const branch of branches) {
-  const kind = branch.key as ContentKind;
-  const entries = await getPublished(kind);
-  overflow[branch.key] = Math.max(0, entries.length - BRANCH_LEAF_LIMIT);
-  rest[branch.key] = entries.slice(BRANCH_LEAF_LIMIT, BRANCH_LEAF_LIMIT + 3).map((entry) => entry.data.title);
-  latest[branch.key] = entries[0]?.data.publishedAt.toISOString();
-  leaves[branch.key] = entries.slice(0, BRANCH_LEAF_LIMIT).map((entry, i) => ({
-    id: `l-${branch.key}-${i}`,
-    title: entry.data.title,
-    meta: formatDate(entry.data.publishedAt),
-    at: entry.data.publishedAt.toISOString(),
-    summary: entry.data.summary,
-    href: entryHref(kind, entry.data.slug),
-    cover: thumbUrl(entryCover(entry)),
-    tags: [...entry.data.tags],
+const collectionGames = await getGames();
+const roomGames =
+  collectionGames.length > 0
+    ? collectionGames.map((entry, idx) => ({
+        id: String(idx + 1).padStart(2, '0'),
+        title: entry.data.title,
+        summary: entry.data.summary,
+        tag: entry.data.tags.slice(0, 2).join(' / ') || '小游戏',
+        href: entry.data.play ?? '/game/',
+      }))
+    : fallbackGames.map((g) => ({
+        id: g.id,
+        title: g.title,
+        summary: g.summary,
+        tag: g.tag,
+        href: g.href || '/game/',
+      }));
+
+const roomNoticeEntries = await getNotices();
+const latestNotice = await getLatestNotice();
+const roomNotices = roomNoticeEntries.slice(0, 6).map((entry) => ({
+  title: entry.data.title,
+  summary: entry.data.summary,
+  date: formatDate(entry.data.publishedAt),
+  at: entry.data.publishedAt.toISOString(),
+  href: noticeHref(entry.data.slug),
+  pinned: isPinned(entry),
+  type: noticeType(entry),
+}));
+
+const roomGallery = galleryRaw.map((item) => ({
+  id: item.id,
+  title: item.title,
+  summary: item.summary,
+  category: item.category,
+  src: item.src,
+  thumb: thumbUrl(item.src) ?? item.src,
+  cutout: 'cutout' in item ? Boolean(item.cutout) : false,
+}));
+
+const allPublished = await getAllPublished();
+const roomTags = tagCounts(allPublished.map((x) => x.entry))
+  .slice(0, 18)
+  .map((item) => ({
+    tag: item.tag,
+    count: item.count,
+    href: `/tags/${encodeURIComponent(item.tag)}/`,
   }));
-}
+
+const profileDocs = await getCollection('profile');
+const introDoc = profileDocs.find((d) => d.id === 'my_introduction') ?? profileDocs[0];
+const introText = plainText(
+  (introDoc?.body ?? '')
+    .replace(/^\s*#\s+.*$/m, '')
+    .replace(/^\s*>\s*.*$/gm, '')
+    .trim(),
+).slice(0, 140);
+
+const roomPayload: RoomPayload = {
+  branches: roomBranches,
+  games: roomGames,
+  notices: roomNotices,
+  latestNoticeAt: latestNotice?.data.publishedAt.toISOString(),
+  gallery: roomGallery,
+  tags: roomTags,
+  profile: {
+    name: profile.name,
+    bio: profile.bio,
+    avatar: thumbUrl(profile.avatar) ?? profile.avatar,
+    skills: [...(introDoc?.data.skills ?? [])],
+    links: profile.links.map((l) => ({ label: l.label })),
+    intro: introText,
+  },
+  site: {
+    name: site.name,
+    tagline: site.tagline,
+  },
+};
+
+const shelfNav: {
+  target: HotspotId;
+  label: string;
+  icon: 'project' | 'tool' | 'explore' | 'daily' | 'xiaomeng';
+}[] = [
+  { target: 'shelf-project', label: '项目', icon: 'project' },
+  { target: 'shelf-tool', label: '工具', icon: 'tool' },
+  { target: 'shelf-explore', label: '探究', icon: 'explore' },
+  { target: 'shelf-daily', label: '日常', icon: 'daily' },
+  { target: 'shelf-xiaomeng', label: '小萌', icon: 'xiaomeng' },
+];
+
+const featureNav: {
+  target: HotspotId;
+  label: string;
+  icon: 'gallery' | 'game' | 'notice' | 'tags' | 'about';
+}[] = [
+  { target: 'gallery-wall', label: '画廊', icon: 'gallery' },
+  { target: 'tv-game', label: '游戏', icon: 'game' },
+  { target: 'calendar-notice', label: '公告', icon: 'notice' },
+  { target: 'board-tags', label: '标签', icon: 'tags' },
+  { target: 'desk-about', label: '关于', icon: 'about' },
+];
 ---
 
-<BaseLayout variant="canvas">
-  <TargetCursor />
-  <div class="canvas" data-canvas>
-    <!-- 背景插画：白天、夜里各一层，跟着主题交叉淡入；拖动导图时反方向轻轻挪一点（视差） -->
-    <div class:list={['backdrop', { 'backdrop--illustrated': Boolean(bg.light && bg.dark) }]} aria-hidden="true" style={backdropVars}>
-      <div class="backdrop__layer backdrop__layer--day"></div>
-      <div class="backdrop__layer backdrop__layer--night"></div>
+<BaseLayout variant="stage" hideHeader={true}>
+  <div class="fixed inset-0 overflow-hidden bg-bg">
+    <div
+      id="study-poster"
+      class="pointer-events-none fixed inset-0 z-30 flex items-center justify-center bg-bg transition-opacity duration-500"
+      aria-hidden="true"
+    >
+      <div class="border border-line px-6 py-4 text-center">
+        <p class="font-serif text-xs tracking-[0.22em] text-fg-muted">正在推开书房的门…</p>
+      </div>
     </div>
-    <!-- 深浅两套插画齐全时不叠加点阵，避免网点覆盖人物与色块。 -->
-    {!(bg.light && bg.dark) && <div class="dots" aria-hidden="true"></div>}
 
-    <div class="zoombar" data-zoombar hidden>
-      <!-- 四个角上的小折角，和门户页四周的装饰同一个意思 -->
-      <span class="zoombar__corner zoombar__corner--tl" aria-hidden="true"></span>
-      <span class="zoombar__corner zoombar__corner--tr" aria-hidden="true"></span>
-      <span class="zoombar__corner zoombar__corner--bl" aria-hidden="true"></span>
-      <span class="zoombar__corner zoombar__corner--br" aria-hidden="true"></span>
-
-      <button class="zoombar__btn" type="button" data-zoom="out" aria-label="缩小">
-        <span class="zoombar__minus"></span>
-      </button>
-
-      <!-- 刻度尺：一只小猫爪沿着尺子走，按住拖或者点哪里就缩放到哪里；那根高一点的刻度是 100% -->
-      <div
-        class="zoombar__track"
-        data-zoom-track
-        role="slider"
+    <section class="room" data-room-stage aria-label="诺诺的 3D 书房">
+      <canvas
+        class="pointer-events-auto block h-full w-full touch-none select-none"
+        data-room-canvas
         tabindex="0"
-        aria-label="缩放比例"
-        aria-valuemin="30"
-        aria-valuemax="200"
-        aria-valuenow="100"
+        aria-label="360度书房交互场景"
+      ></canvas>
+
+      <div
+        class="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-bg/90 p-6"
+        data-room-fallback
+        hidden
       >
-        <span class="zoombar__rail" aria-hidden="true"></span>
-        <span class="zoombar__fill" aria-hidden="true"></span>
-        <span class="zoombar__one" aria-hidden="true"></span>
-        <span class="zoombar__paw" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 12.6c-2.6 0-5 2.3-5 4.6 0 1.6 1.2 2.6 2.7 2.6 1 0 1.5-.5 2.3-.5s1.3.5 2.3.5c1.5 0 2.7-1 2.7-2.6 0-2.3-2.4-4.6-5-4.6z" />
-            <ellipse class="zoombar__bean" cx="6.2" cy="10.6" rx="1.7" ry="2.1" />
-            <ellipse class="zoombar__bean" cx="9.6" cy="6.9" rx="1.7" ry="2.2" />
-            <ellipse class="zoombar__bean" cx="14.4" cy="6.9" rx="1.7" ry="2.2" />
-            <ellipse class="zoombar__bean" cx="17.8" cy="10.6" rx="1.7" ry="2.1" />
-          </svg>
-        </span>
+        <div class="border border-line bg-bg-elev px-6 py-5 text-center">
+          <p class="text-sm text-fg" data-room-fallback-msg>当前环境未启用 WebGL2</p>
+          <div class="mt-3 flex items-center justify-center gap-2">
+            <button
+              type="button"
+              onclick="location.reload()"
+              class="cursor-pointer border border-line px-3 py-1.5 text-xs text-fg-muted transition-colors hover:border-accent hover:text-accent"
+            >
+              重新加载
+            </button>
+            <a
+              href="/project/"
+              class="inline-block border border-line px-3 py-1.5 text-xs text-fg-muted transition-colors hover:border-accent hover:text-accent"
+            >
+              浏览文章列表
+            </a>
+          </div>
+        </div>
       </div>
 
-      <button class="zoombar__btn" type="button" data-zoom="in" aria-label="放大">
-        <span class="zoombar__minus"></span>
-        <span class="zoombar__bar"></span>
-      </button>
+      <div class="room-tip" data-room-tip hidden aria-hidden="true">
+        <span class="room-tip__c room-tip__c--tl"></span>
+        <span class="room-tip__c room-tip__c--tr"></span>
+        <span class="room-tip__c room-tip__c--bl"></span>
+        <span class="room-tip__c room-tip__c--br"></span>
+        <span class="room-tip__dot" data-tip-dot></span>
+        <span class="room-tip__text" data-tip-text></span>
+      </div>
 
-      <button
-        class="zoombar__level"
-        type="button"
-        data-zoom="reset"
-        aria-label="恢复到适应屏幕"
-        title="恢复到适应屏幕"
-      >
-        <svg class="zoombar__fit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
-        </svg>
-        <span data-zoom-level>100%</span>
-      </button>
-    </div>
+      <div class="book-modal" data-book-modal hidden role="dialog" aria-modal="true" aria-labelledby="book-spread-title">
+        <div class="book-modal__scrim" data-book-close></div>
+        <article class="book-spread" data-book-spread>
+          <span class="book-spread__corner book-spread__corner--tl" aria-hidden="true"></span>
+          <span class="book-spread__corner book-spread__corner--tr" aria-hidden="true"></span>
+          <span class="book-spread__corner book-spread__corner--bl" aria-hidden="true"></span>
+          <span class="book-spread__corner book-spread__corner--br" aria-hidden="true"></span>
+          <button class="book-close-x" type="button" data-book-close aria-label="合上书本">×</button>
 
-    <div class="scene" data-scene>
-      <div class="map" data-map>
-        <svg class="wires" data-wires aria-hidden="true"></svg>
+          <div class="book-page book-page--left">
+            <div class="book-endpaper-band" data-book-band aria-hidden="true"></div>
+            <div class="book-left-inner">
+              <div class="book-seal-row">
+                <span class="book-seal" data-book-cat></span>
+                <time class="book-date" data-book-date></time>
+              </div>
 
-        <div class="node node--root" data-node="root" data-pan-item>
-          {
-            avatar ? (
-              <img class="root__cover" src={avatar} alt="" width="256" height="256" />
-            ) : (
-              <div class="root__cover cover-ph">头像待补</div>
-            )
-          }
+              <h2 class="book-title" id="book-spread-title" data-book-title></h2>
 
-          <div class="node__body">
-            <h1 class="root__name">{profile.name}</h1>
-            <p class="root__bio">{profile.bio}</p>
+              <div class="book-tags" data-book-tags></div>
+
+              <div class="book-toc">
+                <div class="book-toc__head">
+                  <span class="book-toc__label">目录</span>
+                  <span class="book-toc__rule" aria-hidden="true"></span>
+                </div>
+                <ol class="book-toc__list" data-book-toc></ol>
+              </div>
+
+              <footer class="book-left-foot">
+                <button class="book-action book-action--back" type="button" data-book-close>
+                  ← 合上放回书架
+                </button>
+                <a class="book-action book-action--read" data-book-href href="/">
+                  查看完整内容 →
+                </a>
+              </footer>
+            </div>
           </div>
 
-          <button
-            class="knob"
-            type="button"
-            data-knob="root"
-            aria-expanded="false"
-            aria-label="展开分支"
-          >
-            <span class="knob__h"></span>
-            <span class="knob__v"></span>
-          </button>
-        </div>
+          <div class="book-spine-crease" aria-hidden="true"></div>
 
-        <div class="branches" data-group="root" hidden>
-          {
-            branches.map((branch) => (
-              <div class="row">
-                <div class="node node--branch" data-node={`b-${branch.key}`} data-pan-item data-pop>
-                  {branchCovers[branch.key] ? (
-                    <img class="branch__cover" src={branchCovers[branch.key]} alt="" loading="lazy" />
-                  ) : (
-                    <div class="branch__cover cover-ph">封面待补</div>
-                  )}
+          <div class="book-page book-page--right">
+            <div class="book-right-content">
+              <figure class="book-cover-wrap" data-book-cover-wrap>
+                <img class="book-cover" data-book-cover alt="" />
+              </figure>
 
-                  <div class="node__body">
-                    <div class="branch__head">
-                      <div class="branch__name">
-                        <h2 class="branch__title">
-                          <KindIcon name={branch.key as ContentKind} class="branch__icon" />
-                          {branch.label}
-                        </h2>
-                        {latest[branch.key] && (
-                          <span class="new-badge" data-new-since={latest[branch.key]} hidden>
-                            NEW
-                          </span>
-                        )}
-                      </div>
-                      <a class="text-link" href={branch.href}>
-                        查看全部
-                      </a>
-                    </div>
-                    <p class="branch__desc">{branch.desc}</p>
-                  </div>
+              <blockquote class="book-summary" data-book-summary></blockquote>
 
-                  {leaves[branch.key].length > 0 && (
-                    <button
-                      class="knob"
-                      type="button"
-                      data-knob={branch.key}
-                      aria-expanded="false"
-                      aria-label={`展开${branch.label}`}
-                    >
-                      <span class="knob__h" />
-                      <span class="knob__v" />
-                    </button>
-                  )}
-                </div>
-
-                <div class="leaves" data-group={branch.key} hidden>
-                  <div
-                    class="node node--shelf"
-                    data-node={`s-${branch.key}`}
-                    data-pan-item
-                    data-pop
-                    style={`--cols: ${Math.min(3, leaves[branch.key].length + (overflow[branch.key] > 0 ? 1 : 0))}`}
-                  >
-                    <div class="shelf__head">
-                      <span class="shelf__title">
-                        <KindIcon name={branch.key as ContentKind} class="shelf__icon" />
-                        {branch.label}
-                      </span>
-                      <a class="shelf__all" href={branch.href}>
-                        {`全部 ${leaves[branch.key].length + overflow[branch.key]} 篇`}
-                      </a>
-                    </div>
-
-                    <div class="shelf__grid">
-                      {leaves[branch.key].map((leaf) => (
-                        <article class="node card" data-pop>
-                          {leaf.cover ? (
-                            <img class="card__cover" src={leaf.cover} alt="" loading="lazy" />
-                          ) : (
-                            <div class="card__cover cover-ph">封面待补</div>
-                          )}
-
-                          <div class="card__body">
-                            <span class="card__meta">
-                              {leaf.meta}
-                              <span class="new-badge" data-new-since={leaf.at} hidden>NEW</span>
-                            </span>
-                            <span class="card__title">{leaf.title}</span>
-                            <span class="card__summary">{leaf.summary}</span>
-                            {leaf.tags.length > 0 && (
-                              <span class="card__tags" data-tag-clamp>
-                                {leaf.tags.map((tag) => (
-                                  <a class="card__tag" href={`/tags/${encodeURIComponent(tag)}/`} title={tag}>
-                                    {tag}
-                                  </a>
-                                ))}
-                                <span class="card__tag card__tag--more" hidden />
-                              </span>
-                            )}
-                          </div>
-
-                          <a class="card__hit" href={leaf.href} aria-label={leaf.title} />
-                        </article>
-                      ))}
-
-                      {overflow[branch.key] > 0 && (
-                        <a class="node card card--more" href={branch.href} data-pop>
-                          <span class="more__count">还有 {overflow[branch.key]} 篇</span>
-                          <span class="more__list">
-                            {rest[branch.key].map((title) => (
-                              <span class="more__item">{title}</span>
-                            ))}
-                          </span>
-                          <span class="more__go">查看全部 →</span>
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                </div>
+              <div class="book-excerpt-wrap">
+                <p class="book-excerpt" data-book-excerpt></p>
               </div>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <div class="scope-hud" data-scope-hud hidden role="region" aria-label="望远镜目镜">
+        <div class="scope-hud__mask" aria-hidden="true"></div>
+        <div class="scope-hud__reticle" aria-hidden="true">
+          <svg class="scope-hud__optics" viewBox="0 0 400 400" fill="none">
+            <defs>
+              <linearGradient id="brassRim" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#e3c685" stop-opacity="0.88" />
+                <stop offset="50%" stop-color="#9e7b3f" stop-opacity="0.72" />
+                <stop offset="100%" stop-color="#d8b56c" stop-opacity="0.88" />
+              </linearGradient>
+            </defs>
+            <circle cx="200" cy="200" r="193" stroke="url(#brassRim)" stroke-width="5.5" />
+            <circle cx="200" cy="200" r="184" stroke="rgba(220,192,132,0.48)" stroke-width="1" />
+            <circle cx="200" cy="200" r="179" stroke="rgba(220,192,132,0.34)" stroke-width="4" stroke-dasharray="1.2 14.42" />
+            <circle cx="200" cy="200" r="176" stroke="rgba(220,192,132,0.64)" stroke-width="8" stroke-dasharray="1.6 90.56" />
+            <circle cx="200" cy="200" r="132" stroke="rgba(214,224,245,0.20)" stroke-width="0.9" stroke-dasharray="4 6" />
+            <circle cx="200" cy="200" r="24" stroke="rgba(220,192,132,0.34)" stroke-width="0.9" />
+            <line x1="22" y1="200" x2="176" y2="200" stroke="rgba(214,224,245,0.22)" stroke-width="0.8" />
+            <line x1="224" y1="200" x2="378" y2="200" stroke="rgba(214,224,245,0.22)" stroke-width="0.8" />
+            <line x1="200" y1="22" x2="200" y2="176" stroke="rgba(214,224,245,0.22)" stroke-width="0.8" />
+            <line x1="200" y1="224" x2="200" y2="378" stroke="rgba(214,224,245,0.22)" stroke-width="0.8" />
+          </svg>
+        </div>
+        <div class="scope-hud__actions">
+          <button class="scope-hud__btn" type="button" data-scope-exit>← 离开目镜</button>
+          <button class="scope-hud__btn scope-hud__btn--accent" type="button" data-scope-portal>前往斯隆长城 →</button>
+        </div>
+      </div>
+      <div class="scope-blackout" data-scope-blackout aria-hidden="true"></div>
+
+      <div class="room-go" data-room-go hidden>
+        <button class="room-go__back" type="button" data-room-go-back>⇠ 返回全景</button>
+        <a class="room-go__link" data-room-go-link href="/">进入 →</a>
+      </div>
+
+      <nav class="room-dock" aria-label="书房功能导航">
+        <span class="room-dock__c room-dock__c--tl" aria-hidden="true"></span>
+        <span class="room-dock__c room-dock__c--tr" aria-hidden="true"></span>
+        <span class="room-dock__c room-dock__c--bl" aria-hidden="true"></span>
+        <span class="room-dock__c room-dock__c--br" aria-hidden="true"></span>
+
+        <div class="room-dock__nav">
+          <button
+            class="room-dock__item"
+            type="button"
+            data-room-focus="overview"
+            aria-pressed="true"
+          >
+            <svg
+              class="room-dock__icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4 7.5 12 3l8 4.5V17l-8 4.5L4 17z"></path>
+              <path d="M12 3v9.5M12 12.5 4 17M12 12.5l8 4.5"></path>
+            </svg>
+            <span>全景</span>
+          </button>
+
+          <span class="room-dock__sep" aria-hidden="true"></span>
+
+          {
+            shelfNav.map((item) => (
+              <button
+                class="room-dock__item"
+                type="button"
+                data-room-focus={item.target}
+                aria-pressed="false"
+              >
+                <KindIcon name={item.icon} class="room-dock__icon" />
+                <span>{item.label}</span>
+              </button>
+            ))
+          }
+
+          <span class="room-dock__sep" aria-hidden="true"></span>
+
+          {
+            featureNav.map((item) => (
+              <button
+                class="room-dock__item"
+                type="button"
+                data-room-focus={item.target}
+                aria-pressed="false"
+              >
+                <KindIcon name={item.icon} class="room-dock__icon" />
+                <span>{item.label}</span>
+                {item.target === 'calendar-notice' && latestNotice && (
+                  <span
+                    class="room-dock__dot"
+                    data-new-since={latestNotice.data.publishedAt.toISOString()}
+                    hidden
+                  />
+                )}
+              </button>
             ))
           }
         </div>
-      </div>
-    </div>
+
+        <div class="room-dock__tools">
+          <button
+            class="room-dock__tool"
+            type="button"
+            data-room-clock
+            aria-label="调整书房时间"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="9"></circle>
+              <path d="M12 7v5l3 2"></path>
+            </svg>
+          </button>
+
+          <div class="room-dock__palette">
+            <button
+              class="room-dock__tool"
+              data-room-palette-toggle
+              type="button"
+              aria-label="切换主题色"
+              aria-expanded="false"
+              aria-controls="room-palette-menu"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 3a9 9 0 1 0 0 18h1.5a2.5 2.5 0 0 0 2-4 2.5 2.5 0 0 1 2-4H19a2 2 0 0 0 2-2 9 9 0 0 0-9-8z"></path>
+                <circle cx="7.5" cy="11.5" r="1.1" fill="currentColor" stroke="none"></circle>
+                <circle cx="10.5" cy="7.5" r="1.1" fill="currentColor" stroke="none"></circle>
+                <circle cx="15" cy="8.5" r="1.1" fill="currentColor" stroke="none"></circle>
+              </svg>
+            </button>
+
+            <div class="room-palette__menu" id="room-palette-menu" data-room-palette-menu role="menu" hidden>
+              <span class="room-palette__caret" aria-hidden="true"></span>
+              {
+                palettes.map((item) => (
+                  <button
+                    class="room-palette__item"
+                    type="button"
+                    role="menuitemradio"
+                    data-room-palette-set={item.key}
+                    aria-checked="false"
+                  >
+                    <span class="room-palette__dot" style={`--dot: ${item.dot}`} aria-hidden="true" />
+                    <span class="room-palette__name">{item.label}</span>
+                    <svg
+                      class="room-palette__tick"
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M3 8.5 6.5 12 13 4"></path>
+                    </svg>
+                  </button>
+                ))
+              }
+            </div>
+          </div>
+
+          <a class="room-dock__tool" href="/door/" aria-label="前往斯隆长城星图">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="6" cy="7" r="1.5" fill="currentColor" stroke="none"></circle>
+              <circle cx="18" cy="6" r="1.5" fill="currentColor" stroke="none"></circle>
+              <circle cx="13" cy="14" r="1.8" fill="currentColor" stroke="none"></circle>
+              <circle cx="7" cy="18" r="1.4" fill="currentColor" stroke="none"></circle>
+              <path d="M6 7l7 7 5-8M13 14l-6 4"></path>
+            </svg>
+          </a>
+        </div>
+      </nav>
+    </section>
+
+    <TimeDialHost client:load />
   </div>
+
+  <script type="application/json" data-room-payload set:html={JSON.stringify(roomPayload)} />
+
+  <script>
+    import { initStudyRoomPage } from '@features/study-room/room-client';
+
+    let cleanup: (() => void) | null = null;
+    const boot = () => {
+      cleanup?.();
+      cleanup = initStudyRoomPage();
+    };
+
+    document.addEventListener('astro:page-load', boot);
+    document.addEventListener('astro:before-swap', () => {
+      cleanup?.();
+      cleanup = null;
+    });
+  </script>
 </BaseLayout>
-
-<style>
-  .canvas {
-    /* 画布平移 / 缩放的时长。比卡片入场略长一点，
-       让「图在挪」这件事托住「卡片在长出来」，整体才不显得一顿一顿 */
-    --dur-view: 620ms;
-    position: relative;
-    height: 100%;
-    overflow: hidden;
-  }
-
-  /* ---------- 背景插画 ----------
-     白天：小萌在房间里写字（左下角书桌，右上角窗户，左上角花枝）
-     夜里：小萌坐在空间站甲板边上看黑洞（左下角人物，右上角黑洞，右下角行星弧光）
-     图片地址来自 site.ts 的 homeBackdrop；没给图时用下面这组渐变画一个同构图的占位，
-     换上真图以后位置关系不变。比画布大一圈，视差挪动时边缘不会露出来 */
-  .backdrop {
-    position: absolute;
-    inset: -3%;
-    z-index: 0;
-    pointer-events: none;
-    transform: translate3d(calc(var(--pan-x, 0px) * -0.03), calc(var(--pan-y, 0px) * -0.03), 0);
-    transition: transform var(--dur-view) var(--ease-out);
-  }
-
-  .canvas[data-dragging='1'] .backdrop { transition: none; }
-
-  .backdrop__layer {
-    position: absolute;
-    inset: 0;
-    background-size: cover;
-    /* 靠左（人物在左边），上下居中：画布比图更扁时上下各裁一点，
-       贴底对齐的话多出来的全从顶上裁，右上角的黑洞会被顶栏切掉 */
-    background-position: left center;
-    transition: opacity var(--dur-3) var(--ease-out);
-  }
-
-  .backdrop__layer--day {
-    background-image:
-      var(--bd-day),
-      /* 左上角花枝的粉色光晕 */
-      radial-gradient(circle at 7% 8%, rgba(255, 182, 206, 0.55), transparent 16%),
-      /* 右上角窗户透进来的天光 */
-      radial-gradient(ellipse 22% 34% at 94% 14%, rgba(176, 216, 255, 0.7), transparent 72%),
-      /* 左下角书桌那一团暖紫 */
-      radial-gradient(ellipse 30% 28% at 14% 86%, rgba(198, 176, 240, 0.4), transparent 70%),
-      /* 地板 */
-      linear-gradient(to top, #e4daf3 0 7%, rgba(200, 186, 236, 0.6) 7% 7.2%, transparent 7.2%),
-      linear-gradient(#faf6fc, #f4eefa);
-  }
-
-  .backdrop__layer--night {
-    opacity: 0;
-    background-image:
-      var(--bd-night),
-      /* 右上角的小黑洞：黑色阴影、一圈亮边、斜着的吸积盘 */
-      radial-gradient(circle at 89% 17%, #05060c 0 2.6vw, rgba(255, 228, 176, 0.95) 2.75vw, rgba(255, 206, 140, 0.25) 3.4vw, transparent 5vw),
-      radial-gradient(ellipse 8.5vw 1.5vw at 89% 18%, transparent 55%, rgba(255, 222, 168, 0.75) 66%, transparent 80%),
-      /* 右下角行星的弧光 */
-      radial-gradient(circle at 104% 118%, #2a4fc2 0 26vw, rgba(110, 160, 255, 0.85) 26.2vw, rgba(110, 160, 255, 0.18) 27.5vw, transparent 31vw),
-      /* 几颗星 */
-      radial-gradient(circle at 9% 8%, #fff 0 1.5px, transparent 2.5px),
-      radial-gradient(circle at 53% 5%, #fff 0 1.5px, transparent 2.5px),
-      radial-gradient(circle at 76% 7%, #fff 0 1.2px, transparent 2px),
-      radial-gradient(circle at 34% 22%, rgba(255, 255, 255, 0.7) 0 1px, transparent 2px),
-      radial-gradient(circle at 64% 30%, rgba(255, 255, 255, 0.6) 0 1px, transparent 2px),
-      /* 甲板 */
-      linear-gradient(to top, #283152 0 9%, rgba(150, 170, 235, 0.7) 9% 9.25%, transparent 9.25%),
-      linear-gradient(#0a0f20, #0d1328);
-  }
-
-  :global(:root[data-theme='dark']) .backdrop__layer--day { opacity: 0; }
-  :global(:root[data-theme='dark']) .backdrop__layer--night { opacity: 1; }
-
-  /* 插画上盖一层底色遮罩，透明度给高一点：插画退到后面当氛围，不和卡片抢眼，
-     卡片、连线和标签在上面也读得清 */
-  .backdrop::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: color-mix(in srgb, var(--bg) 32%, transparent);
-  }
-
-  /* 点阵底：只用一个 token 色，深浅两套主题都成立。叠在插画上，调成淡淡一层纹理 */
-  .dots {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    background-image: radial-gradient(var(--line-strong) 1px, transparent 1px);
-    background-size: 22px 22px;
-    opacity: 0.32;
-    mask-image: radial-gradient(ellipse 80% 70% at 50% 50%, #000 40%, transparent 100%);
-  }
-
-
-  /* ---------- 右下角缩放条 ---------- */
-  /* 一把刻度尺：减号、尺子（一只小猫爪当游标）、加号，最右边是倍率和「适应屏幕」。
-     四角各一个小折角做装饰，还是发丝线，不加圆角和阴影 */
-
-  .zoombar {
-    --zoom-pos: 0.635;
-    position: absolute;
-    right: clamp(1rem, 3vw, 2rem);
-    bottom: clamp(1rem, 3vw, 2rem);
-    z-index: 4;
-    display: flex;
-    align-items: stretch;
-    border: var(--hair) solid var(--line);
-    /* 微透明，和顶栏一样隐约透出底下的插画 */
-    background: color-mix(in srgb, var(--bg) 62%, transparent);
-    backdrop-filter: blur(10px);
-  }
-
-  .zoombar__corner {
-    position: absolute;
-    width: 6px;
-    height: 6px;
-    border: 0 solid var(--fg-faint);
-    pointer-events: none;
-    transition: border-color var(--dur-1) var(--ease-out);
-  }
-
-  .zoombar__corner--tl { left: -4px; top: -4px; border-left-width: 1px; border-top-width: 1px; }
-  .zoombar__corner--tr { right: -4px; top: -4px; border-right-width: 1px; border-top-width: 1px; }
-  .zoombar__corner--bl { left: -4px; bottom: -4px; border-left-width: 1px; border-bottom-width: 1px; }
-  .zoombar__corner--br { right: -4px; bottom: -4px; border-right-width: 1px; border-bottom-width: 1px; }
-
-  .zoombar:hover .zoombar__corner { border-color: var(--accent); }
-
-  .zoombar__btn,
-  .zoombar__level {
-    display: grid;
-    place-items: center;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--fg-muted);
-    cursor: pointer;
-    transition: color var(--dur-1) var(--ease-out), background var(--dur-1) var(--ease-out);
-  }
-
-  .zoombar__btn {
-    position: relative;
-    width: 2.25rem;
-    height: 2.25rem;
-  }
-
-  /* 加号减号用两根线拼，和展开按钮同一套语言 */
-  .zoombar__minus,
-  .zoombar__bar {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    background: currentColor;
-  }
-
-  .zoombar__minus {
-    width: 0.6rem;
-    height: 1px;
-    transform: translate(-50%, -50%);
-  }
-
-  .zoombar__bar {
-    width: 1px;
-    height: 0.6rem;
-    transform: translate(-50%, -50%);
-  }
-
-  /* 尺子：一根底线 + 每 10% 一格的短刻度；走过的那一段描深 */
-  .zoombar__track {
-    position: relative;
-    width: 6.5rem;
-    margin-inline: 0.35rem;
-    cursor: pointer;
-    touch-action: none;
-    outline: none;
-  }
-
-  .zoombar__rail {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 50%;
-    height: 7px;
-    border-bottom: var(--hair) solid var(--line-strong);
-    background: repeating-linear-gradient(
-      to right,
-      var(--line-strong) 0 1px,
-      transparent 1px 10%
-    );
-    background-size: 100% 4px;
-    background-repeat: no-repeat;
-    background-position: left bottom;
-  }
-
-  .zoombar__fill {
-    position: absolute;
-    left: 0;
-    top: calc(50% + 6px);
-    width: calc(var(--zoom-pos) * 100%);
-    height: 1px;
-    background: var(--fg-muted);
-  }
-
-  /* 100% 那一格：高一点的刻度 */
-  .zoombar__one {
-    position: absolute;
-    left: 63.5%;
-    top: calc(50% - 3px);
-    width: 1px;
-    height: 10px;
-    background: var(--fg-muted);
-  }
-
-  .zoombar__paw {
-    position: absolute;
-    left: calc(var(--zoom-pos) * 100%);
-    top: calc(50% - 0.95rem);
-    width: 1.05rem;
-    height: 1.05rem;
-    color: var(--fg);
-    transform: translateX(-50%);
-    transition: left var(--dur-2) var(--ease-out), transform var(--dur-1) var(--ease-out);
-  }
-
-  .zoombar__paw svg {
-    display: block;
-    width: 100%;
-    height: 100%;
-  }
-
-  .zoombar__bean {
-    fill: var(--icon-pink);
-    stroke: none;
-  }
-
-  /* 拖动时游标跟手，不要过渡 */
-  .zoombar[data-sliding='1'] .zoombar__paw { transition: none; }
-
-  .zoombar__track:hover .zoombar__paw,
-  .zoombar__track:focus-visible .zoombar__paw,
-  .zoombar[data-sliding='1'] .zoombar__paw { transform: translateX(-50%) scale(1.15) rotate(-8deg); }
-
-  .zoombar__track:focus-visible .zoombar__rail { border-bottom-color: var(--accent); }
-
-  .zoombar__level {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    min-width: 4.6rem;
-    padding-inline: 0.6rem;
-    border-left: var(--hair) solid var(--line);
-    font-family: var(--font-mono);
-    font-size: 0.6875rem;
-    letter-spacing: 0.04em;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .zoombar__fit {
-    width: 0.85rem;
-    height: 0.85rem;
-    flex: none;
-  }
-
-  .zoombar__btn:hover,
-  .zoombar__level:hover { color: var(--accent); background: var(--accent-wash); }
-
-  .zoombar__btn:disabled { color: var(--line-strong); cursor: default; background: none; }
-
-  /* 手动缩放过之后标出来，提示这里可以点回自动适应 */
-  .zoombar[data-manual='1'] .zoombar__level { color: var(--accent); }
-
-  /* 画布光标。系统自带的 grab 手在浅色底上跟着系统光标主题走，
-     用户那边是白的、几乎看不见，所以自己画一只：实心描边 + 反色光晕，
-     深浅两套主题各一份，任何底色上都读得出来 */
-  .canvas[data-pannable='1'] {
-    cursor: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2226%22%20height%3D%2226%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M8%2013V5.6a1.4%201.4%200%201%201%202.8%200V12M10.8%2012V4.4a1.4%201.4%200%201%201%202.8%200V12M13.6%2012.4V6a1.4%201.4%200%201%201%202.8%200v6.4M16.4%2011.6a1.4%201.4%200%200%201%202.8%200V16c0%203.3-2.4%206-5.6%206h-1.9c-1.6%200-3.1-.6-4.2-1.7l-2.4-2.5a1.4%201.4%200%200%201%202-2l1.7%201.5%22%20stroke%3D%22%23ffffff%22%20stroke-width%3D%223.4%22%2F%3E%3Cpath%20d%3D%22M8%2013V5.6a1.4%201.4%200%201%201%202.8%200V12M10.8%2012V4.4a1.4%201.4%200%201%201%202.8%200V12M13.6%2012.4V6a1.4%201.4%200%201%201%202.8%200v6.4M16.4%2011.6a1.4%201.4%200%200%201%202.8%200V16c0%203.3-2.4%206-5.6%206h-1.9c-1.6%200-3.1-.6-4.2-1.7l-2.4-2.5a1.4%201.4%200%200%201%202-2l1.7%201.5%22%20stroke%3D%22%2316171a%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fsvg%3E") 12 10, grab;
-    touch-action: none;
-  }
-
-  .canvas[data-dragging='1'] {
-    cursor: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2226%22%20height%3D%2226%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M7%2013v-1.6a1.4%201.4%200%201%201%202.8%200V13M9.8%2013v-2.2a1.4%201.4%200%201%201%202.8%200V13M12.6%2013v-1.8a1.4%201.4%200%201%201%202.8%200V13M15.4%2013.2v-1a1.4%201.4%200%200%201%202.8%200V16c0%203.3-2.4%206-5.6%206h-1.9c-1.6%200-3.1-.6-4.2-1.7l-2.4-2.5a1.4%201.4%200%200%201%202-2l1.7%201.5%22%20stroke%3D%22%23ffffff%22%20stroke-width%3D%223.4%22%2F%3E%3Cpath%20d%3D%22M7%2013v-1.6a1.4%201.4%200%201%201%202.8%200V13M9.8%2013v-2.2a1.4%201.4%200%201%201%202.8%200V13M12.6%2013v-1.8a1.4%201.4%200%201%201%202.8%200V13M15.4%2013.2v-1a1.4%201.4%200%200%201%202.8%200V16c0%203.3-2.4%206-5.6%206h-1.9c-1.6%200-3.1-.6-4.2-1.7l-2.4-2.5a1.4%201.4%200%200%201%202-2l1.7%201.5%22%20stroke%3D%22%2316171a%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fsvg%3E") 12 10, grabbing;
-    user-select: none;
-  }
-
-  :global(:root[data-theme='dark']) .canvas[data-pannable='1'] {
-    cursor: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2226%22%20height%3D%2226%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M8%2013V5.6a1.4%201.4%200%201%201%202.8%200V12M10.8%2012V4.4a1.4%201.4%200%201%201%202.8%200V12M13.6%2012.4V6a1.4%201.4%200%201%201%202.8%200v6.4M16.4%2011.6a1.4%201.4%200%200%201%202.8%200V16c0%203.3-2.4%206-5.6%206h-1.9c-1.6%200-3.1-.6-4.2-1.7l-2.4-2.5a1.4%201.4%200%200%201%202-2l1.7%201.5%22%20stroke%3D%22%23101114%22%20stroke-width%3D%223.4%22%2F%3E%3Cpath%20d%3D%22M8%2013V5.6a1.4%201.4%200%201%201%202.8%200V12M10.8%2012V4.4a1.4%201.4%200%201%201%202.8%200V12M13.6%2012.4V6a1.4%201.4%200%201%201%202.8%200v6.4M16.4%2011.6a1.4%201.4%200%200%201%202.8%200V16c0%203.3-2.4%206-5.6%206h-1.9c-1.6%200-3.1-.6-4.2-1.7l-2.4-2.5a1.4%201.4%200%200%201%202-2l1.7%201.5%22%20stroke%3D%22%23e9e8e4%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fsvg%3E") 12 10, grab;
-  }
-
-  :global(:root[data-theme='dark']) .canvas[data-dragging='1'] {
-    cursor: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2226%22%20height%3D%2226%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M7%2013v-1.6a1.4%201.4%200%201%201%202.8%200V13M9.8%2013v-2.2a1.4%201.4%200%201%201%202.8%200V13M12.6%2013v-1.8a1.4%201.4%200%201%201%202.8%200V13M15.4%2013.2v-1a1.4%201.4%200%200%201%202.8%200V16c0%203.3-2.4%206-5.6%206h-1.9c-1.6%200-3.1-.6-4.2-1.7l-2.4-2.5a1.4%201.4%200%200%201%202-2l1.7%201.5%22%20stroke%3D%22%23101114%22%20stroke-width%3D%223.4%22%2F%3E%3Cpath%20d%3D%22M7%2013v-1.6a1.4%201.4%200%201%201%202.8%200V13M9.8%2013v-2.2a1.4%201.4%200%201%201%202.8%200V13M12.6%2013v-1.8a1.4%201.4%200%201%201%202.8%200V13M15.4%2013.2v-1a1.4%201.4%200%200%201%202.8%200V16c0%203.3-2.4%206-5.6%206h-1.9c-1.6%200-3.1-.6-4.2-1.7l-2.4-2.5a1.4%201.4%200%200%201%202-2l1.7%201.5%22%20stroke%3D%22%23e9e8e4%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fsvg%3E") 12 10, grabbing;
-  }
-
-  .scene {
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    display: flex;
-    align-items: center;
-  }
-
-  /* will-change 只在真正逐帧改 transform 的时候挂。
-     常挂着会把这一层永久提升成合成层：文字按提升那一刻的倍率栅格化一次，
-     之后画布缩放只是把那张位图拉大，于是字发虚；鼠标悬浮到卡片上会改动
-     该元素、逼它按当前倍率重新栅格化，所以「悬浮就清晰、移走又模糊」 */
-  .canvas[data-dragging='1'] .scene { will-change: transform; }
-
-  .scene[data-eased='1'] { transition: transform var(--dur-view) var(--ease-out); }
-
-  /* 滚轮连续缩放时必须去掉过渡：每一格都跑 420ms 会糊成一片橡皮筋。
-     只有点「重置」回到自动适应时才让它动画过去 */
-  .map[data-instant='1'] { transition: none; }
-
-  .map {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: clamp(2.5rem, 5vw, 4.5rem);
-    width: max-content;
-    padding: 2.5rem clamp(2rem, 6vw, 5rem);
-    transform-origin: left center;
-    transition: transform var(--dur-view) var(--ease-out);
-  }
-
-  /* 连线层：路径由脚本按实际盒子位置算出来 */
-  .wires {
-    position: absolute;
-    top: 0;
-    left: 0;
-    overflow: visible;
-    pointer-events: none;
-  }
-
-  .wires :global(path) {
-    fill: none;
-    stroke: var(--line-strong);
-    stroke-width: 1;
-  }
-
-  /* 连线上的光点：零长度 + 圆头线帽渲染出来就是一个圆点，沿路径循环移动 */
-  .wires :global(.wire-flow) {
-    stroke: var(--accent);
-    stroke-width: 5;
-    stroke-linecap: round;
-    opacity: 0.85;
-  }
-
-  .branches {
-    display: flex;
-    flex-direction: column;
-    gap: 1.25rem;
-  }
-
-  .row {
-    display: flex;
-    align-items: center;
-    gap: clamp(2.5rem, 5vw, 4.5rem);
-  }
-
-  .leaves {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-  }
-
-  /* ---------- 节点卡片 ---------- */
-
-  .node {
-    --glow: 0;
-    --glow-angle: 0deg;
-    /* 三色跟着主题色走，色值在 global.css 的 --glow-* 里；
-       后面那个是万一 token 没加载时的兜底 */
-    --g1: var(--glow-1, #c084fc);
-    --g2: var(--glow-2, #f472b6);
-    --g3: var(--glow-3, #38bdf8);
-    position: relative;
-    border: var(--hair) solid var(--line);
-    background: color-mix(in srgb, var(--bg) 90%, transparent);
-    transition: transform var(--dur-2) var(--ease-out);
-  }
-
-  /* 彩色描边：透明边框 + padding-box 不透明填充，网格渐变就只在那 1px 边上显色。
-     圆锥遮罩按指针角度开一段口子，光就跟着鼠标沿边走 */
-  .node.is-lit::before {
-    content: '';
-    position: absolute;
-    inset: -1px;
-    z-index: 0;
-    pointer-events: none;
-    border: 1px solid transparent;
-    background:
-      linear-gradient(var(--bg) 0 100%) padding-box,
-      radial-gradient(at 80% 55%, var(--g1) 0, transparent 50%) border-box,
-      radial-gradient(at 69% 34%, var(--g2) 0, transparent 50%) border-box,
-      radial-gradient(at 8% 6%, var(--g3) 0, transparent 50%) border-box,
-      radial-gradient(at 41% 38%, var(--g1) 0, transparent 50%) border-box,
-      radial-gradient(at 86% 85%, var(--g2) 0, transparent 50%) border-box,
-      radial-gradient(at 82% 18%, var(--g3) 0, transparent 50%) border-box,
-      radial-gradient(at 51% 4%, var(--g2) 0, transparent 50%) border-box,
-      linear-gradient(var(--g1) 0 100%) border-box;
-    opacity: var(--glow);
-    mask-image: conic-gradient(
-      from var(--glow-angle) at center,
-      #000 0%,
-      transparent 22%,
-      transparent 78%,
-      #000 100%
-    );
-    -webkit-mask-image: conic-gradient(
-      from var(--glow-angle) at center,
-      #000 0%,
-      transparent 22%,
-      transparent 78%,
-      #000 100%
-    );
-    transition: opacity 260ms var(--ease-out);
-  }
-
-  /* 卡片外的三色柔光 */
-  .node.is-lit::after {
-    content: '';
-    position: absolute;
-    inset: -1px;
-    z-index: 0;
-    pointer-events: none;
-    opacity: calc(var(--glow) * 0.9);
-    box-shadow:
-      0 0 6px color-mix(in srgb, var(--g1) 60%, transparent),
-      0 0 16px color-mix(in srgb, var(--g2) 45%, transparent),
-      0 0 34px color-mix(in srgb, var(--g3) 35%, transparent);
-    transition: opacity 260ms var(--ease-out);
-  }
-
-  /* 不能写 .node > *：Astro 作用域会给通配子选择器也加上属性，
-     特异性变成 0,3,0 压过 .knob 的 0,2,0，把按钮的绝对定位覆盖掉 */
-  .node__body,
-  .root__cover,
-  .branch__cover,
-  .card__cover,
-  .card__body {
-    position: relative;
-    z-index: 1;
-  }
-
-  /* ---------- 根节点：左半封面，右半内容 ---------- */
-
-  .node--root {
-    display: grid;
-    grid-template-columns: 50% minmax(0, 1fr);
-    width: 28rem;
-    /* 用 start 而不是 stretch，否则 aspect-ratio 会被拉伸吃掉 */
-    align-items: start;
-  }
-
-  /* 头像原始比例 215×232，竖版，不要按横图裁 */
-  .root__cover {
-    width: 100%;
-    height: auto;
-    aspect-ratio: 215 / 232;
-    align-self: start;
-    object-fit: cover;
-    font-family: var(--font-mono);
-    font-size: 0.6875rem;
-    letter-spacing: 0.12em;
-  }
-
-  .node--root .node__body {
-    align-self: stretch;
-    padding: 1.5rem 1.35rem;
-    /* 分隔线放在右栏，才能跟着整行高度撑满 */
-    border-left: var(--hair) solid var(--line);
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: flex-start;
-  }
-
-  .root__name {
-    font-family: var(--font-serif);
-    font-size: 1.75rem;
-    font-weight: 600;
-    margin: 0;
-    letter-spacing: 0.02em;
-  }
-
-  .root__bio {
-    margin: 0.9rem 0 0;
-    font-size: 0.875rem;
-    line-height: 1.8;
-    color: var(--fg-muted);
-  }
-
-  /* ---------- 分类节点 ---------- */
-
-  .node--branch { width: 17rem; }
-
-  .branch__cover {
-    display: block;
-    width: 100%;
-    aspect-ratio: 16 / 9;
-    object-fit: cover;
-    border-bottom: var(--hair) solid var(--line);
-    font-family: var(--font-mono);
-    font-size: 0.625rem;
-    letter-spacing: 0.12em;
-  }
-
-  .node--branch .node__body { padding: 0.95rem 1.1rem 1.1rem; }
-
-  .branch__head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 1rem;
-  }
-
-  .branch__head .text-link {
-    padding-bottom: 0;
-    line-height: 1;
-  }
-
-  .branch__title {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    font-family: var(--font-serif);
-    font-size: 1.125rem;
-    font-weight: 600;
-    margin: 0;
-  }
-
-  .branch__title :global(.branch__icon) {
-    font-size: 0.95em;
-    color: var(--fg-muted);
-  }
-
-  .branch__name {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
-
-  .branch__desc {
-    margin: 0.5rem 0 0;
-    font-size: 0.8125rem;
-    color: var(--fg-muted);
-    line-height: 1.7;
-  }
-
-  /* ---------- 文章书架：展开一个分类，右边铺开一块面板 ---------- */
-  /* 以前是一列横向长卡片再往右挂标签卡，一支展开就有一屏多高、四层深，聚焦放大也装不下。
-     现在一个分类只长出一块面板：最新几篇排成三列竖卡，标签直接写在卡片底部，少了一层 */
-
-  .node--shelf {
-    --card-w: 13.5rem;
-    padding: 0.9rem 1rem 1rem;
-  }
-
-  .shelf__head {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1.5rem;
-    padding-bottom: 0.75rem;
-    margin-bottom: 0.9rem;
-    border-bottom: var(--hair) solid var(--line);
-  }
-
-  .shelf__title {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-    font-family: var(--font-serif);
-    font-size: 0.9375rem;
-    font-weight: 600;
-  }
-
-  .shelf__title :global(.shelf__icon) {
-    font-size: 1.05em;
-    color: var(--fg-muted);
-  }
-
-  /* 「全部 N 篇」：汉字和数字用同一套字体。以前套的是 .text-link（等宽 + 字距 + 大写），
-     数字落在等宽字体、汉字退回别的字体，看上去大小不一 */
-  .shelf__all {
-    font-size: 0.8125rem;
-    line-height: 1;
-    color: var(--fg-muted);
-    font-variant-numeric: tabular-nums;
-    border-bottom: var(--hair) solid var(--line-strong);
-    padding-bottom: 0.2rem;
-    transition: color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out);
-  }
-
-  .shelf__all:hover { color: var(--accent); border-color: var(--accent); }
-
-  .shelf__grid {
-    position: relative;
-    z-index: 1;
-    display: grid;
-    grid-template-columns: repeat(var(--cols, 3), var(--card-w));
-    gap: 0.75rem;
-  }
-
-  /* 竖卡：封面在上，日期、标题、两行摘要、标签依次往下 */
-  .card {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-
-  .card:hover { transform: translateY(-0.25rem); }
-
-  .card__cover {
-    display: grid;
-    place-items: center;
-    width: 100%;
-    aspect-ratio: 16 / 9;
-    object-fit: cover;
-    border-bottom: var(--hair) solid var(--line);
-    font-family: var(--font-mono);
-    font-size: 0.625rem;
-    letter-spacing: 0.12em;
-  }
-
-  .card__body {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    gap: 0.35rem;
-    padding: 0.7rem 0.8rem 0.8rem;
-    min-width: 0;
-  }
-
-  .card__meta {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    font-family: var(--font-mono);
-    font-size: 0.625rem;
-    letter-spacing: 0.06em;
-    color: var(--fg-faint);
-  }
-
-  .card__title {
-    font-family: var(--font-serif);
-    font-size: 0.9375rem;
-    line-height: 1.45;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-
-  .card:hover .card__title { color: var(--accent); }
-
-  .card__summary {
-    font-size: 0.75rem;
-    line-height: 1.6;
-    color: var(--fg-muted);
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-
-  /* 标签贴在卡片底部；要能单独点，所以压在整卡链接上面 */
-  .card__tags {
-    position: relative;
-    z-index: 3;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.3rem;
-    margin-top: auto;
-    padding-top: 0.35rem;
-  }
-
-  /* 最多两行，由脚本按实际排版收（clampTags）；单个标签比一行还长就在标签里截断加省略号 */
-  .card__tag {
-    max-width: 100%;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    padding: 0.1rem 0.4rem;
-    border: var(--hair) solid var(--line);
-    font-family: var(--font-mono);
-    font-size: 0.625rem;
-    color: var(--fg-muted);
-    white-space: nowrap;
-    transition: color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out);
-  }
-
-  a.card__tag:hover {
-    color: var(--accent);
-    border-color: var(--accent);
-  }
-
-  .card__tag--more { border-style: dashed; }
-
-  /* 整卡可点：铺一层透明链接，标签在它上面 */
-  .card__hit {
-    position: absolute;
-    inset: 0;
-    z-index: 2;
-  }
-
-  /* 「还有 N 篇」：虚线卡，顺手列出剩下几篇的标题，不只是一个数字 */
-  .card--more {
-    justify-content: space-between;
-    gap: 0.75rem;
-    padding: 0.9rem 0.95rem;
-    border-style: dashed;
-  }
-
-  .more__count {
-    position: relative;
-    z-index: 1;
-    font-family: var(--font-serif);
-    font-size: 1rem;
-  }
-
-  .more__list {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    gap: 0.45rem;
-  }
-
-  .more__item {
-    padding-left: 0.7rem;
-    border-left: var(--hair) solid var(--line-strong);
-    font-size: 0.75rem;
-    line-height: 1.5;
-    color: var(--fg-muted);
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-
-  .more__go {
-    position: relative;
-    z-index: 1;
-    font-family: var(--font-mono);
-    font-size: 0.6875rem;
-    letter-spacing: 0.1em;
-    color: var(--fg-faint);
-  }
-
-  .card--more:hover .more__count,
-  .card--more:hover .more__go { color: var(--accent); }
-
-  /* ---------- 展开按钮：两根线拼成的 + ---------- */
-
-  .knob {
-    position: absolute;
-    right: -0.8rem;
-    top: 50%;
-    width: 1.6rem;
-    height: 1.6rem;
-    margin-top: -0.8rem;
-    padding: 0;
-    border: var(--hair) solid var(--line-strong);
-    border-radius: 50%;
-    background: var(--bg);
-    color: var(--fg-muted);
-    cursor: pointer;
-    z-index: 3;
-    transition: border-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
-  }
-
-  .knob:hover { border-color: var(--accent); color: var(--accent); }
-
-  /* 绝对定位的子元素不受父级 place-items 影响，必须自己居中 */
-  .knob__h,
-  .knob__v {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    background: currentColor;
-  }
-
-  .knob__h {
-    width: 0.6rem;
-    height: 1px;
-    transform: translate(-50%, -50%);
-  }
-
-  .knob__v {
-    width: 1px;
-    height: 0.6rem;
-    transform: translate(-50%, -50%);
-    transition: transform var(--dur-2) var(--ease-out);
-  }
-
-  /* 展开后竖线收掉，+ 变成 − */
-  .knob[aria-expanded='true'] .knob__v { transform: translate(-50%, -50%) scaleY(0); }
-
-  /* ---------- 展开入场 ---------- */
-
-  :global(.js) [data-pop] {
-    opacity: 0;
-    transform: translateX(-12px);
-    transition:
-      opacity var(--dur-3) var(--ease-out),
-      transform var(--dur-3) var(--ease-out);
-    transition-delay: calc(var(--pop-i, 0) * var(--stagger));
-  }
-
-  :global(.js) [data-pop].is-pop {
-    opacity: 1;
-    transform: none;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    :global(.js) [data-pop] { transform: none; }
-  }
-
-  /* ---------- 窄屏：横向导图翻成竖向缩进树 ---------- */
-  /* 层级、连线、展开动画全部保留，只是生长方向从「向右」改成「向下」，
-     页面回到正常上下滚动。连线的几何在脚本里按同一个断点分支 */
-  @media (max-width: 60rem) {
-    .canvas { height: auto; overflow: visible; cursor: auto; }
-
-    /* 竖版树是正常滚动的页面，不需要缩放 */
-    .zoombar { display: none; }
-
-    .scene {
-      /* 用 relative 而不是 static：点阵在窄屏是 fixed 的，
-         内容层得有定位才能稳稳压在它上面 */
-      position: relative;
-      z-index: 1;
-      display: block;
-      transform: none !important;
-    }
-
-    /* 卡片收起时画布只有两百来像素高，点阵跟着一起缩，下面就露出一大片纯底色。
-       窄屏改成固定铺满视口，和列表页那几个背景层的做法一致 */
-    .dots {
-      position: fixed;
-      inset: 0 0 auto;
-      height: 100vh;
-      height: 100lvh;
-    }
-
-    /* 插画固定在大视口上，地址栏伸缩时不重新定位；竖屏有单独的图就用竖屏的。
-       卡片会压在插画上，底色罩得重一点 */
-    .backdrop {
-      position: fixed;
-      inset: 0 0 auto;
-      height: 100vh;
-      height: 100lvh;
-      transform: none;
-    }
-
-    /* 手机视口比例各异，完整显示竖屏插画，避免裁掉边缘的小黑洞与道具。 */
-    .backdrop__layer {
-      background-size: contain;
-      background-position: center bottom;
-      background-repeat: no-repeat;
-    }
-
-    .backdrop__layer--day { background-image: var(--bd-day-tall), radial-gradient(circle at 10% 6%, rgba(255, 182, 206, 0.5), transparent 22%), radial-gradient(ellipse 40% 26% at 92% 10%, rgba(176, 216, 255, 0.6), transparent 72%), linear-gradient(to top, #e4daf3 0 6%, transparent 6%), linear-gradient(#faf6fc, #f4eefa); }
-    .backdrop__layer--night { background-image: var(--bd-night-tall), radial-gradient(circle at 82% 12%, #05060c 0 7vw, rgba(255, 228, 176, 0.95) 7.4vw, rgba(255, 206, 140, 0.25) 9vw, transparent 13vw), radial-gradient(circle at 115% 108%, #2a4fc2 0 46vw, rgba(110, 160, 255, 0.8) 46.4vw, transparent 50vw), radial-gradient(circle at 20% 20%, #fff 0 1.5px, transparent 2.5px), radial-gradient(circle at 60% 30%, #fff 0 1.2px, transparent 2px), linear-gradient(to top, #283152 0 6%, transparent 6%), linear-gradient(#0a0f20, #0d1328); }
-
-    /* 完整显示插画后，空余区域仅延续底色，不露出占位图中的重复天体。 */
-    .backdrop--illustrated .backdrop__layer--day {
-      background-image: var(--bd-day-tall);
-      background-color: #fcfbfd;
-    }
-    .backdrop--illustrated .backdrop__layer--night {
-      background-image: var(--bd-night-tall);
-      background-color: #080f1e;
-    }
-
-    .backdrop::after { background: color-mix(in srgb, var(--bg) 48%, transparent); }
-
-    .map {
-      /* 每往下一层缩进这么多，正好留出左侧那条主干线的位置 */
-      --indent: 1.5rem;
-      flex-direction: column;
-      align-items: stretch;
-      width: auto;
-      gap: 0.9rem;
-      padding-inline: var(--gut);
-      padding-bottom: 3rem;
-      transform: none !important;
-    }
-
-    .branches,
-    .leaves {
-      gap: 0.9rem;
-    }
-
-    .row {
-      flex-direction: column;
-      align-items: stretch;
-      gap: 0.9rem;
-    }
-
-    .branches,
-    .leaves { padding-left: var(--indent); }
-
-    .node--root,
-    .node--branch,
-    .node--shelf { width: auto; }
-
-    /* 书架在窄屏改成横向小卡：左边小封面，右边日期、标题、标签，一行一篇 */
-    .node--shelf { padding: 0.75rem; }
-    .shelf__grid { grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
-
-    .card {
-      display: grid;
-      grid-template-columns: 6.5rem minmax(0, 1fr);
-    }
-
-    .card:hover { transform: none; }
-
-    .card__cover {
-      height: 100%;
-      aspect-ratio: auto;
-      min-height: 5rem;
-      border-bottom: 0;
-      border-right: var(--hair) solid var(--line);
-    }
-
-    .card__summary { display: none; }
-    .card__body { padding: 0.6rem 0.7rem; }
-    .card--more { display: flex; }
-
-    /* 根卡片：头像不再占半幅，收窄给文字让位 */
-    .node--root { grid-template-columns: 34% minmax(0, 1fr); }
-    .node--root .node__body { padding: 1.1rem 1rem; }
-    .root__name { font-size: 1.375rem; }
-    .root__bio { margin-top: 0.6rem; font-size: 0.8125rem; }
-
-    .knob {
-      right: 0.7rem;
-      top: 0.7rem;
-      margin-top: 0;
-    }
-
-    /* 触屏点击区要够 44px。视觉尺寸不动，靠一层透明覆盖把热区撑开 */
-    .knob::after {
-      content: '';
-      position: absolute;
-      inset: -0.55rem;
-    }
-  }
-</style>
-
-<script is:inline>
-  (function () {
-    var DRAG_THRESHOLD = 6;
-
-    function teardown() {
-      if (!window.__nnMap) return;
-      var m = window.__nnMap;
-      m.canvas.removeEventListener('pointerdown', m.onDown);
-      m.canvas.removeEventListener('click', m.onClick, true);
-      m.canvas.removeEventListener('dragstart', m.onDragStart);
-      m.canvas.removeEventListener('pointerleave', m.onLeave);
-      m.canvas.removeEventListener('wheel', m.onWheel);
-      window.removeEventListener('keydown', m.onKey);
-      window.removeEventListener('pointermove', m.onMove);
-      window.removeEventListener('pointerup', m.onUp);
-      window.removeEventListener('resize', m.onResize);
-      window.__nnMap = null;
-    }
-
-    function init() {
-      teardown();
-
-      var canvas = document.querySelector('[data-canvas]');
-      var scene = document.querySelector('[data-scene]');
-      var map = document.querySelector('[data-map]');
-      var wires = document.querySelector('[data-wires]');
-      if (!canvas || !scene || !map || !wires) return;
-
-      var wide = window.matchMedia('(min-width: 60.0625rem)').matches;
-      var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-      var tx = 0;
-      var ty = 0;
-      var minX = 0;
-      var maxX = 0;
-      var minY = 0;
-      var maxY = 0;
-      var dragging = false;
-      var moved = 0;
-      var startX = 0;
-      var startY = 0;
-      var originX = 0;
-      var originY = 0;
-      var scale = 1;
-      var litCard = null;
-
-      // null = 跟着自动适应走；一旦用户手动缩放就锁成具体倍率
-      var userZoom = null;
-      var ZOOM_MIN = 0.3;
-      var ZOOM_MAX = 2;
-      var zoombar = document.querySelector('[data-zoombar]');
-
-      // 量盒子必须用未经 transform 的布局偏移。getBoundingClientRect 会把
-      // 入场动画的 translateX 一起算进去，线就会短一截接不到卡片上
-      function boxIn(el, root) {
-        var x = 0;
-        var y = 0;
-        var node = el;
-        while (node && node !== root) {
-          x += node.offsetLeft;
-          y += node.offsetTop;
-          node = node.offsetParent;
-        }
-        return { x: x, y: y, w: el.offsetWidth, h: el.offsetHeight };
-      }
-
-      /* ---------- 连线 ---------- */
-
-      // 收起时让线沿原路缩回父节点，和卡片一起退场
-      function retractWires(key) {
-        wires.querySelectorAll('[data-owner="' + key + '"]').forEach(function (p) {
-          if (p.classList.contains('wire-flow')) {
-            p.style.transition = 'opacity 180ms linear';
-            p.style.opacity = '0';
-            return;
-          }
-          var len = p.getTotalLength();
-          p.style.transition = 'none';
-          p.style.strokeDasharray = len;
-          p.style.strokeDashoffset = '0';
-          // 强制回流，否则起止值会被并成一帧，看起来就是瞬间消失
-          void p.getBoundingClientRect();
-          p.style.transition = 'stroke-dashoffset 320ms var(--ease-line)';
-          p.style.strokeDashoffset = len;
-        });
-      }
-
-      // 竖版树的主干距父卡片左边缘的距离，和 CSS 里 --indent 的一半对齐
-      var SPINE = 12;
-
-      // 同时在跑的流光点上限。日常展开一两条分支远低于这个数，
-      // 只有把整张图铺开时才会触发降级
-      var FLOW_LIMIT = 14;
-
-      function drawWires(animate) {
-        wires.setAttribute('width', map.offsetWidth);
-        wires.setAttribute('height', map.offsetHeight);
-
-        // 正在收起的分组还没变成 hidden，这里要提前排掉，否则线会滞留一拍
-        function isOpen(group) {
-          return group && !group.hidden && !group.hasAttribute('data-closing');
-        }
-
-        // 每个展开按钮连接「它所在的卡片」和「它控制的那组卡片」，层级再深也通用
-        var pairs = [];
-        map.querySelectorAll('[data-knob]').forEach(function (knob) {
-          var key = knob.getAttribute('data-knob');
-          var group = map.querySelector('[data-group="' + key + '"]');
-          if (!isOpen(group)) return;
-          var parent = knob.closest('.node');
-          if (!parent) return;
-
-          group.querySelectorAll('[data-node]').forEach(function (child) {
-            // 只连本组最外层的卡片，孙节点由它自己那条线负责
-            if (child.parentElement.closest('[data-group]') !== group) return;
-            pairs.push([parent, child, key]);
-          });
-        });
-
-        // 按「父节点>子节点」复用已有的线。整层重建会让所有光点回到起点，
-        // 展开 A 的时候 B 上的点跟着重置就是这么来的
-        var seen = {};
-
-        pairs.forEach(function (pair) {
-          var key = pair[0].getAttribute('data-node') + '>' + pair[1].getAttribute('data-node');
-          seen[key] = 1;
-
-          var a = boxIn(pair[0], map);
-          var b = boxIn(pair[1], map);
-          var x1;
-          var y1;
-          var x2 = b.x;
-          var y2 = b.y + b.h / 2;
-          var d;
-
-          // 竖版下分类卡片有两百多像素高，线接在垂直中点会扎进封面正中间，
-          // 不像树。改成靠近左上角接入，肘部就落在卡片顶边附近
-          if (!wide) y2 = b.y + Math.min(b.h / 2, 30);
-
-          if (wide) {
-            // 横版：父卡片右侧中点 → 子卡片左侧中点
-            x1 = a.x + a.w;
-            y1 = a.y + a.h / 2;
-            var dx = Math.max(24, (x2 - x1) * 0.5);
-            d =
-              'M' + x1 + ',' + y1 + ' C' + (x1 + dx) + ',' + y1 + ' ' + (x2 - dx) + ',' + y2 + ' ' + x2 + ',' + y2;
-          } else {
-            // 竖版：从父卡片底部偏左垂下一条主干，到子卡片高度上再向右拐进去。
-            // 同一组的几个子节点共用这条主干，叠在一起就是一条完整的竖线
-            x1 = a.x + SPINE;
-            y1 = a.y + a.h;
-            var dy = Math.max(16, (y2 - y1) * 0.5);
-            d =
-              'M' + x1 + ',' + y1 + ' C' + x1 + ',' + (y1 + dy) + ' ' + x1 + ',' + y2 + ' ' + x2 + ',' + y2;
-          }
-
-          var path = wires.querySelector('path[data-key="' + key + '"]:not(.wire-flow)');
-          var fresh = !path;
-          if (fresh) {
-            path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-            path.setAttribute('data-key', key);
-            path.setAttribute('data-owner', pair[2]);
-            wires.appendChild(path);
-          }
-          path.setAttribute('d', d);
-          // 复用时把收起动画留下的内联样式清掉
-          path.style.transition = '';
-          path.style.strokeDasharray = '';
-          path.style.strokeDashoffset = '';
-
-          var len = path.getTotalLength();
-
-          if (fresh && animate && !reduced) {
-            path.style.strokeDasharray = len;
-            path.style.strokeDashoffset = len;
-            void path.getBoundingClientRect();
-            path.style.transition = 'stroke-dashoffset 520ms var(--ease-line)';
-            path.style.strokeDashoffset = '0';
-          }
-
-          if (reduced) return;
-
-          // 每个流光点都是一条在跑 stroke-dashoffset 动画的路径，
-          // 而 SVG 是一整层——动一个就得重绘整层。展开得多的时候
-          // 这是最贵的一笔持续开销，超过阈值就不再放点，线还照常画
-          if (pairs.length > FLOW_LIMIT) return;
-
-          // 零长度虚线段 + 圆头线帽，渲染出来就是一个沿路径循环移动的圆点
-          var flow = wires.querySelector('path.wire-flow[data-key="' + key + '"]');
-          var flowFresh = !flow;
-          if (flowFresh) {
-            flow = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-            flow.setAttribute('class', 'wire-flow');
-            flow.setAttribute('data-key', key);
-            flow.setAttribute('data-owner', pair[2]);
-            wires.appendChild(flow);
-          }
-          flow.setAttribute('d', d);
-          flow.style.opacity = '';
-          flow.style.transition = '';
-          flow.style.setProperty('--wire-len', len + 'px');
-          flow.style.strokeDasharray = '0 ' + len;
-          // 动画只在新建时挂，复用的保持自己的进度不重来
-          if (flowFresh) {
-            flow.style.animation =
-              'nn-wire-flow ' + Math.max(2.4, len / 70).toFixed(2) + 's linear infinite';
-          }
-        });
-
-        // 这一轮没用上的线说明对应分组收起了，删掉。
-        // 超过阈值时连同已经存在的流光点一起清掉，不然降级不生效
-        var tooMany = pairs.length > FLOW_LIMIT;
-        wires.querySelectorAll('path[data-key]').forEach(function (p) {
-          if (!seen[p.getAttribute('data-key')] || (tooMany && p.classList.contains('wire-flow'))) {
-            p.remove();
-          }
-        });
-      }
-
-      /* ---------- 展开 / 收起 ---------- */
-
-      function pop(group, show) {
-        var items = group.querySelectorAll('[data-pop]');
-        clearTimeout(group.__popTimer);
-
-        if (!show) {
-          group.setAttribute('data-closing', '');
-          if (!reduced) retractWires(group.getAttribute('data-group'));
-          // 收起按倒序退场，最外层先走，看起来是被收回父节点
-          items.forEach(function (el, i) {
-            el.style.setProperty('--pop-i', items.length - 1 - i);
-            el.classList.remove('is-pop');
-          });
-
-          // 收起期间视图一动不动。以前这里在退场刚开始时就 fit() 了一次
-          // （卡片还在、图还大 → 缩小），退场结束又 fit() 一次
-          // （图变小 → 放大），看起来就是先缩后放。现在交给 toggle 统一收尾
-          // 和上面 [data-pop] 的 --dur-3 + --stagger 对应，改一处要一起改
-          var wait = reduced ? 0 : 520 + items.length * 45 + 40;
-          group.__popTimer = setTimeout(function () {
-            group.hidden = true;
-            group.removeAttribute('data-closing');
-            drawWires(false);
-          }, wait);
-          return wait;
-        }
-
-        group.removeAttribute('data-closing');
-        group.hidden = false;
-        items.forEach(function (el, i) {
-          el.style.setProperty('--pop-i', i);
-          el.classList.remove('is-pop');
-        });
-        // 强制回流，过渡才会从初始态开始跑
-        void group.getBoundingClientRect();
-        items.forEach(function (el) {
-          el.classList.add('is-pop');
-        });
-      }
-
-      // 卡片底部的标签最多两行：先全部摆出来，超过两行就从最后一个开始藏，
-      // 末尾补一枚「+N」（N 是藏掉的个数），直到连同「+N」一起回到两行以内。
-      // 只能在分组可见时量（隐藏时没有排版），所以展开那一帧和窗口变化时各跑一次
-      function tagLines(row) {
-        var tops = {};
-        var lines = 0;
-        for (var i = 0; i < row.children.length; i++) {
-          var child = row.children[i];
-          if (child.hidden) continue;
-          var key = Math.round(child.offsetTop);
-          if (!tops[key]) {
-            tops[key] = 1;
-            lines += 1;
-          }
-        }
-        return lines;
-      }
-
-      function clampTags(scope) {
-        scope.querySelectorAll('[data-tag-clamp]').forEach(function (row) {
-          if (!row.offsetParent) return;
-          var tags = row.querySelectorAll('a.card__tag');
-          var more = row.querySelector('.card__tag--more');
-          tags.forEach(function (tag) {
-            tag.hidden = false;
-          });
-          if (more) more.hidden = true;
-          if (!more || tagLines(row) <= 2) return;
-          more.hidden = false;
-          for (var k = tags.length - 1; k > 0; k--) {
-            tags[k].hidden = true;
-            more.textContent = '+' + (tags.length - k);
-            if (tagLines(row) <= 2) break;
-          }
-        });
-      }
-
-      // 同一层只开一支：展开新的那支之前，把已经开着的兄弟分支直接收掉（不播退场，视线马上要移走）。
-      // 它存着的「展开前视图」转交给新的这支，最后收起时还是回到最初的样子
-      function closeSiblings(knob, group) {
-        var level = knob.parentElement.closest('[data-group]');
-        if (!level) return;
-        level.querySelectorAll('[data-knob][aria-expanded="true"]').forEach(function (other) {
-          if (other === knob || other.parentElement.closest('[data-group]') !== level) return;
-          other.setAttribute('aria-expanded', 'false');
-          var sub = map.querySelector('[data-group="' + other.getAttribute('data-knob') + '"]');
-          if (!sub) return;
-          collapseBelow(sub);
-          if (sub.__view && !group.__view) group.__view = sub.__view;
-          sub.__view = null;
-          clearTimeout(sub.__viewTimer);
-          clearTimeout(sub.__popTimer);
-          sub.querySelectorAll('[data-pop]').forEach(function (el) {
-            el.classList.remove('is-pop');
-          });
-          sub.hidden = true;
-          sub.removeAttribute('data-closing');
-        });
-      }
-
-      // 收起某个节点时，它下面已经展开的层级要一起收，不然会留下悬空的卡片
-      function collapseBelow(group) {
-        group.querySelectorAll('[data-knob][aria-expanded="true"]').forEach(function (knob) {
-          knob.setAttribute('aria-expanded', 'false');
-          var sub = map.querySelector('[data-group="' + knob.getAttribute('data-knob') + '"]');
-          if (!sub) return;
-          // 里层只管退场，视图由最外层那次点击统一收尾
-          sub.__view = null;
-          clearTimeout(sub.__viewTimer);
-          pop(sub, false);
-        });
-      }
-
-      function toggle(knob) {
-        var key = knob.getAttribute('data-knob');
-        var group = map.querySelector('[data-group="' + key + '"]');
-        if (!group) return;
-
-        var show = knob.getAttribute('aria-expanded') !== 'true';
-        knob.setAttribute('aria-expanded', show ? 'true' : 'false');
-
-        if (!show) {
-          collapseBelow(group);
-          var wait = pop(group, false) || 0;
-          // 等所有卡片退完场，再一次性回到展开前的样子
-          clearTimeout(group.__viewTimer);
-          group.__viewTimer = setTimeout(function () {
-            restoreView(group);
-          }, wait + 20);
-          return;
-        }
-
-        // 展开前先把当前视图存下来，收起时原样还原。
-        // 必须抢在下面那帧的 fit() 之前——fit() 会按新布局重算 scale，
-        // 等到 focusOn 里再存就已经是被覆盖过的值了
-        closeSiblings(knob, group);
-        if (!group.__view) {
-          group.__view = { userZoom: userZoom, scale: scale, tx: tx, ty: ty };
-        }
-
-        pop(group, true);
-
-        requestAnimationFrame(function () {
-          clampTags(group);
-          fit();
-          drawWires(true);
-          measure();
-          focusOn(knob, group);
-        });
-      }
-
-      /* ---------- 悬浮辉光 ---------- */
-
-      // 辉光那层是 8 个径向渐变 + 一个圆锥遮罩，24 张卡片全都挂着的话
-      // 光栅化开销很可观。改成只给当前这张生成，离开后等淡出跑完再摘掉
-      function clearGlow(card) {
-        if (!card) return;
-        card.style.setProperty('--glow', '0');
-        clearTimeout(card.__glowTimer);
-        card.__glowTimer = setTimeout(function () {
-          if (litCard !== card) card.classList.remove('is-lit');
-        }, 320);
-      }
-
-      function glow(event) {
-        var card = event.target.closest ? event.target.closest('.node') : null;
-        // 整块书架面板太大，亮一圈辉光很晃眼，只让里面的卡片亮
-        if (card && card.classList.contains('node--shelf')) card = null;
-        if (card !== litCard) clearGlow(litCard);
-        litCard = card;
-        if (!card) return;
-
-        clearTimeout(card.__glowTimer);
-        card.classList.add('is-lit');
-
-        var r = card.getBoundingClientRect();
-        var dx = event.clientX - r.left - r.width / 2;
-        var dy = event.clientY - r.top - r.height / 2;
-        // 只要指针在卡片上就整段亮起，光落在哪一侧仍由角度决定
-        var angle = Math.atan2(dy, dx) * (180 / Math.PI) + 90;
-        if (angle < 0) angle += 360;
-
-        card.style.setProperty('--glow', '1');
-        card.style.setProperty('--glow-angle', angle.toFixed(1) + 'deg');
-      }
-
-      /* ---------- 平移与缩放 ---------- */
-
-      function apply() {
-        scene.style.transform = 'translate3d(' + tx + 'px,' + ty + 'px,0)';
-        // 背景插画按平移量反方向挪一点点，做出纵深
-        canvas.style.setProperty('--pan-x', tx + 'px');
-        canvas.style.setProperty('--pan-y', ty + 'px');
-      }
-
-      // 展开的卡片多到一屏放不下时，整张图按比例缩小，最多缩到 45%（五个分类全展开在 900 高的屏上要 0.55 左右）
-      function autoScale() {
-        var s = Math.min(
-          1,
-          (canvas.clientWidth - 32) / map.offsetWidth,
-          (scene.clientHeight - 32) / map.offsetHeight,
-        );
-        return Math.max(0.45, s);
-      }
-
-      // 宽屏的顶栏是浮在画布上的（半透明），导图要在顶栏以下的那块区域里居中、缩放，
-      // 不然展开五个分类时第一张卡的上沿正好压在顶栏底下。窄屏是正常文档流，不需要
-      function syncInset() {
-        var header = document.querySelector('.site-header');
-        scene.style.top = wide && header ? Math.round(header.getBoundingClientRect().bottom) + 'px' : '';
-      }
-
-      // 尺子按对数刻度：30% → 0，200% → 1，每放大同样的倍数游标走同样的距离
-      function zoomPos(value) {
-        return (Math.log(value) - Math.log(ZOOM_MIN)) / (Math.log(ZOOM_MAX) - Math.log(ZOOM_MIN));
-      }
-
-      function zoomAt(pos) {
-        pos = Math.min(1, Math.max(0, pos));
-        return Math.exp(Math.log(ZOOM_MIN) + pos * (Math.log(ZOOM_MAX) - Math.log(ZOOM_MIN)));
-      }
-
-      function updateZoomUI() {
-        if (!zoombar) return;
-        zoombar.hidden = !wide;
-        if (!wide) return;
-        zoombar.dataset.manual = userZoom === null ? '' : '1';
-        var level = zoombar.querySelector('[data-zoom-level]');
-        if (level) level.textContent = Math.round(scale * 100) + '%';
-        zoombar.style.setProperty('--zoom-pos', zoomPos(scale).toFixed(4));
-        var track = zoombar.querySelector('[data-zoom-track]');
-        if (track) track.setAttribute('aria-valuenow', String(Math.round(scale * 100)));
-        var out = zoombar.querySelector('[data-zoom="out"]');
-        var zin = zoombar.querySelector('[data-zoom="in"]');
-        if (out) out.disabled = scale <= ZOOM_MIN + 0.001;
-        if (zin) zin.disabled = scale >= ZOOM_MAX - 0.001;
-      }
-
-      function fit() {
-        if (!wide) {
-          map.style.transform = '';
-          scale = 1;
-          updateZoomUI();
-          return;
-        }
-        scale = userZoom === null ? autoScale() : userZoom;
-        map.style.transform = 'scale(' + scale + ')';
-        updateZoomUI();
-      }
-
-      // 缩放时把光标底下那个点钉住，视觉上才是「以鼠标为中心放大」。
-      // 先换倍率再量新的位置，差多少就补多少到平移量上，
-      // 这样不用关心 transform-origin 到底是哪一点
-      function zoomTo(next, clientX, clientY) {
-        if (!wide) return;
-        next = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, next));
-        if (Math.abs(next - scale) < 0.0005) return;
-
-        var anchorX = clientX;
-        var anchorY = clientY;
-        if (anchorX === undefined) {
-          var box = canvas.getBoundingClientRect();
-          anchorX = box.left + box.width / 2;
-          anchorY = box.top + box.height / 2;
-        }
-
-        // 先把进行中的过渡掐掉。点「重置」会给 map 和 scene 各挂一段 420ms 动画，
-        // 这时候量 getBoundingClientRect 拿到的是动画中间态，而 scale / tx / ty
-        // 已经是终值——两者对不上，锚点就算歪了。
-        // 去掉 transition 会让属性立刻落到终值，读一次布局把它逼出来
-        map.dataset.instant = '1';
-        scene.dataset.eased = '';
-        void map.getBoundingClientRect();
-
-        var before = map.getBoundingClientRect();
-        var px = (anchorX - before.left) / scale;
-        var py = (anchorY - before.top) / scale;
-
-        userZoom = next;
-        fit();
-
-        var after = map.getBoundingClientRect();
-        tx += anchorX - (after.left + px * scale);
-        ty += anchorY - (after.top + py * scale);
-
-        measure();
-      }
-
-      // 展开某一支之后把视线带过去：算出「父卡片 + 这一组子卡片」的包围盒，
-      // 移到画布正中，顺带在自动适应的基础上放大一点，做出聚焦感。
-      //
-      // 位置用公式推而不是读 getBoundingClientRect：这一帧 map 上挂着 420ms
-      // 的缩放过渡，读到的会是动画中间态。map 的 transform-origin 是 left center，
-      // 所以 y 要绕着自身中线换算
-      function focusOn(knob, group) {
-        if (!wide) return;
-        var parent = knob.closest('.node');
-        if (!parent) return;
-
-        var left = Infinity;
-        var top = Infinity;
-        var right = -Infinity;
-        var bottom = -Infinity;
-
-        function swallow(el) {
-          var b = boxIn(el, map);
-          left = Math.min(left, b.x);
-          top = Math.min(top, b.y);
-          right = Math.max(right, b.x + b.w);
-          bottom = Math.max(bottom, b.y + b.h);
-        }
-
-        swallow(parent);
-        group.querySelectorAll('[data-node]').forEach(function (child) {
-          if (child.parentElement.closest('[data-group]') !== group) return;
-          swallow(child);
-        });
-
-        var bw = right - left;
-        var bh = bottom - top;
-        if (!(bw > 0) || !(bh > 0)) return;
-
-        // 这一组的卡片自己还能再展开吗？
-        var deeper = false;
-        group.querySelectorAll('[data-node]').forEach(function (child) {
-          if (child.parentElement.closest('[data-group]') !== group) return;
-          if (child.querySelector('[data-knob]')) deeper = true;
-        });
-
-        var PAD = 72;
-
-        // 最后一层（标签卡）不重新构图。它是从右侧弹出来的一小张卡，
-        // 为它重新居中 + 缩放，整张图会毫无必要地动一大下。
-        // 这里只做两件事：把上一帧 fit() 改掉的倍率还原，
-        // 然后只在它露到视口外时推一下，刚好让它进来；本来看得见就完全不动
-        if (!deeper && !group.querySelector('.node--shelf')) {
-          var keep = group.__view;
-          if (keep && userZoom === null && keep.scale !== scale) {
-            scale = keep.scale;
-            map.dataset.instant = '';
-            map.style.transform = 'scale(' + scale + ')';
-            updateZoomUI();
-          }
-
-          var overRight = map.offsetLeft + tx + right * scale - (canvas.clientWidth - PAD);
-          var mh = map.offsetHeight;
-          var screenBottom =
-            map.offsetTop + ty + mh / 2 + (bottom - mh / 2) * scale;
-          var screenTop = map.offsetTop + ty + mh / 2 + (top - mh / 2) * scale;
-          var overBottom = screenBottom - (scene.clientHeight - PAD);
-
-          var dx = overRight > 0 ? -overRight : 0;
-          // 往上推之前先确认别把这张卡的顶端顶出视口
-          var dy = 0;
-          if (overBottom > 0) dy = -Math.min(overBottom, Math.max(0, screenTop - PAD));
-
-          if (dx || dy) {
-            scene.dataset.eased = '1';
-            tx += dx;
-            ty += dy;
-            measure();
-          }
-          return;
-        }
-
-        // 用户手动缩放过就别动倍率，只把视线挪过去
-        if (userZoom === null) {
-          var want = Math.min(
-            (canvas.clientWidth - 96) / bw,
-            (scene.clientHeight - 96) / bh,
-          );
-          // 只往自动适应之上够，且不越过 100%——放太大反而看不到上下文
-          scale = Math.max(autoScale(), Math.min(1, want));
-          map.dataset.instant = '';
-          map.style.transform = 'scale(' + scale + ')';
-          updateZoomUI();
-        }
-
-        var h = map.offsetHeight;
-        var px = left + bw / 2;
-        var py = top + bh / 2;
-
-        scene.dataset.eased = '1';
-
-        if (bw * scale + PAD * 2 <= canvas.clientWidth) {
-          // 靠左对齐，右半边空着等下一级
-          tx = PAD - map.offsetLeft - left * scale;
-        } else {
-          tx = canvas.clientWidth / 2 - map.offsetLeft - px * scale;
-        }
-        ty = scene.clientHeight / 2 - map.offsetTop - h / 2 - (py - h / 2) * scale;
-        measure();
-      }
-
-      // 收起之后回到展开前：倍率和平移都还原。
-      // userZoom 复原后 fit() 自己会算出对的倍率——此时卡片已经退场，
-      // 自动适应算出来的正是展开前那个值
-      function restoreView(group) {
-        var v = group.__view;
-        group.__view = null;
-        map.dataset.instant = '';
-        scene.dataset.eased = '1';
-        if (v) {
-          userZoom = v.userZoom;
-          tx = v.tx;
-          ty = v.ty;
-          // 直接还原倍率，不走 fit()——fit() 会按当前布局重算自动适应，
-          // 那不一定等于展开前实际用的倍率
-          scale = v.scale;
-          map.style.transform = 'scale(' + scale + ')';
-          updateZoomUI();
-        } else {
-          fit();
-        }
-        drawWires(false);
-        measure();
-      }
-
-      function resetZoom() {
-        userZoom = null;
-        tx = 0;
-        ty = 0;
-        map.dataset.instant = '';
-        scene.dataset.eased = '1';
-        fit();
-        drawWires(false);
-        measure();
-      }
-
-      // 拖动范围按「整张图在画布里的实际位置」算，上下左右四边都要量。
-      // map 的 transform-origin 是 left center：x 从 map 左边起按倍率放，
-      // y 要绕着 map 自身的中线换算，和 focusOn 用的是同一套公式。
-      //
-      // 以前这里只量了右边和下边，等于假定图的左上角永远在画布原点。
-      // 卡片全展开、倍率又是 100% 时，图会往上长出画布，
-      // 而上边界被写死成固定余量，于是往上拖到一半就卡住，顶上的卡片够不着
-      function measure() {
-        if (!wide) return;
-        var mh = map.offsetHeight;
-        var left = Infinity;
-        var top = Infinity;
-        var right = -Infinity;
-        var bottom = -Infinity;
-
-        map.querySelectorAll('[data-pan-item]').forEach(function (el) {
-          var box = boxIn(el, map);
-          var x = map.offsetLeft + box.x * scale;
-          var y = map.offsetTop + mh / 2 + (box.y - mh / 2) * scale;
-          left = Math.min(left, x);
-          top = Math.min(top, y);
-          right = Math.max(right, x + box.w * scale);
-          bottom = Math.max(bottom, y + box.h * scale);
-        });
-
-        if (left === Infinity) return;
-
-        // 四周各留一屏七成的余量，随便怎么拖都够
-        var slackX = canvas.clientWidth * 0.7;
-        var slackY = scene.clientHeight * 0.7;
-        minX = Math.min(0, canvas.clientWidth - right) - slackX;
-        maxX = Math.max(0, -left) + slackX;
-        minY = Math.min(0, scene.clientHeight - bottom) - slackY;
-        maxY = Math.max(0, -top) + slackY;
-
-        tx = Math.min(maxX, Math.max(minX, tx));
-        ty = Math.min(maxY, Math.max(minY, ty));
-        apply();
-        canvas.dataset.pannable = '1';
-      }
-
-      function onDown(event) {
-        if (!wide || event.button !== 0) return;
-        if (event.target.closest('button, input, textarea, select, [data-zoombar]')) return;
-        dragging = true;
-        moved = 0;
-        startX = event.clientX;
-        startY = event.clientY;
-        originX = tx;
-        originY = ty;
-        scene.dataset.eased = '';
-        canvas.dataset.dragging = '1';
-        // 这里不能 preventDefault：会连带压掉兼容鼠标事件，链接的 click 一起没掉
-      }
-
-      function onMove(event) {
-        glow(event);
-        if (!dragging) return;
-        var dx = event.clientX - startX;
-        var dy = event.clientY - startY;
-        moved = Math.max(moved, Math.abs(dx) + Math.abs(dy));
-        tx = Math.min(maxX, Math.max(minX, originX + dx));
-        ty = Math.min(maxY, Math.max(minY, originY + dy));
-        apply();
-      }
-
-      function onUp() {
-        if (!dragging) return;
-        dragging = false;
-        canvas.dataset.dragging = '';
-      }
-
-      function onLeave() {
-        clearGlow(litCard);
-        litCard = null;
-      }
-
-      function onClick(event) {
-        if (moved > DRAG_THRESHOLD) {
-          event.preventDefault();
-          event.stopPropagation();
-          moved = 0;
-          return;
-        }
-        var knob = event.target.closest('[data-knob]');
-        if (knob) {
-          event.preventDefault();
-          toggle(knob);
-        }
-      }
-
-      function onDragStart(event) {
-        event.preventDefault();
-      }
-
-      // deltaX/deltaY 的单位看 deltaMode：0 是像素，1 是行，2 是页。
-      // Firefox 常报「行」，不归一化的话一格才滚 3，几乎动不了
-      function wheelPx(value, mode) {
-        if (mode === 1) return value * 16;
-        if (mode === 2) return value * 100;
-        return value;
-      }
-
-      // Ctrl/⌘ + 滚轮缩放，不按就是平移画布。
-      // 必须 passive:false 才能 preventDefault，否则浏览器会把 ctrl+滚轮
-      // 当成整页缩放
-      function onWheel(event) {
-        // 窄屏是正常滚动的页面，一律不拦
-        if (!wide) return;
-
-        if (event.ctrlKey || event.metaKey) {
-          event.preventDefault();
-          // 触控板的 deltaY 很碎，用指数缩放手感才线性；
-          // 一格滚轮约 1.2 倍，和按钮的步长对齐
-          zoomTo(
-            scale * Math.exp(-wheelPx(event.deltaY, event.deltaMode) * 0.002),
-            event.clientX,
-            event.clientY,
-          );
-          return;
-        }
-
-        var dx = wheelPx(event.deltaX, event.deltaMode);
-        var dy = wheelPx(event.deltaY, event.deltaMode);
-
-        // 按住 shift 横向平移。浏览器通常自己会把 shift+滚轮转成 deltaX，
-        // 但不是所有浏览器都转，所以这里兜一手
-        if (event.shiftKey && !dx) {
-          dx = dy;
-          dy = 0;
-        }
-
-        if (!dx && !dy) return;
-        event.preventDefault();
-
-        // 平移要跟手，把重置留下的缓动去掉
-        scene.dataset.eased = '';
-        tx = Math.min(maxX, Math.max(minX, tx - dx));
-        ty = Math.min(maxY, Math.max(minY, ty - dy));
-        apply();
-      }
-
-      function onZoomClick(event) {
-        var btn = event.target.closest ? event.target.closest('[data-zoom]') : null;
-        if (!btn) return;
-        event.preventDefault();
-        var act = btn.getAttribute('data-zoom');
-        if (act === 'reset') resetZoom();
-        else zoomTo(scale * (act === 'in' ? 1.2 : 1 / 1.2));
-      }
-
-      function onKey(event) {
-        if (!wide || !(event.ctrlKey || event.metaKey)) return;
-        if (event.key === '=' || event.key === '+') {
-          event.preventDefault();
-          zoomTo(scale * 1.2);
-        } else if (event.key === '-' || event.key === '_') {
-          event.preventDefault();
-          zoomTo(scale / 1.2);
-        } else if (event.key === '0') {
-          event.preventDefault();
-          resetZoom();
-        }
-      }
-
-      function onResize() {
-        wide = window.matchMedia('(min-width: 60.0625rem)').matches;
-        if (!wide) {
-          tx = 0;
-          ty = 0;
-          scene.style.transform = '';
-          syncInset();
-          map.style.transform = '';
-          scale = 1;
-          canvas.dataset.pannable = '';
-          userZoom = null;
-          updateZoomUI();
-          clampTags(map);
-          // 竖版树的线也要跟着重新量，横竖屏切换时几何整个换了一套
-          drawWires(false);
-          return;
-        }
-        syncInset();
-        clampTags(map);
-        fit();
-        drawWires(false);
-        measure();
-      }
-
-      canvas.addEventListener('pointerdown', onDown);
-      canvas.addEventListener('click', onClick, true);
-      canvas.addEventListener('wheel', onWheel, { passive: false });
-      if (zoombar) zoombar.addEventListener('click', onZoomClick);
-
-      // 尺子：按下就跳到那个位置，按住拖动连续缩放；键盘左右键一格 10%
-      var track = zoombar ? zoombar.querySelector('[data-zoom-track]') : null;
-      if (track) {
-        var slide = function (event) {
-          var box = track.getBoundingClientRect();
-          zoomTo(zoomAt((event.clientX - box.left) / box.width));
-        };
-        track.addEventListener('pointerdown', function (event) {
-          if (event.button !== 0) return;
-          // 捕获指针，拖出尺子范围也继续跟手；个别情况下捕获会抛错，不影响点一下就跳
-          try {
-            track.setPointerCapture(event.pointerId);
-          } catch (e) {}
-          zoombar.dataset.sliding = '1';
-          slide(event);
-        });
-        track.addEventListener('pointermove', function (event) {
-          if (zoombar.dataset.sliding === '1') slide(event);
-        });
-        var stop = function () {
-          zoombar.dataset.sliding = '';
-        };
-        track.addEventListener('pointerup', stop);
-        track.addEventListener('pointercancel', stop);
-        track.addEventListener('keydown', function (event) {
-          if (event.key === 'ArrowRight' || event.key === 'ArrowUp') zoomTo(scale * 1.1);
-          else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') zoomTo(scale / 1.1);
-          else return;
-          event.preventDefault();
-        });
-      }
-      window.addEventListener('keydown', onKey);
-      canvas.addEventListener('dragstart', onDragStart);
-      canvas.addEventListener('pointerleave', onLeave);
-      window.addEventListener('pointermove', onMove, { passive: true });
-      window.addEventListener('pointerup', onUp);
-      window.addEventListener('resize', onResize);
-
-      window.__nnMap = {
-        canvas: canvas,
-        onDown: onDown,
-        onMove: onMove,
-        onUp: onUp,
-        onClick: onClick,
-        onDragStart: onDragStart,
-        onLeave: onLeave,
-        onResize: onResize,
-        onWheel: onWheel,
-        onKey: onKey,
-      };
-
-      syncInset();
-      fit();
-      measure();
-
-      // 手机上一进来只有一张孤零零的根卡片，看着像站是空的。
-      // 默认把一级分支展开，文章那一层仍然收着
-      if (!wide) {
-        var rootKnob = map.querySelector('[data-knob="root"]');
-        var rootGroup = map.querySelector('[data-group="root"]');
-        if (rootKnob && rootGroup && rootGroup.hidden) {
-          rootKnob.setAttribute('aria-expanded', 'true');
-          pop(rootGroup, true);
-          requestAnimationFrame(function () {
-            drawWires(true);
-          });
-        }
-      } else {
-        drawWires(false);
-      }
-    }
-
-    document.addEventListener('astro:page-load', init);
-    document.addEventListener('astro:before-swap', teardown);
-    if (!document.querySelector('meta[name="astro-view-transitions-enabled"]')) {
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', init);
-      } else {
-        init();
-      }
-    }
-  })();
-</script>

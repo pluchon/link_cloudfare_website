@@ -14,7 +14,7 @@ import urllib.error
 import urllib.request
 from email.utils import formatdate
 from pathlib import Path
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = Path(__file__).resolve().parent / "out"
@@ -27,17 +27,44 @@ PREFIX = "personal_website_other/room"
 FILES = [
     ("study-room.glb", "model/gltf-binary"),
     ("room_ao.webp", "image/webp"),
+    ("room_dawn_lm.webp", "image/webp"),
+    ("room_noon_lm.webp", "image/webp"),
+    ("room_noon_closed_lm.webp", "image/webp"),
+    ("room_dusk_lm.webp", "image/webp"),
     ("room_night_lm.webp", "image/webp"),
+    ("window_gobo.webp", "image/webp"),
+    ("first_frame.webp", "image/webp"),
 ]
+
+
+def prepare_window_gobo() -> None:
+    """生成 512px 中世纪拱形窗棂 SpotLight Gobo 遮罩（window_gobo.webp）。"""
+    gobo_path = OUT / "window_gobo.webp"
+    gobo_im = Image.new("L", (512, 512), 0)
+    gobo_draw = ImageDraw.Draw(gobo_im)
+    gobo_draw.rectangle([96, 224, 416, 476], fill=255)
+    gobo_draw.ellipse([96, 64, 416, 384], fill=255)
+    for gx in (198, 314):
+        gobo_draw.rectangle([gx - 8, 64, gx + 8, 476], fill=0)
+    for gy in (180, 286, 392):
+        gobo_draw.rectangle([96, gy - 7, 416, gy + 7], fill=0)
+    gobo_im = gobo_im.filter(ImageFilter.GaussianBlur(radius=2.2))
+    gobo_im.save(gobo_path, "WEBP", quality=88, method=6)
+    print(f"[Gobo] Generated window_gobo.webp ({gobo_path.stat().st_size // 1024} KB)")
 
 
 def prepare_baked_webp() -> None:
     """将 Cycles 烘焙出的 PNG 平滑去噪并压成轻量化 WebP。"""
     specs = [
-        ("room_ao.png", "room_ao.webp", 0.35),
-        ("room_night_lm.png", "room_night_lm.webp", 0.65),
+        ("room_ao.png", "room_ao.webp", 0.35, 88),
+        ("room_dawn_lm.png", "room_dawn_lm.webp", 0.55, 88),
+        ("room_noon_lm.png", "room_noon_lm.webp", 0.55, 88),
+        ("room_noon_closed_lm.png", "room_noon_closed_lm.webp", 0.55, 88),
+        ("room_dusk_lm.png", "room_dusk_lm.webp", 0.55, 88),
+        ("room_night_lm.png", "room_night_lm.webp", 0.55, 88),
+        ("first_frame.png", "first_frame.webp", 0.0, 86),
     ]
-    for src_name, dst_name, blur_r in specs:
+    for src_name, dst_name, blur_r, q in specs:
         src = OUT / src_name
         dst = OUT / dst_name
         if not src.exists():
@@ -45,7 +72,8 @@ def prepare_baked_webp() -> None:
         if dst.exists() and dst.stat().st_mtime >= src.stat().st_mtime:
             continue
         with Image.open(src) as im:
-            im.filter(ImageFilter.GaussianBlur(radius=blur_r)).save(dst, "WEBP", quality=88, method=6)
+            out_im = im.filter(ImageFilter.GaussianBlur(radius=blur_r)) if blur_r > 0 else im
+            out_im.save(dst, "WEBP", quality=q, method=6)
         print(f"[WebP] Converted {src_name} -> {dst_name} ({dst.stat().st_size // 1024} KB)")
 
 
@@ -92,6 +120,7 @@ def verify_public(url: str, expected_len: int) -> None:
 
 
 def main() -> None:
+    prepare_window_gobo()
     prepare_baked_webp()
     stamp = time.strftime("%Y%m%d%H%M%S")
     urls: dict[str, str] = {"version": stamp}

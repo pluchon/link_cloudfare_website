@@ -2,35 +2,107 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import {
   asymmetricCruise,
-  BASE_MAX_DIST,
   BASE_MIN_DIST,
-  baseDistToU,
   bezier,
+  camDistToU,
+  computeScaleRig,
+  FREE_DISTANCE,
+  formatScaleDistance,
   MAP_MAX_DIST,
-  MAP_MIN_DIST,
-  mapDistToU,
-  SCALE_SPLIT,
+  PHYS_MAX_LY,
+  PHYS_MIN_LY,
+  physLyToU,
+  physRsToU,
+  SCALE_TICKS,
   smooth,
   smoother,
-  uToBaseDist,
-  uToMapDist,
+  U_FREE,
+  U_MAP_REF,
+  uToCamDist,
+  uToPhysLy,
+  uToPhysRs,
 } from './constants';
 
-describe('door constants & scale math', () => {
-  it('inverts base log scale accurately within [BASE_MIN_DIST, BASE_MAX_DIST]', () => {
-    expect(baseDistToU(BASE_MIN_DIST)).toBeCloseTo(0, 6);
-    expect(baseDistToU(BASE_MAX_DIST)).toBeCloseTo(SCALE_SPLIT, 6);
-    for (const d of [6, 18, 45, 120, 240]) {
-      expect(uToBaseDist(baseDistToU(d))).toBeCloseTo(d, 5);
+describe('door constants & continuous 2-stratum log scale math', () => {
+  it('inverts physical log scale accurately across [6 Rs, 1.4 Gly]', () => {
+    expect(physLyToU(PHYS_MIN_LY)).toBeCloseTo(0, 6);
+    expect(physLyToU(PHYS_MAX_LY)).toBeCloseTo(1, 6);
+    expect(physRsToU(BASE_MIN_DIST)).toBeCloseTo(0, 6);
+    expect(physRsToU(FREE_DISTANCE)).toBeCloseTo(U_FREE, 6);
+
+    for (const u of [0, 0.05, U_FREE, 0.2, 0.35, 0.5, 0.68, 0.85, 1]) {
+      expect(physLyToU(uToPhysLy(u))).toBeCloseTo(u, 6);
+      expect(physRsToU(uToPhysRs(u))).toBeCloseTo(u, 6);
     }
   });
 
-  it('inverts starmap log scale accurately within [MAP_MIN_DIST, MAP_MAX_DIST]', () => {
-    expect(mapDistToU(MAP_MIN_DIST)).toBeCloseTo(SCALE_SPLIT, 6);
-    expect(mapDistToU(MAP_MAX_DIST)).toBeCloseTo(1, 6);
-    for (const d of [42, 95, 224, 460]) {
-      expect(uToMapDist(mapDistToU(d))).toBeCloseTo(d, 5);
+  it('inverts camera distance bijection strictly and continuously across u in [0, 1]', () => {
+    expect(uToCamDist(0)).toBeCloseTo(BASE_MIN_DIST, 6);
+    expect(uToCamDist(U_FREE)).toBeCloseTo(FREE_DISTANCE, 6);
+    expect(uToCamDist(1)).toBeCloseTo(MAP_MAX_DIST, 6);
+
+    let prevD = -Infinity;
+    for (let i = 0; i <= 100; i++) {
+      const u = i / 100;
+      const d = uToCamDist(u);
+      expect(Number.isFinite(d)).toBe(true);
+      expect(d).toBeGreaterThan(prevD);
+      expect(camDistToU(d)).toBeCloseTo(u, 6);
+      prevD = d;
     }
+  });
+
+  it('maintains strict continuity and monotonicity across both strata in computeScaleRig', () => {
+    const N = 200;
+    let prevRig = computeScaleRig(0);
+    expect(prevRig.baseScale).toBeCloseTo(1, 6);
+    expect(prevRig.holeAlpha).toBeCloseTo(1, 6);
+    expect(prevRig.mapOpacity).toBeCloseTo(0, 6);
+
+    for (let i = 1; i <= N; i++) {
+      const u = i / N;
+      const rig = computeScaleRig(u);
+
+      // All values finite and non-negative
+      for (const val of Object.values(rig)) {
+        expect(Number.isFinite(val)).toBe(true);
+      }
+      expect(rig.physLy).toBeGreaterThan(prevRig.physLy);
+      expect(rig.physRs).toBeGreaterThan(prevRig.physRs);
+      expect(rig.camDist).toBeGreaterThan(prevRig.camDist);
+
+      // Stratum scales shrink monotonically as observer zooms out
+      if (u > U_FREE) {
+        expect(rig.baseScale).toBeLessThan(prevRig.baseScale);
+      } else {
+        expect(rig.baseScale).toBeCloseTo(1, 6);
+      }
+      expect(rig.starmapScale).toBeLessThan(prevRig.starmapScale);
+
+      // Continuity guard: no sudden jumps between adjacent 0.005 steps in opacities or cosmosMix
+      expect(Math.abs(rig.holeAlpha - prevRig.holeAlpha)).toBeLessThan(0.08);
+      expect(Math.abs(rig.baseCoreOpacity - prevRig.baseCoreOpacity)).toBeLessThan(0.08);
+      expect(Math.abs(rig.mapOpacity - prevRig.mapOpacity)).toBeLessThan(0.08);
+      expect(Math.abs(rig.cosmosMix - prevRig.cosmosMix)).toBeLessThan(0.05);
+
+      prevRig = rig;
+    }
+
+    const refRig = computeScaleRig(U_MAP_REF);
+    expect(refRig.starmapScale).toBeCloseTo(1, 6);
+    expect(prevRig.mapOpacity).toBeCloseTo(1, 6);
+    expect(prevRig.baseCoreOpacity).toBeCloseTo(0, 6);
+  });
+
+  it('orders SCALE_TICKS strictly from 6 Rs to 1.4 Gly', () => {
+    expect(SCALE_TICKS).toHaveLength(6);
+    expect(SCALE_TICKS[0].u).toBe(0);
+    expect(SCALE_TICKS[SCALE_TICKS.length - 1].u).toBe(1);
+    for (let i = 1; i < SCALE_TICKS.length; i++) {
+      expect(SCALE_TICKS[i].u).toBeGreaterThan(SCALE_TICKS[i - 1].u);
+    }
+    expect(formatScaleDistance(0)).toContain('Rs');
+    expect(formatScaleDistance(1)).toContain('Gly');
   });
 
   it('satisfies boundary conditions for easing curves', () => {

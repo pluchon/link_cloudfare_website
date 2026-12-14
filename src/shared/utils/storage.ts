@@ -10,8 +10,6 @@ export const STORAGE_KEYS = {
   jelly2048: 'nn-jelly-2048',
   pelicanRide: 'nn-pelican-ride',
   pelicanRider: 'nn-pelican-rider',
-  cosmicBest: 'nn-cosmic-atlas-best',
-  cosmicShip: 'nn-cosmic-ship',
 } as const;
 
 export function readLocal(key: string): string | null {
