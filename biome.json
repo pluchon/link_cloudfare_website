@@ -1,0 +1,67 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
+  "files": {
+    "includes": [
+      "src/**",
+      "functions/**",
+      "scripts/**/*.mjs",
+      "!dist",
+      "!.astro",
+      "!node_modules"
+    ]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended"
+    }
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "semicolons": "always"
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["**/*.astro"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUnusedImports": "off",
+            "noUnusedVariables": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/features/theme-transition/scene-curtain.ts"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noInnerDeclarations": "off"
+          },
+          "style": {
+            "useTemplate": "off",
+            "useExponentiationOperator": "off"
+          },
+          "suspicious": {
+            "noRedeclare": "off",
+            "noVar": "off"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,9 +1,6 @@
-import {
-  COOKIE_NAME,
-  isBypassedPath,
-  readCookie,
-  verifyGateCookie,
-} from './_lib/gate';
+import type { PagesFunction } from '@cloudflare/workers-types';
+
+import { COOKIE_NAME, isBypassedPath, readCookie, verifyGateCookie } from './_lib/gate';
 
 interface Env {
   TURNSTILE_SECRET_KEY?: string;

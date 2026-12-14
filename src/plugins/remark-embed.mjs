@@ -4,26 +4,18 @@
 // 这里只留一个占位，真正的内容在 lib/embeds.ts 里生成：帖子视窗要查别的集合，
 // 而 Markdown 是在加载器里渲染的，那时候集合还没建好。
 
+import { visit } from 'unist-util-visit';
+
 const KINDS = new Set(['post', 'link', 'xiaomeng']);
 
-function walk(node) {
-  if (!Array.isArray(node.children)) return;
-
-  for (let i = 0; i < node.children.length; i++) {
-    const child = node.children[i];
-
-    if (child.type === 'code' && KINDS.has(child.lang)) {
-      node.children[i] = {
-        type: 'html',
-        value: `<div data-embed="${child.lang}" data-value="${encodeURIComponent(child.value)}"></div>`,
-      };
-      continue;
-    }
-
-    walk(child);
-  }
-}
-
 export function remarkEmbed() {
-  return (tree) => walk(tree);
+  return (tree) => {
+    visit(tree, 'code', (node, index, parent) => {
+      if (!parent || index === undefined || !KINDS.has(node.lang)) return;
+      parent.children[index] = {
+        type: 'html',
+        value: `<div data-embed="${node.lang}" data-value="${encodeURIComponent(node.value)}"></div>`,
+      };
+    });
+  };
 }

@@ -7,6 +7,8 @@
 // 不渲染图注。alt 是截图工具自动生成的文件名（image-2026...、1752388690908），
 // 显示出来只是噪音；alt 仍然留在标签里给读屏软件用。
 
+import { visit } from 'unist-util-visit';
+
 const ESCAPE = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
 
 function escapeHtml(text) {
@@ -15,36 +17,27 @@ function escapeHtml(text) {
 
 // 只有独占一段的图片才套图版：`![](x) 后面还有字` 这种保持原样
 function loneImage(node) {
-  if (node.type !== 'paragraph' || !Array.isArray(node.children)) return null;
+  if (!Array.isArray(node.children)) return null;
   const kids = node.children.filter(
     (child) => !(child.type === 'text' && !child.value.trim()),
   );
   return kids.length === 1 && kids[0].type === 'image' ? kids[0] : null;
 }
 
-function walk(node) {
-  if (!Array.isArray(node.children)) return;
-
-  for (let i = 0; i < node.children.length; i++) {
-    const child = node.children[i];
-    const image = loneImage(child);
-
-    if (image) {
+export function remarkFigure() {
+  return (tree) => {
+    visit(tree, 'paragraph', (node, index, parent) => {
+      if (!parent || index === undefined) return;
+      const image = loneImage(node);
+      if (!image) return;
       const title = image.title ? ` title="${escapeHtml(image.title)}"` : '';
-      node.children[i] = {
+      parent.children[index] = {
         type: 'html',
         value:
           '<figure class="plate">' +
           `<img src="${escapeHtml(image.url)}" alt="${escapeHtml(image.alt || '')}"${title} loading="lazy" decoding="async">` +
           '</figure>',
       };
-      continue;
-    }
-
-    walk(child);
-  }
-}
-
-export function remarkFigure() {
-  return (tree) => walk(tree);
+    });
+  };
 }

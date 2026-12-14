@@ -1,12 +1,51 @@
 import * as THREE from 'three';
+import { supportsWebGL2 } from '@shared/utils/webgl';
+import {
+  BASE_MIN_DIST,
+  DIVE_MS,
+  DISK_N,
+  DISK_U,
+  DISK_V,
+  DOCK_MS,
+  EYE_LOCAL,
+  FOLD_MS,
+  FREE_DISTANCE,
+  FREE_PHI,
+  GALAXY_FLY_MS,
+  IMAGE_LAYER,
+  LEAVE_MS,
+  MAP_ENTER_MS,
+  MAP_LEAVE_MS,
+  MAP_MAX_DIST,
+  MAP_OVERVIEW_POS,
+  ORIGIN,
+  PROBE_BEACONS,
+  PROBE_ORBITS,
+  RETURN_MS,
+  STATION_ORBIT,
+  U_FREE,
+  U_MAP_REF,
+  U_STARMAP_UI,
+  UNDOCK_MS,
+  asymmetricCruise,
+  bezier,
+  camDistToU,
+  clamp01,
+  computeScaleRig,
+  formatScaleDistance,
+  smooth,
+  smoother,
+} from './constants';
+import { prefetchTargetAssets } from '@shared/transition/portal-loader';
+export { supportsWebGL2 };
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { holeVertex, holeFragment, dustVertex, dustFragment } from './shaders';
-import { buildStation } from './station';
-import { buildProbe, orbitFrame, orbitPath, orbitPosition, type Orbit } from './orbits';
+import { holeVertex, holeFragment, dustVertex, dustFragment } from '@shared/cosmos/shaders';
+import { buildStation } from '@shared/cosmos/station';
+import { buildProbe, orbitFrame, orbitPath, orbitPosition } from './orbits';
 import { travel, type LoaderUI } from './loader';
-import { buildRocks } from './rocks';
-import { lensPoint, warpBeta, warpCenter, warpImage, warpMaterial, warpObject, warpScale } from './warp';
-import { AZIMUTH_LABELS, STAR_NODES, buildStarMap, renderMiniMap, type StarNodeSpec } from './starmap';
+import { buildRocks } from '@shared/cosmos/rocks';
+import { warpBeta, warpCenter, warpImage, warpMaterial, warpObject, warpScale, lensPoint } from '@shared/cosmos/warp';
+import { AZIMUTH_LABELS, DOOR_STAR_NODES, buildStarMap, renderMiniMap, type StarNodeSpec } from '@shared/cosmos/starmap';
 
 // 屏幕上的一组标注：引线、端点圈、文字
 interface Tag {
@@ -34,6 +73,7 @@ export interface StarMapUI {
   scaleRoot: HTMLElement;
   scaleTrack: HTMLElement;
   scaleThumb: HTMLElement;
+  scalePill?: HTMLElement;
   barCode: HTMLElement;
   barTitle: HTMLElement;
   barMeta: HTMLElement;
@@ -72,6 +112,11 @@ interface DoorOptions {
   };
 }
 
+export interface DoorController {
+  dispose(): void;
+  travelTo(href: string, title: string): void;
+}
+
 type Mode =
   | 'deck'
   | 'leaving'
@@ -82,118 +127,31 @@ type Mode =
   | 'undocking'
   | 'warping'
   | 'diving'
-  | 'enteringMap'
-  | 'starmap'
-  | 'leavingMap'
   | 'flyingGalaxy'
-  | 'galaxy';
+  | 'galaxy'
+  | 'leavingGalaxy';
 
-// 五条探测器轨道都在盘面里（共面），半长轴 13 到 37 Rs，都在吸积盘（外径 10）外面；
-// 偏心率和近心点方向各不相同，俯视时是五个错开的椭圆
-const PROBE_ORBITS: Orbit[] = [
-  { a: 13, e: 0.12, inc: 0, node: 0, peri: 40, m0: 0.5 },
-  { a: 18, e: 0.08, inc: 0, node: 0, peri: 120, m0: 2.0 },
-  { a: 24, e: 0.16, inc: 0, node: 0, peri: 200, m0: 3.6 },
-  { a: 30, e: 0.1, inc: 0, node: 0, peri: 300, m0: 5.0 },
-  { a: 37, e: 0.18, inc: 0, node: 0, peri: 60, m0: 1.2 },
-];
 
-// 五个探测器的信标灯颜色：项目琥珀、工具青、探究紫、日常绿、小萌粉
-const PROBE_BEACONS = [0xffc070, 0x8fd4ff, 0xc8a0ff, 0x9fe6b0, 0xffa6c9];
-
-// 空间站：45 Rs 的圆轨道，和盘面只差 3°，所以甲板上看到的几乎是侧视的经典造型。
-// 起点放在盘面上方最高处，开场是从盘面上方一点点俯看
-const STATION_ORBIT: Orbit = { a: 45, e: 0, inc: -3, node: 0, peri: 0, m0: -Math.PI / 2 };
-
-// 甲板局部坐标里的人眼：离扶栏 1.4，眼高 0.32，扶栏在视线下方约 6.5°。
-// 黑洞在 45 Rs 外，阴影加下方光弧约占 5°，再近扶栏就太大、再远就挡住光弧
-const EYE_LOCAL = new THREE.Vector3(0, 0.32, 0.95);
-
-// 自由视角：绕人马座 A* 黑洞巡航，略压低仰角让空间站、五颗探测器与吸积盘更有史诗纵深
-const FREE_DISTANCE = 68;
-const FREE_PHI = 0.76;
-
-const DISK_N = new THREE.Vector3(0, 1, 0);
-const DISK_U = new THREE.Vector3(1, 0, 0);
-const DISK_V = new THREE.Vector3(0, 0, -1);
-
-const LEAVE_MS = 3800;
-const RETURN_MS = 5200;
-const DOCK_MS = 2400;
-const UNDOCK_MS = 2600;
-const MAP_ENTER_MS = 2400;
-const MAP_LEAVE_MS = 2000;
-const GALAXY_FLY_MS = 3800;
-// 点屏幕后，屏幕收起要这么久，收完才开始俯冲
-const FOLD_MS = 650;
-const DIVE_MS = 4600;
-// 要画次像的物体和灯光额外放在这一层
-const IMAGE_LAYER = 1;
-
-// 斯隆长城高空俯瞰默认机位与共用对数尺度参数（顶部 6 Rs -> 分界 35% -> 底部 1.4 GLY）
-const BASE_MIN_DIST = 6;
-const BASE_MAX_DIST = 240;
-const SCALE_SPLIT = 0.35;
-const MAP_OVERVIEW_POS = new THREE.Vector3(22, 114, 224);
-const MAP_MIN_DIST = 42;
-const MAP_MAX_DIST = 460;
-
-const ORIGIN = new THREE.Vector3();
-const smooth = (t: number) => t * t * (3 - 2 * t);
-// 五次平滑阶跃：起步与刹停零加速度冲击，转场平移顺滑不晕
-const smoother = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
-// 慢加速巡航曲线（Beta(3,4) 精确积分）：极缓磁吸起步 -> 中段加速跃迁 -> 悠长失重悬停刹停
-const asymmetricCruise = (t: number) => t * t * t * (20 - 45 * t + 36 * t * t - 10 * t * t * t);
-const clamp01 = (t: number) => Math.min(Math.max(t, 0), 1);
-
-const baseDistToU = (d: number) =>
-  SCALE_SPLIT *
-  clamp01((Math.log(Math.max(d, BASE_MIN_DIST)) - Math.log(BASE_MIN_DIST)) / (Math.log(BASE_MAX_DIST) - Math.log(BASE_MIN_DIST)));
-const uToBaseDist = (u: number) =>
-  Math.exp(THREE.MathUtils.lerp(Math.log(BASE_MIN_DIST), Math.log(BASE_MAX_DIST), clamp01(u / SCALE_SPLIT)));
-const mapDistToU = (d: number) =>
-  SCALE_SPLIT +
-  (1 - SCALE_SPLIT) *
-    clamp01((Math.log(Math.max(d, MAP_MIN_DIST)) - Math.log(MAP_MIN_DIST)) / (Math.log(MAP_MAX_DIST) - Math.log(MAP_MIN_DIST)));
-const uToMapDist = (u: number) =>
-  Math.exp(THREE.MathUtils.lerp(Math.log(MAP_MIN_DIST), Math.log(MAP_MAX_DIST), clamp01((u - SCALE_SPLIT) / (1 - SCALE_SPLIT))));
-
-// 三次贝塞尔：飞行路线用，起点终点每帧可以重新算（空间站、探测器都在动）
-function bezier(p0: THREE.Vector3, p1: THREE.Vector3, p2: THREE.Vector3, p3: THREE.Vector3, t: number, out: THREE.Vector3) {
-  const u = 1 - t;
-  return out
-    .copy(p0)
-    .multiplyScalar(u * u * u)
-    .addScaledVector(p1, 3 * u * u * t)
-    .addScaledVector(p2, 3 * u * t * t)
-    .addScaledVector(p3, t * t * t);
-}
-
-export function supportsWebGL2(): boolean {
-  try {
-    return !!document.createElement('canvas').getContext('webgl2');
-  } catch {
-    return false;
-  }
-}
-
-export function mountDoor(options: DoorOptions): () => void {
+export function mountDoor(options: DoorOptions): DoorController {
   const { canvas, target, veil, copy, hud } = options;
 
   // 手机和小屏：步数、星点层、粒子、速度线都往下压，横向光晕也不画
   const lite = matchMedia('(pointer: coarse)').matches || innerWidth < 768;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // 黑洞是逐像素光线步进，开销跟像素数成正比。开场先用 0.75 倍，帧时间宽裕再慢慢往上加
+  // 黑洞是逐像素光线步进，开销跟像素数成正比。开场直接落在目标清晰度附近，避免开场连续多轮升档 resize
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  const maxRatio = Math.min(devicePixelRatio, lite ? 1 : 1.5);
-  let ratio = Math.min(maxRatio, 0.75);
+  const maxRatio = Math.min(devicePixelRatio, lite ? 0.95 : 1.35);
+  let ratio = Math.min(maxRatio, lite ? 0.9 : 1.15);
+  let pendingRatio: number | null = null;
   renderer.setPixelRatio(ratio);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.enabled = false;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(38, 1, 0.02, 1200);
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.02, 4000);
   scene.add(camera);
 
   // ---- 黑洞与深空：全屏四边形，先画，后面的东西都盖在它上面 ----
@@ -207,7 +165,6 @@ export function mountDoor(options: DoorOptions): () => void {
   let dustAlpha = 1;
   let mapOpacity = 0;
   let cosmosMix = 0;
-  let nucleusGlow = 0;
 
   const holeUniforms = {
     uCamPos: { value: new THREE.Vector3() },
@@ -231,26 +188,28 @@ export function mountDoor(options: DoorOptions): () => void {
     uCosmosMix: { value: 0 },
     uNucleusGlow: { value: 0 },
   };
-  const defines: Record<string, number | string> = { STEPS: lite ? 84 : 136 };
-  if (lite) defines.LITE = '';
-  const hole = new THREE.Mesh(
-    new THREE.PlaneGeometry(2, 2),
-    new THREE.ShaderMaterial({
-      vertexShader: holeVertex,
-      fragmentShader: holeFragment,
-      uniforms: holeUniforms,
-      defines,
-      // 深度由片元着色器按光线算出来写入，所以不做比较、只写
-      depthFunc: THREE.AlwaysDepth,
-    }),
-  );
+  const mainDefines: Record<string, number | string> = { STEPS: lite ? 60 : 96 };
+  if (lite) mainDefines.LITE = '';
+  const mainHoleMat = new THREE.ShaderMaterial({
+    vertexShader: holeVertex,
+    fragmentShader: holeFragment,
+    uniforms: holeUniforms,
+    defines: mainDefines,
+    // 深度由片元着色器按光线算出来写入，所以不做比较、只写
+    depthFunc: THREE.AlwaysDepth,
+  });
+  const hole = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mainHoleMat);
   hole.frustumCulled = false;
   hole.renderOrder = -1;
   scene.add(hole);
 
+  // ---- Stratum 0 基地局域锚点组（空间站、轨道、探测器、小行星带随连续尺度平滑缩放） ----
+  const baseRig = new THREE.Group();
+  scene.add(baseRig);
+
   // ---- 空间站 ----
   const station = buildStation();
-  scene.add(station);
+  baseRig.add(station);
   const stationFrame = orbitFrame(STATION_ORBIT);
   const stationUp = new THREE.Vector3(0, 1, 0).applyQuaternion(stationFrame);
   station.up.copy(stationUp);
@@ -279,7 +238,7 @@ export function mountDoor(options: DoorOptions): () => void {
   // ---- 轨迹线：甲板上看很淡，离开甲板才清楚；空间站自己的虚线轨道只在自由视角显示 ----
   const trackMaterial = new THREE.LineBasicMaterial({ color: 0xe9e6f0, transparent: true, opacity: 0.06, depthWrite: false });
   warpMaterial(trackMaterial);
-  for (const orbit of PROBE_ORBITS) scene.add(new THREE.LineLoop(orbitPath(orbit), trackMaterial));
+  for (const orbit of PROBE_ORBITS) baseRig.add(new THREE.LineLoop(orbitPath(orbit), trackMaterial));
   const stationTrackMaterial = new THREE.LineDashedMaterial({
     color: 0xe9e6f0,
     transparent: true,
@@ -291,14 +250,14 @@ export function mountDoor(options: DoorOptions): () => void {
   warpMaterial(stationTrackMaterial);
   const stationTrack = new THREE.LineLoop(orbitPath(STATION_ORBIT), stationTrackMaterial);
   stationTrack.computeLineDistances();
-  scene.add(stationTrack);
+  baseRig.add(stationTrack);
 
   // ---- 探测器 ----
   const probes = options.probes.map((spec, i) => {
     const tint = new THREE.Color(PROBE_BEACONS[i]);
     const { group, beacon } = buildProbe(PROBE_BEACONS[i]);
     warpObject(group, false);
-    scene.add(group);
+    baseRig.add(group);
     return { ...spec, orbit: PROBE_ORBITS[i], frame: orbitFrame(PROBE_ORBITS[i]), group, beacon, tint, phase: i * 1.3 };
   });
   type Probe = (typeof probes)[number];
@@ -351,8 +310,48 @@ export function mountDoor(options: DoorOptions): () => void {
   dust.frustumCulled = false;
   scene.add(dust);
 
-  // ---- 深空星图与斯隆长城（随主场景一同挂载并预编译，确保首帧即呈完整画面） ----
-  const starMap = buildStarMap(lite);
+  // ---- Stratum 0 -> 1 过渡锚点：利落柔和的暖金星点核心（替代旧银心雾团与旋涡星系盘） ----
+  const baseCoreGeo = new THREE.BufferGeometry();
+  baseCoreGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3));
+  const baseCoreUniforms = {
+    uOpacity: { value: 0 },
+    uSize: { value: 18 },
+  };
+  const baseCoreMat = new THREE.ShaderMaterial({
+    uniforms: baseCoreUniforms,
+    vertexShader: /* glsl */ `
+      uniform float uSize;
+      void main() {
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = uSize;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      uniform float uOpacity;
+      void main() {
+        if (uOpacity <= 0.004) discard;
+        vec2 uv = gl_PointCoord - 0.5;
+        float r2 = dot(uv, uv);
+        if (r2 > 0.25) discard;
+        float core = exp(-r2 * 44.0);
+        float halo = exp(-r2 * 12.0) * 0.28;
+        vec3 col = mix(vec3(1.0, 0.78, 0.47), vec3(1.0, 0.96, 0.88), core);
+        float a = clamp((core + halo) * uOpacity, 0.0, 1.0);
+        gl_FragColor = vec4(col * a, a);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const baseCore = new THREE.Points(baseCoreGeo, baseCoreMat);
+  baseCore.visible = false;
+  baseCore.frustumCulled = false;
+  scene.add(baseCore);
+
+  // ---- Stratum 1: 深空星图与斯隆长城（锚定在 ORIGIN） ----
+  const starMap = buildStarMap(lite, true);
   scene.add(starMap.group);
 
   // ---- 速度线：挂在相机上，只在俯冲和跃迁时出现，从前方迎面掠过 ----
@@ -445,7 +444,7 @@ export function mountDoor(options: DoorOptions): () => void {
 
   // ---- 外围的小行星带和两颗岩质行星：按开场时空间站的方向摆，从甲板一眼就能看见 ----
   const rocks = buildRocks(lite, stationPos.clone().normalize());
-  scene.add(rocks.group);
+  baseRig.add(rocks.group);
   for (const root of [station, rocks.group, ...probes.map((p) => p.group)]) {
     root.traverse((object) => object.layers.enable(IMAGE_LAYER));
   }
@@ -461,17 +460,29 @@ export function mountDoor(options: DoorOptions): () => void {
   let leavePhi = Math.PI / 2;
   let docked: Probe | null = null;
   let activeGalaxy: StarNodeSpec | null = null;
+  let savedMapCam: { pos: THREE.Vector3; target: THREE.Vector3; scaleU: number } | null = null;
   let selectedStar: StarNodeSpec | null = null;
   let mapFocus: { fromTarget: THREE.Vector3; toTarget: THREE.Vector3; fromPos: THREE.Vector3; toPos: THREE.Vector3; startAt: number } | null = null;
-  const from = { pos: new THREE.Vector3(), target: new THREE.Vector3(), fov: 41, holeAlpha: 1, holeScale: 1, mapOpacity: 0, scaleU: baseDistToU(STATION_ORBIT.a) };
-  let scaleU = baseDistToU(STATION_ORBIT.a);
+  let scaleFly: {
+    fromU: number;
+    toU: number;
+    fromTarget: THREE.Vector3;
+    toTarget: THREE.Vector3;
+    fromDir: THREE.Vector3;
+    toDir: THREE.Vector3 | null;
+    startAt: number;
+    duration: number;
+  } | null = null;
+  const from = { pos: new THREE.Vector3(), target: new THREE.Vector3(), fov: 41, holeAlpha: 1, holeScale: 1, mapOpacity: 0, scaleU: camDistToU(STATION_ORBIT.a) };
+  let scaleU = camDistToU(STATION_ORBIT.a);
+  let lastUiMode: 'free' | 'starmap' = 'free';
   const offset = new THREE.Vector3();
   const spherical = new THREE.Spherical();
   const sm = options.starmap;
   const holeTextEl = options.hole.label.querySelector<HTMLElement>('[data-tag-text]') ?? options.hole.label;
   const baseHoleText = holeTextEl.textContent ?? '';
-  const starNodeMap = new Map(STAR_NODES.map((n) => [n.id, n]));
-  const starPosVec = new Map(STAR_NODES.map((n) => [n.id, new THREE.Vector3(...n.position)]));
+  const starNodeMap = new Map(DOOR_STAR_NODES.map((n) => [n.id, n]));
+  const starPosVec = new Map(DOOR_STAR_NODES.map((n) => [n.id, new THREE.Vector3(...n.position)]));
   const diskTiltQuat = new THREE.Quaternion();
   const diskTiltEuler = new THREE.Euler();
 
@@ -507,11 +518,13 @@ export function mountDoor(options: DoorOptions): () => void {
   }
 
   function baseFov() {
-    // 竖屏放宽视野；基地取 41° 增强甲板与轨道透视宏阔感，斯隆长城俯瞰取 42°，星系黑洞近景取 58° 放大巨物压迫感
-    if (camera.aspect < 1) return mode === 'galaxy' || mode === 'flyingGalaxy' ? 66 : 62;
+    // 竖屏放宽视野；基地取 41° 增强甲板与轨道透视宏阔感，随 cosmosMix 平滑过渡至 42°，星系黑洞近景取 58° 放大巨物压迫感
+    if (camera.aspect < 1) {
+      if (mode === 'galaxy' || mode === 'flyingGalaxy') return 64;
+      return 62;
+    }
     if (mode === 'galaxy' || mode === 'flyingGalaxy') return 58;
-    if (mode === 'starmap' || mode === 'enteringMap') return 42;
-    return 41;
+    return THREE.MathUtils.lerp(41, 42, cosmosMix);
   }
 
   // 标注文字的宽度：只在启动和窗口变化时量。每帧读 offsetWidth 会逼浏览器每帧重排，开场那点卡顿有一部分就是它
@@ -531,7 +544,9 @@ export function mountDoor(options: DoorOptions): () => void {
     const h = canvas.clientHeight;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    if (mode !== 'diving' && mode !== 'warping') camera.fov = baseFov();
+    if (mode !== 'diving' && mode !== 'warping') {
+      camera.fov = baseFov();
+    }
     camera.updateProjectionMatrix();
     holeUniforms.uAspect.value = camera.aspect;
     measureLabels();
@@ -559,11 +574,9 @@ export function mountDoor(options: DoorOptions): () => void {
     docked: '已对接',
     warping: '跃迁',
     diving: '穿越视界',
-    enteringMap: '',
-    starmap: '',
-    leavingMap: '',
     flyingGalaxy: '星际跃迁',
     galaxy: '星系奇点',
+    leavingGalaxy: '返回星图',
   };
 
   function selectStarNode(node: StarNodeSpec | null) {
@@ -581,6 +594,20 @@ export function mountDoor(options: DoorOptions): () => void {
     sm.barMeta.textContent = 'Z = 0.073 · 大尺度纤维网';
   }
 
+  function syncFreeUiMode(force = false) {
+    if (!sm || mode !== 'free') return;
+    const uiMode: 'free' | 'starmap' = scaleU >= U_STARMAP_UI ? 'starmap' : 'free';
+    if (!force && uiMode === lastUiMode) return;
+    lastUiMode = uiMode;
+    sm.miniBtn.dataset.mode = uiMode;
+    sm.layer.dataset.mode = uiMode;
+    hud.guide.dataset.mode = uiMode;
+    sm.scaleRoot.dataset.mode = 'free';
+    if (uiMode === 'starmap') {
+      selectStarNode(selectedStar);
+    }
+  }
+
   function setMode(next: Mode) {
     mode = next;
     modeAt = performance.now();
@@ -592,14 +619,15 @@ export function mountDoor(options: DoorOptions): () => void {
     from.mapOpacity = mapOpacity;
     from.scaleU = scaleU;
     leavePhi = spherical.setFromVector3(offset.copy(camera.position).sub(controls.target)).phi;
+    document.documentElement.dataset.doorMode = next;
     hud.view.textContent = viewNames[next];
     hud.guide.dataset.mode = next;
     if (sm) {
       sm.miniBtn.dataset.mode = next;
       sm.layer.dataset.mode = next;
       sm.scaleRoot.dataset.mode = next;
-      if (next === 'starmap') {
-        selectStarNode(selectedStar);
+      if (next === 'free') {
+        syncFreeUiMode(true);
       } else if (next === 'galaxy' && activeGalaxy) {
         selectStarNode(activeGalaxy);
       }
@@ -615,6 +643,7 @@ export function mountDoor(options: DoorOptions): () => void {
   controls.addEventListener('start', () => {
     armed = true;
     mapFocus = null;
+    scaleFly = null;
     scaleDampingActive = false;
     targetScaleU = null;
     dragScaleU = null;
@@ -643,7 +672,7 @@ export function mountDoor(options: DoorOptions): () => void {
 
   // 屏幕上离指针最近、20px 以内的探测器
   function probeAt(clientX: number, clientY: number): Probe | null {
-    if (mode !== 'deck' && mode !== 'free' && mode !== 'leaving') return null;
+    if ((mode !== 'deck' && mode !== 'free' && mode !== 'leaving') || scaleU > 0.15) return null;
     const rect = canvas.getBoundingClientRect();
     let best: Probe | null = null;
     let bestD = 20;
@@ -664,13 +693,14 @@ export function mountDoor(options: DoorOptions): () => void {
 
   // 深空星图模式：屏幕上离指针最近、28px 以内的星系/地标节点
   function starNodeAt(clientX: number, clientY: number): StarNodeSpec | null {
-    if (mode !== 'starmap') return null;
+    if (mode !== 'free' || scaleU < U_STARMAP_UI) return null;
     const rect = canvas.getBoundingClientRect();
+    const smScale = starMap.group.scale.x;
     let best: StarNodeSpec | null = null;
     let bestD = 28;
-    for (const node of STAR_NODES) {
+    for (const node of DOOR_STAR_NODES) {
       const pos = starPosVec.get(node.id)!;
-      const v = offsetTmp.copy(pos).project(camera);
+      const v = offsetTmp.copy(pos).multiplyScalar(smScale).project(camera);
       if (v.z > 1) continue;
       const sx = rect.left + (v.x * 0.5 + 0.5) * rect.width;
       const sy = rect.top + (-v.y * 0.5 + 0.5) * rect.height;
@@ -693,7 +723,12 @@ export function mountDoor(options: DoorOptions): () => void {
 
   // 镜头被脚本接管、用户不能拖的模式
   function scripted() {
-    return mode !== 'deck' && mode !== 'free' && mode !== 'leaving' && mode !== 'starmap' && mode !== 'galaxy';
+    return (
+      mode !== 'deck' &&
+      mode !== 'free' &&
+      mode !== 'leaving' &&
+      mode !== 'galaxy'
+    );
   }
 
   // 俯冲进黑洞：基地黑洞去首页，探测器去对应分类，画廊/游戏星系中心黑洞去画廊或游戏大厅
@@ -701,6 +736,7 @@ export function mountDoor(options: DoorOptions): () => void {
   function startDive(href: string, title: string) {
     diveTo.href = href;
     diveTo.title = title;
+    prefetchTargetAssets(href);
     if (still) {
       travel(href, title, options.loader);
       return;
@@ -708,6 +744,7 @@ export function mountDoor(options: DoorOptions): () => void {
     settleControls();
     controls.enabled = false;
     canvas.style.cursor = '';
+    veil.style.transition = '';
     setMode('diving');
   }
 
@@ -715,95 +752,82 @@ export function mountDoor(options: DoorOptions): () => void {
     if (mode === 'diving' || mode === 'warping') return;
     closeTerminal();
     if (mode === 'galaxy' && activeGalaxy?.href) {
-      startDive(activeGalaxy.href, `正在穿越视界 · 前往「${activeGalaxy.targetLabel ?? activeGalaxy.name}」`);
+      const diveTitle =
+        activeGalaxy.id === 'base'
+          ? '正在穿越视界 · 前往基地'
+          : `正在穿越视界 · 前往「${activeGalaxy.targetLabel ?? activeGalaxy.name}」`;
+      startDive(activeGalaxy.href, diveTitle);
       return;
     }
-    if (mode === 'starmap' || mode === 'enteringMap' || mode === 'leavingMap' || mode === 'flyingGalaxy') return;
+    if (mode === 'flyingGalaxy' || holeAlpha < 0.5) return;
     startDive(target, '正在穿越视界 · 前往基地');
   }
 
-  // ---- 斯隆长城与星系黑洞切换 ----
-  const enterMapGoal = MAP_OVERVIEW_POS.clone();
-  const leaveMapTo = new THREE.Vector3();
+  // ---- 统一连续尺度飞行（斯隆长城全览 <-> 基地黑洞 <-> 外围星系黑洞） ----
   const galaxyGoalPos = new THREE.Vector3();
   const galaxyGoalTarget = new THREE.Vector3();
 
-  function openStarMap(goalPos = MAP_OVERVIEW_POS) {
-    if (!sm || mode === 'starmap' || mode === 'enteringMap' || mode === 'diving' || mode === 'warping') return;
+  function flyScaleTo(toU: number, toTarget = ORIGIN, toDir: THREE.Vector3 | null = null, duration = MAP_ENTER_MS) {
+    if (!sm || mode === 'diving' || mode === 'warping') return;
     closeTerminal();
     docked = null;
     activeGalaxy = null;
     mapFocus = null;
-    enterMapGoal.copy(goalPos);
-    if (goalPos === MAP_OVERVIEW_POS && camera.aspect < 1) {
-      enterMapGoal.multiplyScalar(1.22);
-    }
-    settleControls();
-    controls.enabled = false;
-    canvas.style.cursor = '';
-    if (still) {
-      setMode('starmap');
-      camera.position.copy(enterMapGoal);
-      controls.target.copy(ORIGIN);
-      camera.fov = baseFov();
-      camera.updateProjectionMatrix();
-      holeAlpha = 0;
-      dustAlpha = 0;
-      mapOpacity = 1;
-      cosmosMix = 1;
-      controls.enableZoom = true;
-      controls.enablePan = true;
-      controls.minDistance = MAP_MIN_DIST;
-      controls.maxDistance = MAP_MAX_DIST;
-      controls.enabled = true;
-      controls.update();
-      return;
-    }
-    setMode('enteringMap');
-  }
-
-  function closeStarMap(targetDist = FREE_DISTANCE) {
-    if (mode !== 'starmap' && mode !== 'enteringMap') return;
-    activeGalaxy = null;
-    mapFocus = null;
     holeCenter.copy(ORIGIN);
-    holeScale = 1;
     holeTheme = 0;
     setDiskTilt(0, 0);
     holeTextEl.textContent = baseHoleText;
     labelWidth.set(options.hole.label, options.hole.label.offsetWidth);
-    const theta = Math.atan2(camera.position.x, camera.position.z);
-    spherical.set(THREE.MathUtils.clamp(targetDist, BASE_MIN_DIST, BASE_MAX_DIST), FREE_PHI, theta);
-    leaveMapTo.setFromSpherical(spherical);
-    settleControls();
-    controls.enabled = false;
-    canvas.style.cursor = '';
-    if (still) {
-      camera.position.copy(leaveMapTo);
-      controls.target.copy(ORIGIN);
-      camera.fov = baseFov();
-      camera.updateProjectionMatrix();
-      holeAlpha = 1;
-      dustAlpha = 1;
-      mapOpacity = 0;
-      cosmosMix = 0;
-      controls.enableZoom = true;
-      controls.enablePan = true;
+    const curDir = offsetTmp.copy(camera.position).sub(controls.target);
+    if (curDir.lengthSq() < 1e-4) curDir.copy(MAP_OVERVIEW_POS);
+    curDir.normalize();
+    if (mode !== 'free') {
+      settleControls();
+      controls.enableZoom = false;
       controls.minDistance = BASE_MIN_DIST;
-      controls.maxDistance = BASE_MAX_DIST;
+      controls.maxDistance = MAP_MAX_DIST;
       controls.enabled = true;
-      controls.update();
       setMode('free');
+    }
+    if (still) {
+      scaleFly = null;
+      scaleU = clamp01(toU);
+      const rig = computeScaleRig(scaleU);
+      const dir = toDir ? toDir.clone().normalize() : curDir.clone();
+      controls.target.copy(toTarget);
+      camera.position.copy(toTarget).addScaledVector(dir, rig.camDist);
+      controls.update();
       return;
     }
-    setMode('leavingMap');
+    scaleFly = {
+      fromU: scaleU,
+      toU: clamp01(toU),
+      fromTarget: controls.target.clone(),
+      toTarget: toTarget.clone(),
+      fromDir: curDir.clone(),
+      toDir: toDir ? toDir.clone().normalize() : null,
+      startAt: performance.now(),
+      duration,
+    };
+  }
+
+  function openStarMap() {
+    if (!sm || mode === 'diving' || mode === 'warping') return;
+    const overviewDir = MAP_OVERVIEW_POS.clone().normalize();
+    flyScaleTo(U_MAP_REF, ORIGIN, overviewDir, MAP_ENTER_MS);
+  }
+
+  function closeStarMap(targetDist = FREE_DISTANCE) {
+    if (mode !== 'free') return;
+    flyScaleTo(camDistToU(targetDist), ORIGIN, null, MAP_LEAVE_MS);
   }
 
   function focusStarLandmark(node: StarNodeSpec) {
     selectStarNode(node);
-    const targetPos = new THREE.Vector3(...node.position);
+    const smScale = starMap.group.scale.x;
+    const targetPos = new THREE.Vector3(...node.position).multiplyScalar(smScale);
     const dir = offsetTmp.copy(camera.position).sub(controls.target);
-    const dist = THREE.MathUtils.clamp(dir.length(), 85, 195);
+    const dist = THREE.MathUtils.clamp(dir.length(), 85 * smScale, 220 * smScale);
     if (dir.lengthSq() < 1e-4) dir.set(0.2, 0.4, 1);
     dir.normalize();
     mapFocus = {
@@ -817,9 +841,23 @@ export function mountDoor(options: DoorOptions): () => void {
 
   function flyToGalaxy(node: StarNodeSpec) {
     if (!node.href) return;
+    if (mode === 'free') {
+      savedMapCam = {
+        pos: camera.position.clone(),
+        target: controls.target.clone(),
+        scaleU,
+      };
+    } else if (!savedMapCam) {
+      savedMapCam = {
+        pos: MAP_OVERVIEW_POS.clone(),
+        target: ORIGIN.clone(),
+        scaleU: U_MAP_REF,
+      };
+    }
     activeGalaxy = node;
     selectedStar = node;
     mapFocus = null;
+    scaleFly = null;
     holeCenter.set(...node.position);
     holeScale = node.holeScale ?? 1.85;
     holeTheme = node.holeTheme ?? 0;
@@ -852,44 +890,36 @@ export function mountDoor(options: DoorOptions): () => void {
 
   function returnToStarMap() {
     if (mode !== 'galaxy' && mode !== 'flyingGalaxy') return;
-    enterMapGoal.copy(MAP_OVERVIEW_POS);
-    if (camera.aspect < 1) {
-      enterMapGoal.multiplyScalar(1.22);
+    const goalPos = savedMapCam?.pos ?? MAP_OVERVIEW_POS;
+    const goalTarget = savedMapCam?.target ?? ORIGIN;
+    const goalU = savedMapCam?.scaleU ?? U_MAP_REF;
+    if (still) {
+      activeGalaxy = null;
+      holeCenter.copy(ORIGIN);
+      holeTheme = 0;
+      setDiskTilt(0, 0);
+      scaleU = goalU;
+      savedMapCam = null;
+      camera.position.copy(goalPos);
+      controls.target.copy(goalTarget);
+      controls.enableZoom = false;
+      controls.enablePan = scaleU >= U_STARMAP_UI;
+      controls.minDistance = BASE_MIN_DIST;
+      controls.maxDistance = MAP_MAX_DIST;
+      controls.enabled = true;
+      setMode('free');
+      applyLiveScale(scaleU);
+      controls.update();
+      return;
     }
     settleControls();
     controls.enabled = false;
     canvas.style.cursor = '';
-    if (still) {
-      activeGalaxy = null;
-      holeCenter.copy(ORIGIN);
-      holeScale = 1;
-      holeAlpha = 0;
-      dustAlpha = 0;
-      nucleusGlow = 0;
-      holeTheme = 0;
-      setDiskTilt(0, 0);
-      holeTextEl.textContent = baseHoleText;
-      labelWidth.set(options.hole.label, options.hole.label.offsetWidth);
-      mapOpacity = 1;
-      cosmosMix = 1;
-      camera.position.copy(enterMapGoal);
-      controls.target.copy(ORIGIN);
-      camera.fov = baseFov();
-      camera.updateProjectionMatrix();
-      controls.enableZoom = true;
-      controls.enablePan = true;
-      controls.minDistance = MAP_MIN_DIST;
-      controls.maxDistance = MAP_MAX_DIST;
-      controls.enabled = true;
-      controls.update();
-      setMode('starmap');
-      return;
-    }
-    setMode('enteringMap');
+    setMode('leavingGalaxy');
   }
 
   function handleStarNodeClick(node: StarNodeSpec) {
-    if (mode !== 'starmap') return;
+    if (mode !== 'free' || scaleU < U_STARMAP_UI) return;
     if (node.id === 'base') {
       closeStarMap();
     } else if (node.kind === 'hub') {
@@ -1008,12 +1038,13 @@ export function mountDoor(options: DoorOptions): () => void {
       returnToStarMap();
       return;
     }
-    if (mode === 'starmap' || mode === 'enteringMap') {
+    if (mode === 'free' && scaleU > U_FREE + 0.08) {
       closeStarMap();
       return;
     }
     if (mode === 'free' || mode === 'leaving' || mode === 'docked' || mode === 'docking' || mode === 'undocking') {
       closeTerminal();
+      scaleFly = null;
       settleControls();
       controls.enabled = false;
       setMode('returning');
@@ -1022,7 +1053,28 @@ export function mountDoor(options: DoorOptions): () => void {
 
   let hovering = false;
   let down: { x: number; y: number } | null = null;
+  const activeTouches = new Map<number, { x: number; y: number }>();
+  let pinchDist0 = 0;
+  let pinchU0 = 0;
+
+  const touchPairDist = () => {
+    const pts = Array.from(activeTouches.values());
+    if (pts.length < 2) return 0;
+    return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+  };
+
   const onDown = (e: PointerEvent) => {
+    if (e.pointerType === 'touch') {
+      activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activeTouches.size === 2 && mode === 'free') {
+        pinchDist0 = touchPairDist();
+        pinchU0 = targetScaleU ?? scaleU;
+        scaleFly = null;
+        mapFocus = null;
+        down = null;
+        return;
+      }
+    }
     down = { x: e.clientX, y: e.clientY };
   };
   const onLeave = () => {
@@ -1031,6 +1083,19 @@ export function mountDoor(options: DoorOptions): () => void {
     dockPointerY = 0;
   };
   const onMove = (e: PointerEvent) => {
+    if (e.pointerType === 'touch' && activeTouches.has(e.pointerId)) {
+      activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activeTouches.size === 2 && mode === 'free' && pinchDist0 > 10) {
+        const d = touchPairDist();
+        if (d > 10) {
+          // 双指张开放大（减小 u 靠近黑洞），捏合缩小（增大 u 退向深空）
+          const du = -Math.log(d / pinchDist0) * 0.24;
+          targetScaleU = clamp01(pinchU0 + du);
+          scaleDampingActive = true;
+        }
+        return;
+      }
+    }
     if (down && mode === 'docked' && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) {
       undock();
       return;
@@ -1047,7 +1112,7 @@ export function mountDoor(options: DoorOptions): () => void {
       hovering = false;
       return;
     }
-    if (mode === 'starmap') {
+    if (mode === 'free' && scaleU >= U_STARMAP_UI) {
       hovering = false;
       const onStar = !!starNodeAt(e.clientX, e.clientY);
       canvas.style.cursor = onStar ? 'pointer' : down ? 'grabbing' : 'grab';
@@ -1059,11 +1124,15 @@ export function mountDoor(options: DoorOptions): () => void {
     canvas.style.cursor = hovering || onProbe ? 'pointer' : down ? 'grabbing' : 'grab';
   };
   const onUp = (e: PointerEvent) => {
+    if (e.pointerType === 'touch') {
+      activeTouches.delete(e.pointerId);
+      if (activeTouches.size < 2) pinchDist0 = 0;
+    }
     if (!down) return;
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
     down = null;
     if (moved >= 6 || scripted()) return;
-    if (mode === 'starmap') {
+    if (mode === 'free' && scaleU >= U_STARMAP_UI) {
       const node = starNodeAt(e.clientX, e.clientY);
       if (node) handleStarNodeClick(node);
       return;
@@ -1094,32 +1163,27 @@ export function mountDoor(options: DoorOptions): () => void {
     return { onLabel, onScreen };
   });
 
-  // 统一对数尺度滑尺：顶部 6 Rs (基地黑洞) <-> 分界 35% <-> 底部 1.4 GLY (斯隆长城)
-  // 长按拖动拥有 1.48x 轻微放大杠杆 + 流体阻尼惯性；普通滚轮缩放保持标准阻尼
-  const DRAG_LEVER = 1.48;
+  // 统一连续对数尺度滑尺：顶部 6 Rs (人马座 A*) -> 100 AU -> 1 ly -> 50 kly -> 10 Mly -> 1.4 Gly (斯隆长城)
+  // 桌面端 1.35x 杠杆；触屏端 1:1 精准跟手 + 靠近滑块免跳变抓取 + 独立事件隔离
+  const DRAG_LEVER_MOUSE = 1.35;
+  const DRAG_LEVER_TOUCH = 1.0;
   let draggingScale = false;
+  let activeScalePointerId: number | null = null;
+  let activeScaleIsTouch = false;
   let dragScaleU: number | null = null;
   let targetScaleU: number | null = null;
   let scaleDampingActive = false;
   let scaleAnchorU = 0;
   let scaleDownY = 0;
   let scaleMoved = false;
-  let scaleDownAtStarMap = false;
-
-  const pointerYToU = (clientY: number) => {
-    const rect = sm!.scaleTrack.getBoundingClientRect();
-    return clamp01((clientY - rect.top) / Math.max(rect.height, 1));
-  };
 
   const applyLiveScale = (u: number) => {
     if (!sm) return;
-    dragScaleU = u;
-    scaleU = u;
+    const clampedU = clamp01(u);
+    dragScaleU = clampedU;
+    scaleU = clampedU;
     mapFocus = null;
-
-    const holeFade = 1 - smooth(clamp01((u - 0.27) / 0.14));
-    const mapFade = smooth(clamp01((u - 0.30) / 0.12));
-    const cosFade = smooth(clamp01((u - 0.28) / 0.13));
+    scaleFly = null;
 
     if (mode === 'deck' || mode === 'returning' || mode === 'leaving') {
       offset.copy(eye).normalize();
@@ -1130,135 +1194,119 @@ export function mountDoor(options: DoorOptions): () => void {
       offset.normalize();
     }
 
-    if (u < SCALE_SPLIT) {
-      const d = uToBaseDist(u);
-      activeGalaxy = null;
-      holeCenter.copy(ORIGIN);
-      holeScale = 1;
-      holeTheme = 0;
-      setDiskTilt(0, 0);
-      if (mode !== 'free') {
-        controls.target.copy(ORIGIN);
-        controls.enableZoom = true;
-        controls.enablePan = true;
-        controls.minDistance = BASE_MIN_DIST;
-        controls.maxDistance = BASE_MAX_DIST;
-        controls.enabled = true;
-        setMode('free');
-      }
-      holeAlpha = holeFade;
-      dustAlpha = holeAlpha;
-      mapOpacity = mapFade;
-      cosmosMix = cosFade;
-      nucleusGlow = 0;
-      camera.position.copy(controls.target).addScaledVector(offset, d);
-      camera.fov = THREE.MathUtils.lerp(camera.aspect < 1 ? 62 : 41, camera.aspect < 1 ? 62 : 42, cosFade);
-      camera.updateProjectionMatrix();
-    } else {
-      const d = uToMapDist(u);
-      if (u < 0.46 && controls.target.lengthSq() > 0.05) {
-        controls.target.lerp(ORIGIN, smooth(clamp01((0.46 - u) / 0.11)));
-      }
-      if (mode !== 'starmap') {
-        if (offset.y < 0.26) {
-          offset.y = 0.26;
-          offset.normalize();
-        }
-        controls.target.copy(ORIGIN);
-        controls.enableZoom = true;
-        controls.enablePan = true;
-        controls.minDistance = MAP_MIN_DIST;
-        controls.maxDistance = MAP_MAX_DIST;
-        controls.enabled = true;
-        setMode('starmap');
-      }
-      holeAlpha = holeFade;
-      dustAlpha = holeAlpha;
-      mapOpacity = mapFade;
-      cosmosMix = cosFade;
-      nucleusGlow = 0;
-      camera.position.copy(controls.target).addScaledVector(offset, d);
-      camera.fov = camera.aspect < 1 ? 62 : 42;
-      camera.updateProjectionMatrix();
+    if (mode !== 'free') {
+      controls.target.copy(ORIGIN);
+      controls.enableZoom = false;
+      controls.minDistance = BASE_MIN_DIST;
+      controls.maxDistance = MAP_MAX_DIST;
+      controls.enabled = true;
+      setMode('free');
     }
+
+    const rig = computeScaleRig(clampedU);
+    activeGalaxy = null;
+    holeCenter.copy(ORIGIN);
+    holeTheme = 0;
+    setDiskTilt(0, 0);
+    holeScale = rig.baseScale;
+    holeAlpha = rig.holeAlpha;
+    dustAlpha = rig.holeAlpha;
+    mapOpacity = rig.mapOpacity;
+    cosmosMix = rig.cosmosMix;
+
+    if (clampedU < 0.78 && controls.target.lengthSq() > 1e-5) {
+      controls.target.lerp(ORIGIN, smooth(clamp01((0.78 - clampedU) / 0.12)));
+    }
+    controls.enablePan = clampedU >= U_STARMAP_UI;
+    camera.position.copy(controls.target).addScaledVector(offset, rig.camDist);
+    camera.fov = baseFov();
+    camera.updateProjectionMatrix();
+    syncFreeUiMode();
   };
 
-  const scalable = () => mode === 'leaving' || mode === 'free' || mode === 'starmap';
+  const scalable = () => mode === 'leaving' || mode === 'free';
 
   const onScaleDown = (e: PointerEvent) => {
-    if (!sm || !scalable()) return;
+    if (!sm || !scalable() || activeScalePointerId !== null) return;
     e.preventDefault();
+    e.stopPropagation();
     draggingScale = true;
+    activeScalePointerId = e.pointerId;
+    activeScaleIsTouch = e.pointerType === 'touch';
     scaleDownY = e.clientY;
     scaleMoved = false;
-    scaleDownAtStarMap = mode === 'starmap';
-    sm.scaleRoot.setPointerCapture(e.pointerId);
-    const clickU = pointerYToU(e.clientY);
-    const sameRealm = (!scaleDownAtStarMap && clickU < SCALE_SPLIT) || (scaleDownAtStarMap && clickU >= SCALE_SPLIT);
-    if (sameRealm) {
-      targetScaleU = clickU;
-      scaleAnchorU = clickU;
-      scaleDampingActive = true;
-    } else {
-      targetScaleU = null;
-      scaleDampingActive = false;
+    scaleFly = null;
+    sm.scaleRoot.dataset.dragging = 'true';
+    try {
+      sm.scaleRoot.setPointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
     }
+    const rect = sm.scaleTrack.getBoundingClientRect();
+    const clickU = clamp01((e.clientY - rect.top) / Math.max(rect.height, 1));
+    const thumbY = rect.top + clamp01(scaleU) * rect.height;
+    const grabSlop = activeScaleIsTouch ? 36 : 16;
+    if (Math.abs(e.clientY - thumbY) <= grabSlop) {
+      // 手指/光标抓在当前游标附近：原地锚定零跳变，直接 1:1 顺滑拖走
+      scaleAnchorU = scaleU;
+      targetScaleU = scaleU;
+    } else {
+      scaleAnchorU = clickU;
+      targetScaleU = clickU;
+    }
+    scaleDampingActive = true;
   };
 
   const onScaleMove = (e: PointerEvent) => {
-    if (!draggingScale || !scalable() || !sm) return;
-    if (!scaleMoved && Math.abs(e.clientY - scaleDownY) > 5) {
+    if (!draggingScale || e.pointerId !== activeScalePointerId || !scalable() || !sm) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const moveThreshold = activeScaleIsTouch ? 3 : 5;
+    if (!scaleMoved && Math.abs(e.clientY - scaleDownY) > moveThreshold) {
       scaleMoved = true;
-      if (targetScaleU === null) {
-        scaleAnchorU = scaleU;
-        scaleDownY = e.clientY;
-        scaleDampingActive = true;
-      }
     }
     if (scaleMoved) {
       const trackH = Math.max(sm.scaleTrack.getBoundingClientRect().height, 1);
-      const deltaU = ((e.clientY - scaleDownY) / trackH) * DRAG_LEVER;
+      const lever = activeScaleIsTouch ? DRAG_LEVER_TOUCH : DRAG_LEVER_MOUSE;
+      const deltaU = ((e.clientY - scaleDownY) / trackH) * lever;
       targetScaleU = clamp01(scaleAnchorU + deltaU);
       scaleDampingActive = true;
     }
   };
 
   const onScaleUp = (e: PointerEvent) => {
-    if (!draggingScale) return;
-    const wasTapAcross = !scaleMoved && targetScaleU === null;
+    if (!draggingScale || e.pointerId !== activeScalePointerId) return;
+    e.stopPropagation();
     draggingScale = false;
+    activeScalePointerId = null;
+    delete sm?.scaleRoot.dataset.dragging;
     try {
       sm?.scaleRoot.releasePointerCapture(e.pointerId);
     } catch {
       /* ignore */
     }
-    if (wasTapAcross && sm) {
-      dragScaleU = null;
-      scaleDampingActive = false;
-      const u = pointerYToU(e.clientY);
-      if (!scaleDownAtStarMap && u >= SCALE_SPLIT) {
-        const goal = MAP_OVERVIEW_POS.clone().setLength(uToMapDist(u));
-        openStarMap(goal);
-      } else if (scaleDownAtStarMap && u < SCALE_SPLIT) {
-        closeStarMap(uToBaseDist(u));
-      }
+  };
+  const onTouchCancel = (e: PointerEvent) => {
+    if (e.pointerType === 'touch') {
+      activeTouches.delete(e.pointerId);
+      if (activeTouches.size < 2) pinchDist0 = 0;
     }
   };
 
-  // 滚轮触及尺度边界时平滑双向跨越（基地最远 240 Rs 往外拉出斯隆长城；斯隆长城原点拉近至 42 Mpc 回归基地）
   const onWheel = (e: WheelEvent) => {
-    if (draggingScale || scripted()) return;
-    if (mode === 'free' && e.deltaY > 0 && camera.position.distanceTo(controls.target) >= BASE_MAX_DIST - 8) {
-      openStarMap();
-    } else if (
-      mode === 'starmap' &&
-      e.deltaY < 0 &&
-      controls.target.length() < 16 &&
-      camera.position.distanceTo(controls.target) <= MAP_MIN_DIST + 4
-    ) {
-      closeStarMap();
-    }
+    if (mode !== 'free') return;
+    e.preventDefault();
+    if (draggingScale) return;
+    scaleFly = null;
+    mapFocus = null;
+    const baseU = targetScaleU ?? scaleU;
+    const modeMul = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? Math.max(canvas.clientHeight, 400) : 1;
+    const dy = e.deltaY * modeMul;
+    const step = Math.sign(dy) * Math.min(Math.abs(dy), 180) * 0.00016;
+    targetScaleU = clamp01(baseU + step);
+    scaleDampingActive = true;
   };
+
   const onMiniClick = () => {
     if (mode === 'galaxy' || mode === 'flyingGalaxy') returnToStarMap();
     else openStarMap();
@@ -1281,14 +1329,18 @@ export function mountDoor(options: DoorOptions): () => void {
   }
 
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') goBack();
-    else if (e.key === 'Enter' && document.activeElement === canvas) dive();
+    if (e.key === 'Escape') {
+      goBack();
+    } else if (e.key === 'Enter' && document.activeElement === canvas) {
+      dive();
+    }
   };
   canvas.addEventListener('pointerdown', onDown);
   canvas.addEventListener('pointermove', onMove);
   canvas.addEventListener('pointerup', onUp);
+  canvas.addEventListener('pointercancel', onTouchCancel);
   canvas.addEventListener('pointerleave', onLeave);
-  canvas.addEventListener('wheel', onWheel, { passive: true });
+  canvas.addEventListener('wheel', onWheel, { passive: false });
   canvas.addEventListener('dblclick', goBack);
   options.hole.label.addEventListener('click', onHoleLabel);
   window.addEventListener('keydown', onKey);
@@ -1375,9 +1427,15 @@ export function mountDoor(options: DoorOptions): () => void {
       rim.copy(holeCenter).addScaledVector(right, 2.9 * holeScale).project(camera);
       const radiusPx = Math.abs((rim.x * 0.5 + 0.5) * canvas.clientWidth - s.x);
       if (mode === 'galaxy') {
-        const dotX = THREE.MathUtils.clamp(s.x + radiusPx * 0.16, 56, canvas.clientWidth * 0.30);
-        const dotY = THREE.MathUtils.clamp(s.y - radiusPx * 0.08, 200, canvas.clientHeight * 0.50);
-        drawTag(options.hole, dotX, dotY, 24);
+        if (activeGalaxy?.id === 'base') {
+          const dotX = THREE.MathUtils.clamp(s.x - radiusPx * 0.36, 64, canvas.clientWidth - 260);
+          const dotY = THREE.MathUtils.clamp(s.y + radiusPx * 0.44, canvas.clientHeight * 0.46, canvas.clientHeight - 175);
+          drawTag(options.hole, dotX, dotY, 22);
+        } else {
+          const dotX = THREE.MathUtils.clamp(s.x + radiusPx * 0.16, 56, canvas.clientWidth * 0.30);
+          const dotY = THREE.MathUtils.clamp(s.y - radiusPx * 0.08, 200, canvas.clientHeight * 0.50);
+          drawTag(options.hole, dotX, dotY, 24);
+        }
       } else {
         drawTag(options.hole, s.x + radiusPx * 0.72, Math.max(s.y - radiusPx * 0.72, 110), 46);
       }
@@ -1474,6 +1532,10 @@ export function mountDoor(options: DoorOptions): () => void {
   }
 
   function frame() {
+    if (disposed || navigating) {
+      raf = 0;
+      return;
+    }
     raf = requestAnimationFrame(frame);
     const now = performance.now();
     const dt = Math.min((now - last) / 1000, 0.05);
@@ -1497,7 +1559,7 @@ export function mountDoor(options: DoorOptions): () => void {
     let diveRush = 0;
 
     placeStation();
-    if (mode !== 'starmap' && mode !== 'galaxy' && mode !== 'flyingGalaxy') updateProbes();
+    if (mode !== 'galaxy' && mode !== 'flyingGalaxy' && scaleU < 0.24) updateProbes();
     stationQuat.copy(station.quaternion);
 
     if (mode === 'deck') {
@@ -1506,17 +1568,60 @@ export function mountDoor(options: DoorOptions): () => void {
       offset.applyQuaternion(lastQuat.invert()).applyQuaternion(stationQuat);
       camera.position.copy(eye);
       controls.target.copy(eye).add(offset);
+      scaleU = camDistToU(camera.position.length());
+      holeScale = 1;
       holeAlpha += (1 - holeAlpha) * Math.min(dt * 6, 1);
       dustAlpha = holeAlpha;
       mapOpacity += (0 - mapOpacity) * Math.min(dt * 6, 1);
       cosmosMix = mapOpacity;
     } else if (mode === 'free') {
-      if (dragScaleU === null && !scaleDampingActive) {
-        holeAlpha += (1 - holeAlpha) * Math.min(dt * 6, 1);
-        dustAlpha = holeAlpha;
-        mapOpacity += (0 - mapOpacity) * Math.min(dt * 6, 1);
-        cosmosMix = mapOpacity;
+      if (scaleFly) {
+        const fk = still ? 1 : clamp01((now - scaleFly.startAt) / scaleFly.duration);
+        const fe = asymmetricCruise(fk);
+        scaleU = THREE.MathUtils.lerp(scaleFly.fromU, scaleFly.toU, fe);
+        controls.target.lerpVectors(scaleFly.fromTarget, scaleFly.toTarget, fe);
+        if (scaleFly.toDir) {
+          offset.copy(scaleFly.fromDir).lerp(scaleFly.toDir, fe).normalize();
+        } else {
+          offset.copy(camera.position).sub(controls.target);
+          if (offset.lengthSq() < 1e-4) offset.copy(scaleFly.fromDir);
+          offset.normalize();
+        }
+        const rig = computeScaleRig(scaleU);
+        camera.position.copy(controls.target).addScaledVector(offset, rig.camDist);
+        if (fk >= 1) {
+          scaleFly = null;
+          controls.update();
+        }
+      } else if (mapFocus) {
+        const fk = clamp01((now - mapFocus.startAt) / 850);
+        const fe = smoother(fk);
+        controls.target.lerpVectors(mapFocus.fromTarget, mapFocus.toTarget, fe);
+        camera.position.lerpVectors(mapFocus.fromPos, mapFocus.toPos, fe);
+        scaleU = camDistToU(camera.position.distanceTo(controls.target));
+        if (fk >= 1) mapFocus = null;
+      } else if (dragScaleU === null && !scaleDampingActive) {
+        scaleU = camDistToU(camera.position.distanceTo(controls.target));
       }
+
+      if (scaleU < 0.78 && controls.target.lengthSq() > 1e-5 && !scaleFly && !mapFocus) {
+        controls.target.lerp(ORIGIN, Math.min(dt * 8, 1) * smooth(clamp01((0.78 - scaleU) / 0.14)));
+      }
+      controls.enablePan = scaleU >= U_STARMAP_UI && !scaleFly && !scaleDampingActive;
+
+      const rig = computeScaleRig(scaleU);
+      holeCenter.copy(ORIGIN);
+      holeScale = rig.baseScale;
+      holeAlpha = rig.holeAlpha;
+      dustAlpha = rig.holeAlpha;
+      mapOpacity = rig.mapOpacity;
+      cosmosMix = rig.cosmosMix;
+      const targetFov = baseFov();
+      if (Math.abs(camera.fov - targetFov) > 0.02) {
+        camera.fov = targetFov;
+        camera.updateProjectionMatrix();
+      }
+      syncFreeUiMode();
     } else if (mode === 'leaving') {
       // 减少动态效果时一步到位
       const k = still ? 1 : smooth(clamp01(t / LEAVE_MS));
@@ -1528,11 +1633,12 @@ export function mountDoor(options: DoorOptions): () => void {
       spherical.phi = THREE.MathUtils.lerp(leavePhi, FREE_PHI, k);
       controls.target.copy(goalLook);
       camera.position.copy(goalLook).add(offset.setFromSpherical(spherical));
+      scaleU = camDistToU(camera.position.distanceTo(goalLook));
       if (k >= 1) {
-        controls.enableZoom = true;
-        controls.enablePan = true;
-        controls.minDistance = 6;
-        controls.maxDistance = 240;
+        controls.enableZoom = false;
+        controls.enablePan = false;
+        controls.minDistance = BASE_MIN_DIST;
+        controls.maxDistance = MAP_MAX_DIST;
         setMode('free');
       }
     } else if (mode === 'returning') {
@@ -1573,10 +1679,10 @@ export function mountDoor(options: DoorOptions): () => void {
       if (k >= 1) {
         camera.position.copy(undockTo);
         controls.target.copy(ORIGIN);
-        controls.enableZoom = true;
-        controls.enablePan = true;
-        controls.minDistance = 6;
-        controls.maxDistance = 240;
+        controls.enableZoom = false;
+        controls.enablePan = false;
+        controls.minDistance = BASE_MIN_DIST;
+        controls.maxDistance = MAP_MAX_DIST;
         controls.enabled = true;
         controls.update();
         setMode('free');
@@ -1612,89 +1718,6 @@ export function mountDoor(options: DoorOptions): () => void {
         controls.target.copy(dockLook);
         if (mode === 'warping' && t >= FOLD_MS) startDive(docked.href, `正在穿越视界 · 前往「${docked.label}」`);
       }
-    } else if (mode === 'enteringMap') {
-      // 从基地或星系黑洞顺滑退回星际尺度：先退入核球星云，再掠出宿主星系、展开斯隆长城全景
-      const k = clamp01(t / MAP_ENTER_MS);
-      const e = smoother(k);
-      camera.position.lerpVectors(from.pos, enterMapGoal, e);
-      controls.target.lerpVectors(from.target, ORIGIN, smoother(clamp01(k / 0.88)));
-      camera.fov = THREE.MathUtils.lerp(from.fov, camera.aspect < 1 ? 62 : 42, e);
-      camera.updateProjectionMatrix();
-      holeAlpha = from.holeAlpha * (1 - smooth(clamp01(k / 0.38)));
-      holeScale = THREE.MathUtils.lerp(from.holeScale, from.holeScale * 0.28, clamp01(k / 0.42));
-      dustAlpha = holeAlpha;
-      const fromGalaxy = activeGalaxy !== null;
-      nucleusGlow = fromGalaxy ? Math.pow(Math.sin(clamp01((k - 0.14) / 0.36) * Math.PI), 1.4) * 0.44 : 0;
-      mapOpacity = THREE.MathUtils.lerp(from.mapOpacity, 1, smoother(clamp01((k - 0.24) / 0.76)));
-      cosmosMix = THREE.MathUtils.lerp(from.mapOpacity, 1, smoother(clamp01((k - 0.12) / 0.72)));
-      if (k >= 1) {
-        activeGalaxy = null;
-        holeCenter.copy(ORIGIN);
-        holeScale = 1;
-        holeAlpha = 0;
-        dustAlpha = 0;
-        nucleusGlow = 0;
-        holeTheme = 0;
-        setDiskTilt(0, 0);
-        holeTextEl.textContent = baseHoleText;
-        labelWidth.set(options.hole.label, options.hole.label.offsetWidth);
-        mapOpacity = 1;
-        cosmosMix = 1;
-        camera.position.copy(enterMapGoal);
-        controls.target.copy(ORIGIN);
-        controls.enableZoom = true;
-        controls.enablePan = true;
-        controls.minDistance = MAP_MIN_DIST;
-        controls.maxDistance = MAP_MAX_DIST;
-        controls.enabled = true;
-        controls.update();
-        setMode('starmap');
-      }
-    } else if (mode === 'starmap') {
-      if (dragScaleU === null && !scaleDampingActive) {
-        holeAlpha += (0 - holeAlpha) * Math.min(dt * 6, 1);
-        dustAlpha = holeAlpha;
-        nucleusGlow = 0;
-        mapOpacity += (1 - mapOpacity) * Math.min(dt * 6, 1);
-        cosmosMix = mapOpacity;
-      }
-      if (mapFocus) {
-        const fk = clamp01((now - mapFocus.startAt) / 850);
-        const fe = smoother(fk);
-        controls.target.lerpVectors(mapFocus.fromTarget, mapFocus.toTarget, fe);
-        camera.position.lerpVectors(mapFocus.fromPos, mapFocus.toPos, fe);
-        if (fk >= 1) mapFocus = null;
-      }
-    } else if (mode === 'leavingMap') {
-      // 从斯隆长城顺滑推进回人马座 A* 自由视角
-      const k = clamp01(t / MAP_LEAVE_MS);
-      const e = smoother(k);
-      camera.position.lerpVectors(from.pos, leaveMapTo, e);
-      controls.target.lerpVectors(from.target, ORIGIN, e);
-      camera.fov = THREE.MathUtils.lerp(from.fov, camera.aspect < 1 ? 62 : 41, e);
-      camera.updateProjectionMatrix();
-      mapOpacity = 1 - smoother(clamp01(k / 0.68));
-      cosmosMix = mapOpacity;
-      nucleusGlow = 0;
-      holeAlpha = smooth(clamp01((k - 0.32) / 0.68));
-      dustAlpha = holeAlpha;
-      holeScale = 1;
-      if (k >= 1) {
-        mapOpacity = 0;
-        cosmosMix = 0;
-        nucleusGlow = 0;
-        holeAlpha = 1;
-        dustAlpha = 1;
-        camera.position.copy(leaveMapTo);
-        controls.target.copy(ORIGIN);
-        controls.enableZoom = true;
-        controls.enablePan = true;
-        controls.minDistance = BASE_MIN_DIST;
-        controls.maxDistance = BASE_MAX_DIST;
-        controls.enabled = true;
-        controls.update();
-        setMode('free');
-      }
     } else if (mode === 'flyingGalaxy' && activeGalaxy) {
       // 符合天体物理尺度的四阶段跨尺度航行：
       // 1) 星系际锁星慢加速接近宿主星系（此时看不见黑洞）
@@ -1716,7 +1739,6 @@ export function mountDoor(options: DoorOptions): () => void {
 
       mapOpacity = from.mapOpacity * (1 - smoother(clamp01((k - 0.16) / 0.42)));
       cosmosMix = 1 - smooth(clamp01((k - 0.22) / 0.42));
-      nucleusGlow = Math.pow(Math.sin(clamp01((k - 0.24) / 0.44) * Math.PI), 1.4) * 0.56;
       holeAlpha = smooth(clamp01((k - 0.56) / 0.30));
       holeScale = THREE.MathUtils.lerp(targetScale * 0.34, targetScale, smoother(clamp01((k - 0.54) / 0.40)));
       dustAlpha = smooth(clamp01((k - 0.40) / 0.44));
@@ -1724,7 +1746,6 @@ export function mountDoor(options: DoorOptions): () => void {
 
       if (k >= 1) {
         holeScale = targetScale;
-        nucleusGlow = 0;
         cosmosMix = 0;
         beta = 0;
         camera.fov = targetFov;
@@ -1747,7 +1768,49 @@ export function mountDoor(options: DoorOptions): () => void {
       dustAlpha = 1;
       mapOpacity = 0;
       cosmosMix = 0;
-      nucleusGlow = 0;
+    } else if (mode === 'leavingGalaxy') {
+      const k = clamp01(t / 1850);
+      const posEase = asymmetricCruise(k);
+      const aimEase = smoother(clamp01(k / 0.72));
+      const goalPos = savedMapCam?.pos ?? MAP_OVERVIEW_POS;
+      const goalTarget = savedMapCam?.target ?? ORIGIN;
+      const goalU = savedMapCam?.scaleU ?? U_MAP_REF;
+      const targetRig = computeScaleRig(goalU);
+      const targetFov = camera.aspect < 1 ? 62 : 42;
+
+      camera.position.lerpVectors(from.pos, goalPos, posEase);
+      controls.target.lerpVectors(from.target, goalTarget, aimEase);
+      camera.fov = THREE.MathUtils.lerp(from.fov, targetFov, smoother(k));
+      camera.updateProjectionMatrix();
+
+      holeAlpha = from.holeAlpha * (1 - smooth(clamp01(k / 0.48)));
+      dustAlpha = from.holeAlpha * (1 - smooth(clamp01(k / 0.42)));
+      holeScale = THREE.MathUtils.lerp(from.holeScale, from.holeScale * 0.28, smoother(clamp01(k / 0.52)));
+      mapOpacity = THREE.MathUtils.lerp(from.mapOpacity, targetRig.mapOpacity, smooth(clamp01((k - 0.22) / 0.56)));
+      cosmosMix = smooth(clamp01((k - 0.18) / 0.54));
+      beta = 0.06 * Math.pow(Math.sin(clamp01((k - 0.12) / 0.55) * Math.PI), 1.5);
+
+      if (k >= 1) {
+        activeGalaxy = null;
+        holeCenter.copy(ORIGIN);
+        holeTheme = 0;
+        setDiskTilt(0, 0);
+        scaleU = goalU;
+        savedMapCam = null;
+        beta = 0;
+        camera.fov = targetFov;
+        camera.updateProjectionMatrix();
+        camera.position.copy(goalPos);
+        controls.target.copy(goalTarget);
+        controls.enableZoom = false;
+        controls.enablePan = scaleU >= U_STARMAP_UI;
+        controls.minDistance = BASE_MIN_DIST;
+        controls.maxDistance = MAP_MAX_DIST;
+        controls.enabled = true;
+        setMode('free');
+        applyLiveScale(scaleU);
+        controls.update();
+      }
     } else if (mode === 'diving') {
       // 先平滑转正对准当前黑洞中心，再沿测地线加速冲进视界；后半段速度接近光速，星空往前方收拢成隧道
       const k = clamp01(t / DIVE_MS);
@@ -1782,9 +1845,10 @@ export function mountDoor(options: DoorOptions): () => void {
       }
     }
 
-    // 滑尺长按拖动的流体阻尼惯性（持续平滑逼近 targetScaleU，松手后保留一小段丝滑尾迹）
+    // 滑尺长按拖动的流体阻尼惯性（拖动期间精准跟手，松手后保留一小段丝滑尾迹）
     if (scaleDampingActive && targetScaleU !== null) {
-      scaleU += (targetScaleU - scaleU) * Math.min(dt * 9.5, 1);
+      const damp = draggingScale ? (activeScaleIsTouch ? 12.0 : 9.5) : 5.4;
+      scaleU += (targetScaleU - scaleU) * Math.min(dt * damp, 1);
       applyLiveScale(scaleU);
       if (!draggingScale && Math.abs(targetScaleU - scaleU) < 0.0008) {
         scaleU = targetScaleU;
@@ -1792,30 +1856,47 @@ export function mountDoor(options: DoorOptions): () => void {
         scaleDampingActive = false;
         targetScaleU = null;
         dragScaleU = null;
-        if (mode === 'free' || mode === 'starmap') controls.update();
+        if (mode === 'free') controls.update();
       }
     }
 
-    // 基地局域物体：仅在基地近景或从基地退回星图、基地黑洞尚未消退时显示；
-    // 在斯隆长城、其他星系或从其他星系返回斯隆长城全览的整段航行中全程隐藏
+    const freeRig = mode === 'free' ? computeScaleRig(scaleU) : null;
+
+    // 基地局域物体（Stratum 0）：随连续尺度平滑缩入银心核球并淡出；在外围星系特写时全程隐藏
     const inCosmos =
-      mode === 'starmap' ||
       mode === 'galaxy' ||
       mode === 'flyingGalaxy' ||
-      mapOpacity > 0.55 ||
-      (mode === 'enteringMap' && (activeGalaxy !== null || holeAlpha < 0.25)) ||
-      (mode === 'diving' && activeGalaxy !== null);
+      mode === 'leavingGalaxy' ||
+      (mode === 'diving' && activeGalaxy !== null) ||
+      (freeRig !== null && freeRig.basePropsAlpha <= 0.005);
 
     if (!inCosmos) {
+      baseRig.scale.setScalar(freeRig ? freeRig.baseScale : 1);
+      baseRig.visible = true;
       station.visible = mode !== 'diving' || !behindHole(stationPos, 2.0);
       for (const p of probes) p.group.visible = true;
       rocks.group.visible = true;
       rocks.update(simTime, behindHole);
     } else {
+      baseRig.visible = false;
       station.visible = false;
       for (const p of probes) p.group.visible = false;
       rocks.group.visible = false;
     }
+
+    // Stratum 0 -> 1 暖金星点核心与斯隆长城连续缩放
+    const coreOpacity = freeRig ? freeRig.baseCoreOpacity : 0;
+    baseCore.visible = coreOpacity > 0.004;
+    if (baseCore.visible) {
+      baseCoreUniforms.uOpacity.value = coreOpacity;
+      baseCoreUniforms.uSize.value = 18 * ratio;
+    }
+    starMap.group.scale.setScalar(freeRig ? freeRig.starmapScale : 1);
+
+    skyLight.intensity = 0.38;
+    diskLight.intensity = 2.55;
+    diskLight.color.setHex(0xffc894);
+    coronaLight.intensity = 0.52;
 
     holeUniforms.uBeta.value = beta;
     warpBeta.value = beta;
@@ -1825,9 +1906,10 @@ export function mountDoor(options: DoorOptions): () => void {
     holeUniforms.uHoleAlpha.value = holeAlpha;
     holeUniforms.uHoleTheme.value = holeTheme;
     holeUniforms.uCosmosMix.value =
-      mode === 'flyingGalaxy' || mode === 'enteringMap' || dragScaleU !== null || mapOpacity > 0.005 ? cosmosMix : mapOpacity;
-    holeUniforms.uNucleusGlow.value =
-      mode === 'flyingGalaxy' || mode === 'enteringMap' ? nucleusGlow : 0;
+      mode === 'flyingGalaxy' || mode === 'leavingGalaxy' || mode === 'free' || mapOpacity > 0.005
+        ? cosmosMix
+        : mapOpacity;
+    holeUniforms.uNucleusGlow.value = 0;
     dustUniforms.uDustAlpha.value = dustAlpha;
     dustUniforms.uHoleTheme.value = holeTheme;
     dustUniforms.uSize.value = holeScale > 1.25 ? 14 : 18;
@@ -1835,14 +1917,18 @@ export function mountDoor(options: DoorOptions): () => void {
     starMap.setOpacity(mapOpacity, simTime, ratio);
     updateStreaks(beta, dt);
 
-    if (scripted() || scaleDampingActive) camera.lookAt(controls.target);
-    else controls.update();
+    if (scripted() || scaleDampingActive || scaleFly !== null) {
+      camera.lookAt(controls.target);
+    } else {
+      controls.update();
+    }
     if (mode === 'diving') shakeCamera(diveRush, beta, dt);
     camera.updateMatrixWorld();
     lastQuat.copy(stationQuat);
 
-    // 平时保持完全透明（开场由加载层直接渐隐揭开），仅在坠入视界末尾置黑转场
-    if (mode !== 'diving' && lastVeilOpacity !== '0') {
+    // 平时保持完全透明（开场由加载层直接渐隐揭开），转场与深空入场阶段由对应状态控制遮幕
+    const ownsVeil = mode === 'diving';
+    if (!ownsVeil && lastVeilOpacity !== '0') {
       lastVeilOpacity = '0';
       veil.style.opacity = '0';
     }
@@ -1862,16 +1948,16 @@ export function mountDoor(options: DoorOptions): () => void {
       copy.style.opacity = co;
     }
 
-    // 轨迹线：甲板上很淡，离开甲板就清楚一些；对接、星图或离开基地向深空退回时收起
-    const away = mode === 'free' || mode === 'leaving' ? 1 : 0;
+    // 轨迹线：甲板上很淡，离开甲板就清楚一些；随 Stratum 0 淡出而收起
+    const away = (mode === 'free' && scaleU < 0.14) || mode === 'leaving' ? 1 : 0;
     const nearProbe = mode === 'docked' || mode === 'docking' || mode === 'warping';
-    const baseFade = inCosmos || mode === 'diving' ? 0 : mode === 'enteringMap' ? holeAlpha : 1;
+    const baseFade = inCosmos || mode === 'diving' ? 0 : freeRig ? freeRig.basePropsAlpha : 1;
     const trackGoal = (away ? 0.18 : nearProbe ? 0.11 : 0.06) * baseFade;
-    if (inCosmos && (activeGalaxy !== null || mode === 'starmap' || mode === 'galaxy' || mode === 'flyingGalaxy')) {
+    if (inCosmos) {
       trackMaterial.opacity = 0;
       stationTrackMaterial.opacity = 0;
     } else {
-      const rate = Math.min(dt * (mode === 'enteringMap' ? 8 : 3), 1);
+      const rate = Math.min(dt * 4, 1);
       trackMaterial.opacity += (trackGoal - trackMaterial.opacity) * rate;
       stationTrackMaterial.opacity += (away * 0.2 * baseFade - stationTrackMaterial.opacity) * rate;
     }
@@ -1884,21 +1970,24 @@ export function mountDoor(options: DoorOptions): () => void {
     holeUniforms.uCamWorld.value.copy(camera.matrixWorld);
 
     // 标注：基地（甲板/自由）、星系核心巨型黑洞、深空星图各管各的标注
-    const baseTagsOn = mode === 'deck' || mode === 'free' || mode === 'leaving';
+    const baseTagsOn = mode === 'deck' || mode === 'leaving' || (mode === 'free' && scaleU < 0.15);
     const galaxyTagsOn = mode === 'galaxy';
     const holeOn = placeHoleTag(baseTagsOn || galaxyTagsOn);
     // 横向光晕只属于侧视：越接近俯视越淡，正上方往下看时它就是一道莫名其妙的横线
     const edgeOn = 1 - Math.abs(offset.copy(camera.position).sub(holeCenter).normalize().dot(diskN));
     holeUniforms.uStreak.value = holeOn ? edgeOn * edgeOn : 0;
-    for (const p of probes) placeTag(p.tag, p.group.position, baseTagsOn, 1.8);
-    placeTag(options.base, stationPos, away === 1, 0);
+    const tagPosTmp = new THREE.Vector3();
+    const baseScaleNow = baseRig.scale.x;
+    for (const p of probes) placeTag(p.tag, tagPosTmp.copy(p.group.position).multiplyScalar(baseScaleNow), baseTagsOn, 1.8 * baseScaleNow);
+    placeTag(options.base, tagPosTmp.copy(stationPos).multiplyScalar(baseScaleNow), away === 1, 0);
 
     // 深空星图节点标注 + 极坐标方位刻度 + 右侧缩放尺游标
     if (sm) {
-      const mapTagsOn = mode === 'starmap';
+      const mapTagsOn = mode === 'free' && scaleU >= U_STARMAP_UI;
+      const smScale = starMap.group.scale.x;
       for (const item of sm.nodeTags) {
         const pos = starPosVec.get(item.id)!;
-        const s = mapTagsOn ? projectWorld(pos) : null;
+        const s = mapTagsOn ? projectWorld(offsetTmp.copy(pos).multiplyScalar(smScale)) : null;
         if (!s) {
           show(item.tag, false);
         } else {
@@ -1908,7 +1997,7 @@ export function mountDoor(options: DoorOptions): () => void {
       }
       for (let i = 0; i < sm.azimuthLabels.length; i++) {
         const el = sm.azimuthLabels[i];
-        const s = mapTagsOn ? projectWorld(AZIMUTH_LABELS[i].position) : null;
+        const s = mapTagsOn ? projectWorld(offsetTmp.copy(AZIMUTH_LABELS[i].position).multiplyScalar(smScale)) : null;
         if (!s) {
           el.style.opacity = '0';
         } else {
@@ -1916,30 +2005,25 @@ export function mountDoor(options: DoorOptions): () => void {
           el.style.transform = `translate(${s.x}px, ${s.y}px) translate(-50%, -50%)`;
         }
       }
-      if (dragScaleU !== null) {
-        scaleU = dragScaleU;
-      } else if (mode === 'starmap') {
-        scaleU = mapDistToU(camera.position.distanceTo(controls.target));
-      } else if (mode === 'enteringMap') {
-        scaleU = THREE.MathUtils.lerp(from.scaleU, mapDistToU(enterMapGoal.length()), smoother(clamp01(t / MAP_ENTER_MS)));
-      } else if (mode === 'leavingMap') {
-        scaleU = THREE.MathUtils.lerp(from.scaleU, baseDistToU(leaveMapTo.length()), smoother(clamp01(t / MAP_LEAVE_MS)));
-      } else if (mode === 'deck' || mode === 'leaving' || mode === 'free' || mode === 'returning') {
-        const d = mode === 'deck' ? camera.position.distanceTo(ORIGIN) : camera.position.distanceTo(controls.target);
-        scaleU = baseDistToU(d);
+      const thumbPct = `${(clamp01(scaleU) * 100).toFixed(2)}%`;
+      sm.scaleThumb.style.top = thumbPct;
+      if (sm.scalePill) {
+        sm.scalePill.style.top = thumbPct;
+        const pillText = formatScaleDistance(scaleU);
+        if (sm.scalePill.textContent !== pillText) sm.scalePill.textContent = pillText;
       }
-      sm.scaleThumb.style.top = `${(clamp01(scaleU) * 100).toFixed(2)}%`;
     }
 
-    // 读数：离视界多远（或深空尺度）、朝哪个方向、俯仰多少
+    // 读数：离视界多远（或连续深空对数尺度）、朝哪个方向、俯仰多少
     camera.getWorldDirection(forward);
     const heading = (THREE.MathUtils.radToDeg(Math.atan2(forward.x, -forward.z)) + 360) % 360;
     const pitch = THREE.MathUtils.radToDeg(Math.asin(forward.y));
     if (mode !== 'diving') {
       let distText: string;
-      if (mode === 'starmap' || mode === 'enteringMap' || mode === 'leavingMap') {
-        const mpc = camera.position.distanceTo(controls.target);
-        distText = `观测半径 ${mpc.toFixed(0)} Mpc`;
+      if (mode === 'free' && scaleU >= U_STARMAP_UI) {
+        distText = `观测尺度 ${formatScaleDistance(scaleU)}`;
+      } else if (mode === 'free' && scaleU > U_FREE + 0.015) {
+        distText = `星系尺度 ${formatScaleDistance(scaleU)}`;
       } else if (mode === 'flyingGalaxy') {
         const k = clamp01(t / GALAXY_FLY_MS);
         const label = activeGalaxy?.targetLabel ?? '星系';
@@ -1987,8 +2071,18 @@ export function mountDoor(options: DoorOptions): () => void {
       now - miniAt >= (lite ? 80 : 50)
     ) {
       miniAt = now;
-      const pinId = mode === 'galaxy' || mode === 'flyingGalaxy' ? activeGalaxy?.id ?? null : null;
-      renderMiniMap(sm.miniCanvas, starMap.miniPoints, simTime, pinId);
+      const pinId =
+        mode === 'galaxy' || mode === 'flyingGalaxy' ? activeGalaxy?.id ?? null : null;
+      renderMiniMap(sm.miniCanvas, starMap.miniPoints, simTime, pinId, undefined, DOOR_STAR_NODES);
+    }
+
+    // 若自适应分辨率待生效，必须在 render 之前调整画布尺寸；否则 setSize 在 render 之后会清空刚画好的缓冲导致黑闪
+    if (pendingRatio !== null) {
+      ratio = pendingRatio;
+      pendingRatio = null;
+      renderer.setPixelRatio(ratio);
+      renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+      dustUniforms.uPixelRatio.value = ratio;
     }
 
     renderer.render(scene, camera);
@@ -1998,23 +2092,23 @@ export function mountDoor(options: DoorOptions): () => void {
     // - 60Hz 屏幕上帧间隔最快就是 16.7ms，升档门槛不能低于它，否则永远升不上去，只降不升，越待越糊
     // - 切走标签页再回来，那一帧间隔是好几秒；这种窗口整段作废，不能拿来降档
     // - 在哪一档掉过帧就记住，之后最多升到它下面一点，免得在两档之间来回抖
+    // - 变更分辨率只记入 pendingRatio，等下一帧 render 前再 setSize，绝不清空当前帧画面
     if (now - frameStart > 100) longFrame = true;
-    if (++frames === 40) {
+    if (++frames === 30) {
       const avg = spent / frames;
-      if (!longFrame) {
+      const interacting = Boolean(down || draggingScale);
+      if (!longFrame && (!interacting || avg > 38)) {
+        const minRatio = lite ? 0.5 : 0.6;
         let next = ratio;
-        if (avg > 26) {
-          ceiling = ratio - 0.05;
-          next = ratio - 0.15;
+        if (avg > 23) {
+          ceiling = Math.max(minRatio, ratio - 0.06);
+          next = ratio - 0.16;
         } else if (avg < 18.5) {
-          next = Math.min(ratio + 0.1, ceiling);
+          next = Math.min(ratio + 0.08, ceiling);
         }
-        const clamped = Math.min(Math.max(next, lite ? 0.5 : 0.6), maxRatio);
+        const clamped = Math.min(Math.max(next, minRatio), maxRatio);
         if (Math.abs(clamped - ratio) > 0.01) {
-          ratio = clamped;
-          renderer.setPixelRatio(ratio);
-          renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
-          dustUniforms.uPixelRatio.value = ratio;
+          pendingRatio = clamped;
         }
       }
       frames = 0;
@@ -2030,6 +2124,9 @@ export function mountDoor(options: DoorOptions): () => void {
     spent = 0;
     longFrame = false;
     last = performance.now();
+    if (!disposed && !navigating && !raf) {
+      raf = requestAnimationFrame(frame);
+    }
   };
   document.addEventListener('visibilitychange', onVisible);
 
@@ -2039,6 +2136,7 @@ export function mountDoor(options: DoorOptions): () => void {
   lastCopyOpacity = '1';
   setMode('deck');
   let disposed = false;
+  let navigating = false;
   let readyRaf1 = 0;
   let readyRaf2 = 0;
   const snapTags = (noTransition: boolean) => {
@@ -2069,38 +2167,55 @@ export function mountDoor(options: DoorOptions): () => void {
   };
   options.onProgress?.(0.68, 0.86);
   const fontsReady = document.fonts ? document.fonts.ready.catch(() => {}) : Promise.resolve();
-  Promise.all([renderer.compileAsync(scene, camera), fontsReady]).then(begin, begin);
+  const precompileAll = async () => {
+    await renderer.compileAsync(scene, camera);
+  };
+  Promise.all([precompileAll(), fontsReady]).then(begin, begin);
 
-  return () => {
-    disposed = true;
-    cancelAnimationFrame(readyRaf1);
-    cancelAnimationFrame(readyRaf2);
-    cancelAnimationFrame(raf);
-    observer.disconnect();
-    controls.dispose();
-    canvas.removeEventListener('pointerdown', onDown);
-    canvas.removeEventListener('pointermove', onMove);
-    canvas.removeEventListener('pointerup', onUp);
-    canvas.removeEventListener('pointerleave', onLeave);
-    canvas.removeEventListener('wheel', onWheel);
-    canvas.removeEventListener('dblclick', goBack);
-    options.hole.label.removeEventListener('click', onHoleLabel);
-    probes.forEach((p, i) => {
-      p.tag.label.removeEventListener('click', handlers[i].onLabel);
-      p.terminal.removeEventListener('click', handlers[i].onScreen);
-    });
-    if (sm) {
-      sm.miniBtn.removeEventListener('click', onMiniClick);
-      sm.scaleRoot.removeEventListener('pointerdown', onScaleDown);
-      sm.scaleRoot.removeEventListener('pointermove', onScaleMove);
-      sm.scaleRoot.removeEventListener('pointerup', onScaleUp);
-      sm.scaleRoot.removeEventListener('pointercancel', onScaleUp);
-      starTagHandlers.forEach((h) => h.el.removeEventListener('click', h.fn));
-    }
-    window.removeEventListener('keydown', onKey);
-    document.removeEventListener('visibilitychange', onVisible);
-    starMap.dispose();
-    rocks.dispose();
-    renderer.dispose();
+  return {
+    travelTo(href, title) {
+      if (disposed || navigating) return;
+      navigating = true;
+      cancelAnimationFrame(raf);
+      raf = 0;
+      travel(href, title, options.loader);
+    },
+    dispose() {
+      disposed = true;
+      cancelAnimationFrame(readyRaf1);
+      cancelAnimationFrame(readyRaf2);
+      cancelAnimationFrame(raf);
+      observer.disconnect();
+      controls.dispose();
+      canvas.removeEventListener('pointerdown', onDown);
+      canvas.removeEventListener('pointermove', onMove);
+      canvas.removeEventListener('pointerup', onUp);
+      canvas.removeEventListener('pointercancel', onTouchCancel);
+      canvas.removeEventListener('pointerleave', onLeave);
+      canvas.removeEventListener('wheel', onWheel);
+      canvas.removeEventListener('dblclick', goBack);
+      options.hole.label.removeEventListener('click', onHoleLabel);
+      probes.forEach((p, i) => {
+        p.tag.label.removeEventListener('click', handlers[i].onLabel);
+        p.terminal.removeEventListener('click', handlers[i].onScreen);
+      });
+      if (sm) {
+        sm.miniBtn.removeEventListener('click', onMiniClick);
+        sm.scaleRoot.removeEventListener('pointerdown', onScaleDown);
+        sm.scaleRoot.removeEventListener('pointermove', onScaleMove);
+        sm.scaleRoot.removeEventListener('pointerup', onScaleUp);
+        sm.scaleRoot.removeEventListener('pointercancel', onScaleUp);
+        starTagHandlers.forEach((h) => h.el.removeEventListener('click', h.fn));
+      }
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('visibilitychange', onVisible);
+      mainHoleMat.dispose();
+      hole.geometry.dispose();
+      baseCoreGeo.dispose();
+      baseCoreMat.dispose();
+      starMap.dispose();
+      rocks.dispose();
+      renderer.dispose();
+    },
   };
 }

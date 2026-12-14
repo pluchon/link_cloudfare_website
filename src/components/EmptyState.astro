@@ -9,9 +9,15 @@ interface Props extends HTMLAttributes<'div'> {
 const { text = '没有匹配内容', class: className, ...rest } = Astro.props;
 ---
 
-<div class:list={['empty-panel', className]} {...rest}>
+<div
+  class:list={[
+    'empty-panel [&:not([hidden])]:flex-1 [&:not([hidden])]:grid [&:not([hidden])]:place-content-center [&:not([hidden])]:justify-items-center [&:not([hidden])]:gap-[0.85rem] [&:not([hidden])]:min-h-[clamp(19rem,48vh,28rem)] [&:not([hidden])]:px-4 [&:not([hidden])]:py-8 [&:not([hidden])]:text-center',
+    className,
+  ]}
+  {...rest}
+>
   <img
-    class="empty-panel__art"
+    class="block w-[clamp(8.5rem,22vw,11.5rem)] h-auto"
     src={site.emptyArt}
     alt=""
     width="480"
@@ -19,31 +25,5 @@ const { text = '没有匹配内容', class: className, ...rest } = Astro.props;
     loading="lazy"
     decoding="async"
   />
-  <p class="empty-panel__text" role="status">{text}</p>
+  <p class="m-0 text-fg-muted text-sm tracking-[0.02em]" role="status">{text}</p>
 </div>
-
-<style>
-  .empty-panel:not([hidden]) {
-    flex: 1;
-    display: grid;
-    place-content: center;
-    justify-items: center;
-    gap: 0.85rem;
-    min-height: clamp(19rem, 48vh, 28rem);
-    padding: 2rem 1rem;
-    text-align: center;
-  }
-
-  .empty-panel__art {
-    display: block;
-    width: clamp(8.5rem, 22vw, 11.5rem);
-    height: auto;
-  }
-
-  .empty-panel__text {
-    margin: 0;
-    color: var(--fg-muted);
-    font-size: 0.875rem;
-    letter-spacing: 0.02em;
-  }
-</style>

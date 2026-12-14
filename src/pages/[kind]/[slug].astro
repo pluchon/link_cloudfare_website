@@ -1,0 +1,37 @@
+---
+import { render } from 'astro:content';
+import type { GetStaticPaths } from 'astro';
+import ArticleLayout from '@/layouts/ArticleLayout.astro';
+import { type AnyEntry, CONTENT_KINDS, type ContentKind, getPublished } from '@/lib/content';
+
+export const getStaticPaths: GetStaticPaths = async () => {
+  const paths = await Promise.all(
+    CONTENT_KINDS.map(async (kind) => {
+      const entries = await getPublished(kind);
+      return entries.map((entry, index) => ({
+        params: { kind, slug: entry.data.slug },
+        props: {
+          kind,
+          entry,
+          prev: entries[index + 1],
+          next: entries[index - 1],
+        },
+      }));
+    }),
+  );
+  return paths.flat();
+};
+
+const { kind, entry, prev, next } = Astro.props as {
+  kind: ContentKind;
+  entry: AnyEntry;
+  prev?: AnyEntry;
+  next?: AnyEntry;
+};
+
+const { Content, headings } = await render(entry);
+---
+
+<ArticleLayout kind={kind} entry={entry} headings={headings} prev={prev} next={next}>
+  <Content />
+</ArticleLayout>

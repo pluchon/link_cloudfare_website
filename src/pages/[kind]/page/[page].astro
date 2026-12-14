@@ -1,0 +1,51 @@
+---
+import { branches } from '@config/site';
+import type { GetStaticPaths } from 'astro';
+import ListLayout from '@/layouts/ListLayout.astro';
+import {
+  type AnyEntry,
+  CONTENT_KINDS,
+  type ContentKind,
+  getPublished,
+  paginateEntries,
+} from '@/lib/content';
+
+export const getStaticPaths: GetStaticPaths = async () => {
+  const paths = await Promise.all(
+    CONTENT_KINDS.map(async (kind) => {
+      const entries = await getPublished(kind);
+      const pages = paginateEntries(entries);
+      return pages.slice(1).map((slice, index) => ({
+        params: { kind, page: String(index + 2) },
+        props: {
+          kind,
+          entries: slice,
+          page: index + 2,
+          totalPages: pages.length,
+        },
+      }));
+    }),
+  );
+  return paths.flat();
+};
+
+const { kind, entries, page, totalPages } = Astro.props as {
+  kind: ContentKind;
+  entries: AnyEntry[];
+  page: number;
+  totalPages: number;
+};
+
+const branch = branches.find((b) => b.key === kind);
+---
+
+<ListLayout
+  kind={kind}
+  title={branch?.label ?? kind}
+  cover={branch?.cover}
+  description={branch?.desc ?? ''}
+  entries={entries}
+  page={page}
+  totalPages={totalPages}
+  basePath={`/${kind}/`}
+/>

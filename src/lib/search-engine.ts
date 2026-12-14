@@ -1,92 +1,174 @@
+import { escapeHtml } from '@shared/utils/html';
+
+export { escapeHtml };
+
 // 纯客户端零依赖中英拼音/注音/模糊/容错检索引擎。
 // 与构建期 src/lib/search-index.ts 使用相同的 RE_ZH 与 UTF-16 下标规则，确保 <mark> 高亮零错位。
 
 export const RE_ZH = /^[\u3400-\u4dbf\u4e00-\u9fff]$/;
 
-// 1-to-1 UTF-16 繁简映射（每两个字符为一对：繁+简），保证 fold(s).length === s.length
-const TRAD_PAIRS =
-  '遊游長长門门夢梦諾诺設设計计開开發发網网資资學学習习記记憶忆飛飞機机視视頻频戲戏畫画寫写讀读說说話话詩诗國国際际關关係系' +
-  '覺觉觀观現现實实體体驗验構构靜静態态碼码輯辑貓猫鳥鸟魚鱼雲云風风陽阳陰阴閃闪電电腦脑標标籤签類类頁页錄录庫库節节點点線线' +
-  '環环術术藝艺樂乐聲声響响應应達达運运动动轉转換换變变進进過过還还這这個个時时間间問问题题結结經经歷历總总論论證证認认識识' +
-  '讓让給给從从來来後后裡里邊边對对與与為为沒没隻只雙双兩两萬万億亿號号稱称專专業业傳传統统優优導导圖图場场彈弹復复懷怀戰战' +
-  '擴扩據据斷断條条檢检權权欄栏歡欢歸归氣气漢汉準准燈灯燒烧營营獨独產产異异盡尽眾众確确離离種种穩稳窮穷範范簡简築筑篩筛紙纸' +
-  '級级細细組组終终絲丝維维緊紧緒绪編编緩缓練练縮缩縱纵織织繪绘續续羅罗義义聯联聽听職职腳脚臉脸臨临舉举興兴艦舰艙舱華华葉叶' +
-  '藍蓝虛虚蟲虫補补裝装製制襲袭見见規规覽览觸触訂订訊讯討讨訓训託托許许訪访評评詞词詢询試试該该詳详誇夸誕诞語语誤误誰谁課课' +
-  '調调談谈請请諸诸讚赞貝贝負负財财貨货貧贫責责貴贵買买貸贷費费貼贴貿贸賀贺賞赏賢贤賣卖質质賬账賴赖賺赚購购賽赛贈赠贏赢趕赶' +
-  '趨趋躍跃車车軌轨軍军軒轩軟软軸轴較较載载輔辅輕轻輪轮輸输辭辞辯辩農农違违遙遥遠远適适選选遺遗邁迈鄰邻釋释針针鐵铁鈴铃銀银' +
-  '銅铜銷销鋁铝鋒锋銳锐錯错錦锦鋼钢鍵键鍾钟鎖锁鎮镇鏡镜鏈链鐘钟鑽钻閉闭閒闲閘闸鬧闹聞闻閣阁閱阅闊阔隊队陣阵階阶陸陆陳陈險险' +
-  '隨随隱隐難难霧雾靈灵頂顶項项順顺須须預预頑顽頓顿領领頗颇顆颗額额顏颜願愿顧顾顯显飄飘飲饮飯饭飾饰飽饱餅饼養养餘余館馆馬马' +
-  '駐驻駕驾駛驶騎骑騙骗驅驱驕骄驚惊髮发鬆松鬥斗鬱郁鮮鲜鯨鲸鳳凤鳴鸣鴉鸦鴨鸭鴻鸿鵝鹅鵜鹈鶘鹕鶴鹤雞鸡鷗鸥鷹鹰鹹咸麥麦麵面黃黄' +
-  '黨党齊齐齒齿齡龄龍龙龜龟廠厂廣广廳厅創创劇剧劍剑務务勝胜勞劳勢势區区醫医單单嚴严園园聖圣執执塵尘壞坏奧奥獎奖婦妇孫孙寶宝' +
-  '屬属島岛幣币師师帶带幫帮當当彙汇愛爱憂忧憤愤憲宪戀恋數数曆历書书會会殺杀極极樣样樹树歲岁殘残滅灭無无熱热療疗盤盘舊旧蘇苏' +
-  '處处護护豐丰裏里複复莊庄親亲鑰钥頭头臺台灣湾櫻樱澤泽潤润潔洁溫温滿满漲涨漿浆潛潜瀾澜災灾燦灿燭烛牆墙猶犹獸兽獻献畢毕盧卢' +
-  '礎础禮礼禍祸禪禅積积競竞糧粮純纯紛纷絕绝綱纲緣缘縣县縫缝績绩繞绕繳缴繼继罰罚罷罢翹翘聰聪肅肃腸肠膚肤膠胶騰腾艱艰豔艳藥药' +
-  '蘆芦蘋苹蘭兰虧亏蝕蚀蠻蛮訴诉詠咏誌志誠诚講讲謝谢議议';
+import { Converter } from 'opencc-js/t2cn';
 
-const TRAD_TO_SIMP: Record<string, string> = {};
-for (let i = 0; i + 1 < TRAD_PAIRS.length; i += 2) {
-  TRAD_TO_SIMP[TRAD_PAIRS[i]] = TRAD_PAIRS[i + 1];
+// 使用 opencc-js (tw -> cn) 全量繁简词典，单字缓存 + UTF-16 长度守卫保证 fold(s).length === s.length
+const twToCn = Converter({ from: 'tw', to: 'cn' });
+const tradCache = new Map<string, string>();
+
+function toSimplifiedChar(ch: string): string {
+  const cached = tradCache.get(ch);
+  if (cached !== undefined) return cached;
+  const converted = twToCn(ch);
+  const safe = converted.length === ch.length ? converted : ch;
+  tradCache.set(ch, safe);
+  return safe;
 }
 
 const PY_DIACRITICS: Record<string, string> = {
-  ā: 'a', á: 'a', ǎ: 'a', à: 'a',
-  ē: 'e', é: 'e', ě: 'e', è: 'e',
-  ī: 'i', í: 'i', ǐ: 'i', ì: 'i',
-  ō: 'o', ó: 'o', ǒ: 'o', ò: 'o',
-  ū: 'u', ú: 'u', ǔ: 'u', ù: 'u',
-  ǖ: 'v', ǘ: 'v', ǚ: 'v', ǜ: 'v', ü: 'v',
+  ā: 'a',
+  á: 'a',
+  ǎ: 'a',
+  à: 'a',
+  ē: 'e',
+  é: 'e',
+  ě: 'e',
+  è: 'e',
+  ī: 'i',
+  í: 'i',
+  ǐ: 'i',
+  ì: 'i',
+  ō: 'o',
+  ó: 'o',
+  ǒ: 'o',
+  ò: 'o',
+  ū: 'u',
+  ú: 'u',
+  ǔ: 'u',
+  ù: 'u',
+  ǖ: 'v',
+  ǘ: 'v',
+  ǚ: 'v',
+  ǜ: 'v',
+  ü: 'v',
 };
 
 const ZHUYIN_INIT: Record<string, string> = {
-  ㄅ: 'b', ㄆ: 'p', ㄇ: 'm', ㄈ: 'f',
-  ㄉ: 'd', ㄊ: 't', ㄋ: 'n', ㄌ: 'l',
-  ㄍ: 'g', ㄎ: 'k', ㄏ: 'h',
-  ㄐ: 'j', ㄑ: 'q', ㄒ: 'x',
-  ㄓ: 'zh', ㄔ: 'ch', ㄕ: 'sh', ㄖ: 'r',
-  ㄗ: 'z', ㄘ: 'c', ㄙ: 's',
+  ㄅ: 'b',
+  ㄆ: 'p',
+  ㄇ: 'm',
+  ㄈ: 'f',
+  ㄉ: 'd',
+  ㄊ: 't',
+  ㄋ: 'n',
+  ㄌ: 'l',
+  ㄍ: 'g',
+  ㄎ: 'k',
+  ㄏ: 'h',
+  ㄐ: 'j',
+  ㄑ: 'q',
+  ㄒ: 'x',
+  ㄓ: 'zh',
+  ㄔ: 'ch',
+  ㄕ: 'sh',
+  ㄖ: 'r',
+  ㄗ: 'z',
+  ㄘ: 'c',
+  ㄙ: 's',
 };
 
 const ZHUYIN_BARE_FINAL: Record<string, string> = {
-  ㄚ: 'a', ㄛ: 'o', ㄜ: 'e', ㄝ: 'e',
-  ㄞ: 'ai', ㄟ: 'ei', ㄠ: 'ao', ㄡ: 'ou',
-  ㄢ: 'an', ㄣ: 'en', ㄤ: 'ang', ㄥ: 'eng',
+  ㄚ: 'a',
+  ㄛ: 'o',
+  ㄜ: 'e',
+  ㄝ: 'e',
+  ㄞ: 'ai',
+  ㄟ: 'ei',
+  ㄠ: 'ao',
+  ㄡ: 'ou',
+  ㄢ: 'an',
+  ㄣ: 'en',
+  ㄤ: 'ang',
+  ㄥ: 'eng',
   ㄦ: 'er',
 };
 
 const ZHUYIN_YI_ZERO: Record<string, string> = {
-  '': 'yi', ㄚ: 'ya', ㄛ: 'yo', ㄝ: 'ye', ㄜ: 'ye',
-  ㄞ: 'yai', ㄠ: 'yao', ㄡ: 'you', ㄢ: 'yan', ㄣ: 'yin',
-  ㄤ: 'yang', ㄥ: 'ying',
+  '': 'yi',
+  ㄚ: 'ya',
+  ㄛ: 'yo',
+  ㄝ: 'ye',
+  ㄜ: 'ye',
+  ㄞ: 'yai',
+  ㄠ: 'yao',
+  ㄡ: 'you',
+  ㄢ: 'yan',
+  ㄣ: 'yin',
+  ㄤ: 'yang',
+  ㄥ: 'ying',
 };
 
 const ZHUYIN_WU_ZERO: Record<string, string> = {
-  '': 'wu', ㄚ: 'wa', ㄛ: 'wo', ㄜ: 'wo',
-  ㄞ: 'wai', ㄟ: 'wei', ㄢ: 'wan', ㄣ: 'wen',
-  ㄤ: 'wang', ㄥ: 'weng',
+  '': 'wu',
+  ㄚ: 'wa',
+  ㄛ: 'wo',
+  ㄜ: 'wo',
+  ㄞ: 'wai',
+  ㄟ: 'wei',
+  ㄢ: 'wan',
+  ㄣ: 'wen',
+  ㄤ: 'wang',
+  ㄥ: 'weng',
 };
 
 const ZHUYIN_YU_ZERO: Record<string, string> = {
-  '': 'yu', ㄝ: 'yue', ㄜ: 'yue', ㄢ: 'yuan', ㄣ: 'yun', ㄥ: 'yong',
+  '': 'yu',
+  ㄝ: 'yue',
+  ㄜ: 'yue',
+  ㄢ: 'yuan',
+  ㄣ: 'yun',
+  ㄥ: 'yong',
 };
 
 const ZHUYIN_I_FIN: Record<string, string> = {
-  '': 'i', ㄚ: 'ia', ㄛ: 'io', ㄝ: 'ie', ㄜ: 'ie',
-  ㄠ: 'iao', ㄡ: 'iu', ㄢ: 'ian', ㄣ: 'in',
-  ㄤ: 'iang', ㄥ: 'ing',
+  '': 'i',
+  ㄚ: 'ia',
+  ㄛ: 'io',
+  ㄝ: 'ie',
+  ㄜ: 'ie',
+  ㄠ: 'iao',
+  ㄡ: 'iu',
+  ㄢ: 'ian',
+  ㄣ: 'in',
+  ㄤ: 'iang',
+  ㄥ: 'ing',
 };
 
 const ZHUYIN_U_FIN: Record<string, string> = {
-  '': 'u', ㄚ: 'ua', ㄛ: 'uo', ㄜ: 'uo',
-  ㄞ: 'uai', ㄟ: 'ui', ㄢ: 'uan', ㄣ: 'un',
-  ㄤ: 'uang', ㄥ: 'ong',
+  '': 'u',
+  ㄚ: 'ua',
+  ㄛ: 'uo',
+  ㄜ: 'uo',
+  ㄞ: 'uai',
+  ㄟ: 'ui',
+  ㄢ: 'uan',
+  ㄣ: 'un',
+  ㄤ: 'uang',
+  ㄥ: 'ong',
 };
 
 const ZHUYIN_V_JQX: Record<string, string> = {
-  '': 'u', ㄝ: 'ue', ㄜ: 'ue', ㄢ: 'uan', ㄣ: 'un', ㄥ: 'iong',
+  '': 'u',
+  ㄝ: 'ue',
+  ㄜ: 'ue',
+  ㄢ: 'uan',
+  ㄣ: 'un',
+  ㄥ: 'iong',
 };
 
 const ZHUYIN_V_NL: Record<string, string> = {
-  '': 'v', ㄝ: 've', ㄜ: 've', ㄢ: 'van', ㄣ: 'vn',
+  '': 'v',
+  ㄝ: 've',
+  ㄜ: 've',
+  ㄢ: 'van',
+  ㄣ: 'vn',
 };
 
 const RE_ZHUYIN_RUN = /[\u3105-\u3129\u02CA\u02C7\u02CB\u02D9\u02C9]+/g;
@@ -147,8 +229,10 @@ export function fold(text: string): string {
   const s = String(text || '');
   let out = '';
   for (const ch of s) {
-    let mapped = TRAD_TO_SIMP[ch];
-    if (!mapped) {
+    let mapped: string;
+    if (RE_ZH.test(ch)) {
+      mapped = toSimplifiedChar(ch);
+    } else {
       const nfkc = ch.normalize('NFKC').toLowerCase();
       mapped = nfkc.length === ch.length ? nfkc : ch.toLowerCase();
     }
@@ -308,7 +392,10 @@ export function parseQuery(rawInput: string): ParsedQuery {
   const tokens = fold(rawInput).split(/\s+/).filter(Boolean);
   const terms = tokens.map(makeTerm);
   let phrase: SearchTerm | null = null;
-  if (terms.length >= 2 && terms.every((t) => /^[a-z0-9\u3105-\u3129\u02CA\u02C7\u02CB\u02D9\u02C9]+$/.test(t.folded))) {
+  if (
+    terms.length >= 2 &&
+    terms.every((t) => /^[a-z0-9\u3105-\u3129\u02CA\u02C7\u02CB\u02D9\u02C9]+$/.test(t.folded))
+  ) {
     phrase = makeTerm(tokens.join(''));
   }
   return { terms, phrase };
@@ -332,7 +419,10 @@ export function prepareField(raw: string, pyEncoded = ''): PreparedField {
 }
 
 function fuzzyVariants(py: string): string[] {
-  const base = py.replace(/^([zcs])h/, '$1').replace(/^l/, 'n').replace(/v/g, 'u');
+  const base = py
+    .replace(/^([zcs])h/, '$1')
+    .replace(/^l/, 'n')
+    .replace(/v/g, 'u');
   const out = [base];
   if (/(?:an|en|in)g$/.test(base)) {
     out.push(base.slice(0, -1));
@@ -392,7 +482,7 @@ function matchSeqAt(
         return {
           end: ti,
           tier: 2,
-          quality: (usedSecondary ? 0.82 : 0.90) - Math.min(0.06, seps * 0.02),
+          quality: (usedSecondary ? 0.82 : 0.9) - Math.min(0.06, seps * 0.02),
         };
       }
       return {
@@ -465,7 +555,8 @@ function matchSeqAt(
               if (res) return res;
             }
             if (rem.length >= 1 && rem.length < p.length && p.startsWith(rem)) {
-              const nextFull = rem.length >= 2 && p.length <= rem.length + 1 ? fullCnt + 1 : fullCnt;
+              const nextFull =
+                rem.length >= 2 && p.length <= rem.length + 1 ? fullCnt + 1 : fullCnt;
               const nextInit = nextFull > fullCnt ? initCnt : initCnt + 1;
               const res = dfs(ti + 1, qLen, nextFull, nextInit, directCnt, sec, seps);
               if (res) return res;
@@ -549,8 +640,8 @@ function matchTypo(field: PreparedField, q: string, hasZhuyin: boolean): FieldMa
 
   // A) 检查英文/数字词 token（包括去连字符/点形态，如 Three.js -> threejs）
   const wordRe = /[a-z0-9][a-z0-9._-]*/g;
-  let wm: RegExpExecArray | null;
-  while ((wm = wordRe.exec(field.folded)) !== null) {
+  let wm = wordRe.exec(field.folded);
+  while (wm !== null) {
     const rawWord = wm[0];
     const cleanWord = rawWord.replace(/[._-]+/g, '');
     for (const candidate of cleanWord !== rawWord ? [rawWord, cleanWord] : [rawWord]) {
@@ -588,7 +679,8 @@ function matchTypo(field: PreparedField, q: string, hasZhuyin: boolean): FieldMa
         if (concat.length < q.length - maxDist) continue;
         if (concat.length > q.length + maxDist) break;
         // 至少首字母或次字母之一相近，避免无关短词误伤
-        if (concat[0] !== q[0] && (concat[1] ?? '') !== (q[1] ?? '') && concat[0] !== q[1]) continue;
+        if (concat[0] !== q[0] && (concat[1] ?? '') !== (q[1] ?? '') && concat[0] !== q[1])
+          continue;
         const d = damerauDistance(q, concat, Math.min(maxDist, bestDist - 1));
         if (d < bestDist) {
           bestDist = d;
@@ -601,7 +693,7 @@ function matchTypo(field: PreparedField, q: string, hasZhuyin: boolean): FieldMa
   if (!bestRange) return null;
   return {
     tier: 5,
-    quality: bestDist === 1 ? 0.50 : 0.44,
+    quality: bestDist === 1 ? 0.5 : 0.44,
     count: 1,
     ranges: [bestRange],
   };
@@ -645,11 +737,12 @@ export function matchField(
   if (directTerm) {
     const ranges: [number, number][] = [];
     let from = 0;
-    let at: number;
     const limit = collectAll ? (isBody ? 5 : 20) : 1;
-    while (ranges.length < limit && (at = field.folded.indexOf(directTerm, from)) !== -1) {
+    let at = field.folded.indexOf(directTerm, from);
+    while (ranges.length < limit && at !== -1) {
       ranges.push([at, at + directTerm.length]);
       from = at + directTerm.length;
+      at = field.folded.indexOf(directTerm, from);
     }
     if (ranges.length > 0) {
       return {
@@ -662,7 +755,8 @@ export function matchField(
   }
 
   // 纯字母单字符不做跨全文拼音爆发匹配，至少 2 个字符才进序列/模糊推断（纯汉字如带分隔符 `果冻2048` / `爱因斯坦罗森桥` 只走严格序列不走声韵母模糊）
-  const queries = term.altQuery && term.altQuery !== term.query ? [term.query, term.altQuery] : [term.query];
+  const queries =
+    term.altQuery && term.altQuery !== term.query ? [term.query, term.altQuery] : [term.query];
   const maxHits = collectAll ? (isBody ? 5 : 16) : 1;
   const allowPhoneticFuzzy = term.hasLatin || term.hasZhuyin;
 
@@ -738,14 +832,6 @@ export function matchField(
   }
 
   return null;
-}
-
-export function escapeHtml(text: string): string {
-  return String(text)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 }
 
 export function highlightRanges(raw: string, ranges: [number, number][]): string {

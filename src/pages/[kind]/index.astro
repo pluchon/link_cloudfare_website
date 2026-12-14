@@ -1,0 +1,49 @@
+---
+import { branches } from '@config/site';
+import type { GetStaticPaths } from 'astro';
+import ListLayout from '@/layouts/ListLayout.astro';
+import {
+  type AnyEntry,
+  CONTENT_KINDS,
+  type ContentKind,
+  getPublished,
+  paginateEntries,
+} from '@/lib/content';
+
+export const getStaticPaths: GetStaticPaths = async () => {
+  return Promise.all(
+    CONTENT_KINDS.map(async (kind) => {
+      const entries = await getPublished(kind);
+      const pages = paginateEntries(entries);
+      return {
+        params: { kind },
+        props: {
+          kind,
+          entries: pages[0],
+          totalPages: pages.length,
+        },
+      };
+    }),
+  );
+};
+
+const { kind, entries, totalPages } = Astro.props as {
+  kind: ContentKind;
+  entries: AnyEntry[];
+  totalPages: number;
+};
+
+const branch = branches.find((b) => b.key === kind);
+---
+
+<ListLayout
+  kind={kind}
+  title={branch?.label ?? kind}
+  cover={branch?.cover}
+  description={branch?.desc ?? ''}
+  entries={entries}
+  page={1}
+  totalPages={totalPages}
+  basePath={`/${kind}/`}
+  emptyText="这里还空着..."
+/>

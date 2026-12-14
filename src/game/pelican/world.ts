@@ -1522,7 +1522,7 @@ export class World {
       const made = [add(shape.lit, SWAY.has(rule.kind) ? this.litSway : this.lit), add(shape.glow, this.glow), add(shape.flat, this.plain), add(shape.beam, this.beam)];
       const motion = MOTION[rule.kind];
       if (motion && !this.still) {
-        this.movers.push({ meshes: made.filter((mesh): mesh is THREE.InstancedMesh => !!mesh), chunk: index, bases: matrices, type: motion[0], amount: motion[1] });
+        this.movers.push({ meshes: made.filter((mesh): mesh is NonNullable<typeof mesh> => mesh !== null), chunk: index, bases: matrices, type: motion[0], amount: motion[1] });
       }
       if (shape.spin) {
         const mesh = add(shape.spin.part, shape.spin.layer === 'beam' ? this.beam : shape.spin.layer === 'flat' ? this.plain : this.lit);
