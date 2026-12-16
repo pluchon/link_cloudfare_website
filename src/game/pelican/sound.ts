@@ -1,18 +1,39 @@
-// 声音：音效拼成的一条 mp3，加上每个场景一首循环的配乐，再加一层很小声的自然音。文件都是 scripts/game-audio/pelican.py 用真实乐器采样渲染的，
-// 只放在 OSS 的 personal_website_other/ 下面（scripts/game-audio/upload.py 传上去的），仓库和构建产物里都没有。
-// 一打开游戏页面就开始下载音效和头两个场景的配乐，后面的场景骑到前一段时再下；浏览器不让页面自己出声，
-// 所以音频环境要等玩家点过「开始」才建，建好再解码
+// 声音：音效拼成的一条 mp3，加上每个场景一首循环的配乐，再加一层很小声的自然音。
+// 音效混合了本地真录温暖音效包（Case Portman Audio — Cute & Cozy UI Audio Free Sample, Royalty-Free with Attribution）
+// 与真实原声乐器采样（VCSL / VSCO-2-CE, CC0），经 scripts/game-audio/pelican.py 渲染与厅堂卷积混响母带处理；
+// 生产环境走 OSS（personal_website_other/game/pelican-ride/），本地开发自动直读 scripts/game-audio/out/ 便于试听。
 
-import marks from './audio/audio.json';
 import { createAudioCache } from '../audio-cache';
+import marks from './audio/audio.json';
 
-const OSS_DIR = 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_other/game/pelican-ride';
+const OSS_DIR =
+  'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_other/game/pelican-ride';
+const USE_LOCAL_DEV_AUDIO = import.meta.env.DEV;
 // 重新生成音频以后 OSS 上是同名覆盖，地址后面的 ?v= 跟着变，所以可以永久缓存，也不会拿旧文件去配新的时间点。
 // 网页是用 fetch 读进 Web Audio 的，桶上要有允许本站来源的跨域规则（2026-11-13 用户配好了）
-const SFX_URL = `${OSS_DIR}/sfx_${marks.stamp}.mp3?v=${marks.version}`;
-const songUrl = (slug: string) => `${OSS_DIR}/bgm_${slug}_${marks.stamp}.mp3?v=${marks.version}`;
+const SFX_URL = USE_LOCAL_DEV_AUDIO
+  ? `/__pelican_audio_dev/sfx.mp3?v=${marks.version}`
+  : `${OSS_DIR}/sfx_${marks.stamp}.mp3?v=${marks.version}`;
+const songUrl = (slug: string) =>
+  USE_LOCAL_DEV_AUDIO
+    ? `/__pelican_audio_dev/bgm_${slug}.mp3?v=${marks.version}`
+    : `${OSS_DIR}/bgm_${slug}_${marks.stamp}.mp3?v=${marks.version}`;
 
-export type SoundName = 'fish' | 'gold' | 'bolt' | 'ring' | 'pad' | 'spring' | 'bump' | 'jump' | 'land' | 'gate' | 'bell' | 'finish' | 'fall' | 'super';
+export type SoundName =
+  | 'fish'
+  | 'gold'
+  | 'bolt'
+  | 'ring'
+  | 'pad'
+  | 'spring'
+  | 'bump'
+  | 'jump'
+  | 'land'
+  | 'gate'
+  | 'bell'
+  | 'finish'
+  | 'fall'
+  | 'super';
 
 const STORE_KEY = 'nn-pelican-sound';
 // 音量：用户三次说过大小。2026-11-14 那次说「背景音乐有一点点大；音效是重灾区，抢了背景音乐，音效要比背景音乐还小」。
@@ -41,8 +62,8 @@ const LEVELS: Record<SoundName, number> = {
 };
 // 自然音单独一条总线，不跟着音效的总音量走
 const NATURE_VOLUME = 0.18;
-// 音效总线最后再削一刀高频、过一道轻轻的压缩，好几个音效叠在一起时不会一下子冲上去
-const EFFECT_LOWPASS = 3200;
+// 音效总线最后温和地修一道高频并轻压，保留木质与铃声的温润光泽而不刺耳
+const EFFECT_LOWPASS = 4600;
 // 换场景时新旧两首交叉淡入淡出多久（秒）（用户要「切换要有个小过渡」）；自然音跟着一起换
 const CROSSFADE = 3;
 // 连着吃鱼：音高在一组五声音阶里一上一下地走（原来一路往上爬到最高那个音就不下来，吃一串鱼尖得刺耳）；隔了这么久（秒）没吃就从头数
@@ -313,7 +334,12 @@ export function createSound(): Sound {
       b2 = 0.57 * b2 + white * 1.0526913;
       data[i] = (b0 + b1 + b2 + white * 0.1848) * 0.2;
     }
-    const bed = (name: keyof Nature, filters: Array<[BiquadFilterType, number, number]>, swing: number, pace: [number, number]) => {
+    const bed = (
+      name: keyof Nature,
+      filters: Array<[BiquadFilterType, number, number]>,
+      swing: number,
+      pace: [number, number],
+    ) => {
       if (!context || !natureBus) return;
       const source = context.createBufferSource();
       source.buffer = noise;
@@ -338,9 +364,25 @@ export function createSound(): Sound {
     // 风：只留低频，一阵大一阵小
     bed('wind', [['lowpass', 420, 0.7]], 0.7, [1.5, 4]);
     // 树叶沙沙：中高频的一条窄带，起伏得快一点
-    bed('leaves', [['bandpass', 2600, 0.9], ['lowpass', 5000, 0.5]], 0.85, [0.4, 1.6]);
+    bed(
+      'leaves',
+      [
+        ['bandpass', 2600, 0.9],
+        ['lowpass', 5000, 0.5],
+      ],
+      0.85,
+      [0.4, 1.6],
+    );
     // 流水：中频，比较稳
-    bed('water', [['bandpass', 900, 0.8], ['lowpass', 2400, 0.5]], 0.25, [1, 3]);
+    bed(
+      'water',
+      [
+        ['bandpass', 900, 0.8],
+        ['lowpass', 2400, 0.5],
+      ],
+      0.25,
+      [1, 3],
+    );
     // 城市里远远的车流和空调外机：很低的嗡嗡声
     bed('city', [['lowpass', 220, 0.9]], 0.3, [2, 5]);
     // 滴水的回声：一个延时，自己接回自己，洞里「嘀嗒」之后还有一串
@@ -353,40 +395,57 @@ export function createSound(): Sound {
     echo.connect(natureBus);
   };
 
-  // 洞里的一滴水：一个很短的正弦，音高往下一沉，像「嘀」
+  // 洞里的一滴水：按真实水泡 Minnaert 共振做短促上扬音高，柔和无电子激光感
   const drip = (at: number) => {
     if (!context || !natureBus || !echo) return;
     const tone = context.createOscillator();
+    const filter = context.createBiquadFilter();
     const gain = context.createGain();
-    const pitch = 620 + Math.random() * 380;
+    const pitch = 640 + Math.random() * 340;
+    tone.type = 'sine';
     tone.frequency.setValueAtTime(pitch, at);
-    tone.frequency.exponentialRampToValueAtTime(pitch * 0.55, at + 0.12);
+    tone.frequency.exponentialRampToValueAtTime(pitch * 1.62, at + 0.048);
+    filter.type = 'bandpass';
+    filter.frequency.value = pitch * 1.25;
+    filter.Q.value = 1.4;
     gain.gain.setValueAtTime(0, at);
-    gain.gain.linearRampToValueAtTime(0.08, at + 0.004);
-    gain.gain.exponentialRampToValueAtTime(0.0005, at + 0.18);
-    tone.connect(gain);
+    gain.gain.linearRampToValueAtTime(0.055, at + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.0004, at + 0.09);
+    tone.connect(filter);
+    filter.connect(gain);
     gain.connect(natureBus);
     gain.connect(echo);
     tone.start(at);
-    tone.stop(at + 0.2);
+    tone.stop(at + 0.11);
   };
 
-  // 夜里的一声虫鸣：三四下很快的「唧」
+  // 夜里的远景微虫鸣：双音轻微拍频 + 温和带通，避免尖锐的纯正弦哔哔声
   const chirp = (at: number) => {
     if (!context || !natureBus) return;
-    const tone = context.createOscillator();
+    const base = 3150 + Math.random() * 420;
+    const toneA = context.createOscillator();
+    const toneB = context.createOscillator();
+    const filter = context.createBiquadFilter();
     const gain = context.createGain();
-    tone.frequency.value = 3900 + Math.random() * 500;
+    toneA.type = 'sine';
+    toneB.type = 'sine';
+    toneA.frequency.value = base;
+    toneB.frequency.value = base + 38 + Math.random() * 14;
+    filter.type = 'bandpass';
+    filter.frequency.value = base;
+    filter.Q.value = 2.4;
     gain.gain.value = 0;
-    const pulses = 3 + Math.floor(Math.random() * 2);
+    const pulses = 2 + Math.floor(Math.random() * 2);
     for (let k = 0; k < pulses; k += 1) {
-      const t = at + k * 0.055;
+      const t = at + k * 0.072;
       gain.gain.setValueAtTime(0, t);
-      gain.gain.linearRampToValueAtTime(0.012, t + 0.012);
-      gain.gain.linearRampToValueAtTime(0, t + 0.035);
+      gain.gain.linearRampToValueAtTime(0.006, t + 0.018);
+      gain.gain.exponentialRampToValueAtTime(0.0004, t + 0.056);
     }
     const pan = context.createStereoPanner?.();
-    tone.connect(gain);
+    toneA.connect(filter);
+    toneB.connect(filter);
+    filter.connect(gain);
     if (pan) {
       pan.pan.value = Math.random() * 1.6 - 0.8;
       gain.connect(pan);
@@ -394,8 +453,11 @@ export function createSound(): Sound {
     } else {
       gain.connect(natureBus);
     }
-    tone.start(at);
-    tone.stop(at + pulses * 0.055 + 0.05);
+    toneA.start(at);
+    toneB.start(at);
+    const stopAt = at + pulses * 0.072 + 0.08;
+    toneA.stop(stopAt);
+    toneB.stop(stopAt);
   };
 
   // 每隔一小会儿调一次：一直响的几层按场景的量一阵大一阵小，海浪、鸟叫、滴水、虫鸣到点了就来一下
@@ -409,18 +471,31 @@ export function createSound(): Sound {
       bed.level += (target - bed.level) * 0.12;
       if (now < bed.next && Math.abs(target - bed.level) < 0.02) continue;
       const wobble = 1 - bed.swing * 0.5 + Math.random() * bed.swing;
-      const value = Math.max(0, bed.level * wobble) * (name === 'city' ? 0.5 : name === 'leaves' ? 0.6 : 0.9);
+      const value =
+        Math.max(0, bed.level * wobble) * (name === 'city' ? 0.5 : name === 'leaves' ? 0.6 : 0.9);
       const span = bed.pace[0] + Math.random() * (bed.pace[1] - bed.pace[0]);
       bed.gain.gain.setTargetAtTime(value, now, span / 3);
       bed.next = now + span;
     }
     if (scene.waves && now > nextWave) {
-      clip(`wave${Math.floor(Math.random() * 3)}`, 0.5 * scene.waves, natureBus, 0.85 + Math.random() * 0.2, Math.random() * 1.2 - 0.6);
+      clip(
+        `wave${Math.floor(Math.random() * 3)}`,
+        0.5 * scene.waves,
+        natureBus,
+        0.85 + Math.random() * 0.2,
+        Math.random() * 1.2 - 0.6,
+      );
       nextWave = now + 4.5 + Math.random() * 3.5;
     }
     if (scene.birds && now > nextBird) {
       // 鸟哨放慢放快一点就是不同的鸟，左右随机，远近（音量）也随机
-      clip(`bird${Math.random() < 0.65 ? 0 : 1}`, (0.12 + Math.random() * 0.2) * scene.birds, natureBus, 0.8 + Math.random() * 0.55, Math.random() * 1.6 - 0.8);
+      clip(
+        `bird${Math.random() < 0.65 ? 0 : 1}`,
+        (0.12 + Math.random() * 0.2) * scene.birds,
+        natureBus,
+        0.8 + Math.random() * 0.55,
+        Math.random() * 1.6 - 0.8,
+      );
       nextBird = now + (3 + Math.random() * 7) / scene.birds;
     }
     if (scene.drips && now > nextDrip) {
@@ -465,7 +540,9 @@ export function createSound(): Sound {
         void context.resume();
         return;
       }
-      const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      const Ctor =
+        window.AudioContext ??
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!Ctor) return;
       context = new Ctor();
       master = context.createGain();
@@ -542,7 +619,12 @@ export function createSound(): Sound {
         if (voice !== 'chimes') part = `gate_${voice}`;
       }
       const tuned = pickup || name === 'gate' ? keyRate(sceneName) : 1;
-      clip(part, volume * duck * LEVELS[name], effectBus, tuned * (pickup ? 0.97 + Math.random() * 0.06 : 1));
+      clip(
+        part,
+        volume * duck * LEVELS[name],
+        effectBus,
+        tuned * (pickup ? 0.97 + Math.random() * 0.06 : 1),
+      );
     },
     pause() {
       suspended = true;
