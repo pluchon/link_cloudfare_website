@@ -10,15 +10,18 @@ export const site = {
   lang: 'zh-CN',
   since: 2026,
   // 门户页（/door/）标题下面那一行
-  doorLine: '在辽阔之外，安放日常',
+  doorLine: '逛逛星海，翻翻笔记',
   // 首页思维导图的背景插画（OSS 完整 URL）。白天是小萌的房间，夜里是小萌坐在空间站甲板上看黑洞。
   // 人物都在左下角，导图在宽屏会往右让开。留空就用 CSS 画的同构图占位；
   // 竖屏（手机）可以单独给一张，不给就用横屏那张居中裁切
   homeBackdrop: {
-    light: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/home-day.webp?v=2026112902',
+    light:
+      'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/home-day.webp?v=2026112902',
     dark: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/home-night.webp?v=2026112902',
-    lightPortrait: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/home-day-portrait.webp?v=2026112902',
-    darkPortrait: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/home-night-portrait.webp?v=2026112902',
+    lightPortrait:
+      'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/home-day-portrait.webp?v=2026112902',
+    darkPortrait:
+      'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/home-night-portrait.webp?v=2026112902',
   },
   // 门户页标题区的装饰文字：眉题、英文副行、坐标行（人马座 A* 的天球坐标，银河系中心那个黑洞）
   door: {
@@ -30,14 +33,19 @@ export const site = {
   footerNote: '今天也辛苦啦，要不要在这里休息一会儿？小萌会陪着你的♪٩(´ω`)و♪',
   gameLine: '快和诺诺一起玩游戏吧~ ヾ(≧▽≦*)o',
   galleryLine: '诺诺的角色设定、常服图鉴与基地日常相册 ♪',
-  galleryEmptyArt: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/nuonuo_gallery/20261111/ui/empty.webp?v=20261129',
+  galleryEmptyArt:
+    'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/nuonuo_gallery/20261111/ui/empty.webp?v=20261129',
   // 搜索无结果及通用空状态可复用的透明背景诺诺插画（独立于 404 海报与画廊空画框）
-  emptyArt: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/empty/20261119/no-match.webp?v=20261129',
+  emptyArt:
+    'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/empty/20261119/no-match.webp?v=20261129',
   notFoundPoster: {
-    light: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/404/20261103/404-landscape.webp?v=20261129',
+    light:
+      'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/404/20261103/404-landscape.webp?v=20261129',
     dark: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/404/20261103/night/404-landscape.webp?v=20261129',
-    lightPortrait: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/404/20261103/404-portrait.webp?v=20261129',
-    darkPortrait: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/404/20261103/night/404-portrait.webp?v=20261129',
+    lightPortrait:
+      'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/404/20261103/404-portrait.webp?v=20261129',
+    darkPortrait:
+      'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/404/20261103/night/404-portrait.webp?v=20261129',
   },
 } as const;
 
@@ -56,18 +64,29 @@ export const nav = [
 // 首页思维导图的根节点，也是关于页的名片
 // avatar 留空则渲染成占位线框；要换成照片就填 OSS 完整 URL
 export const profile = {
-  avatar: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/profile.webp?v=20261129',
+  avatar:
+    'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/profile.webp?v=20261129',
   name: '诺诺',
-  bio: '敲代码捉小虫，也抬头看星星，把踩过的坑和喜欢的小世界都收在这里 ✦',
+  bio: '写 Java 后端和 AI 应用，平时也爱琢磨天文、画画和做点小游戏 ✦',
   // 第三方链接：href 换成自己的即可。图标源文件 viewBox 各不相同
   // （24 / 512 / 32 / 128），所以渲染时统一用固定盒子 + object-fit 保证一样大。
   // mono 标记纯单色深色图标：它们在深色模式下会隐形，渲染时整体反色
   links: [
     { label: 'GitHub', href: 'https://github.com/pluchon', icon: '/icons/github.svg', mono: true },
-    { label: 'Bilibili', href: 'https://space.bilibili.com/296741751?spm_id_from=333.1007.0.0', icon: '/icons/bilibili.svg', mono: true },
+    {
+      label: 'Bilibili',
+      href: 'https://space.bilibili.com/296741751?spm_id_from=333.1007.0.0',
+      icon: '/icons/bilibili.svg',
+      mono: true,
+    },
     { label: 'X', href: 'https://x.com/pluchon200010', icon: '/icons/x.svg', mono: false },
     { label: 'Gmail', href: 'mailto:zlh8232@gmail.com', icon: '/icons/gmail.svg', mono: false },
-    { label: 'Outlook', href: 'mailto:zlh8232@outlook.com', icon: '/icons/outlook.svg', mono: false },
+    {
+      label: 'Outlook',
+      href: 'mailto:zlh8232@outlook.com',
+      icon: '/icons/outlook.svg',
+      mono: false,
+    },
   ],
 } as const;
 
@@ -79,35 +98,40 @@ export const branches = [
     label: '项目',
     href: '/project/',
     desc: '做过的项目与笔记',
-    cover: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/project.webp?v=20261129',
+    cover:
+      'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/project.webp?v=20261129',
   },
   {
     key: 'tool',
     label: '工具',
     href: '/tool/',
     desc: '对使用的工具进行整理，包含教程清单',
-    cover: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/tool.webp?v=20261129',
+    cover:
+      'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/tool.webp?v=20261129',
   },
   {
     key: 'explore',
     label: '探究',
     href: '/explore/',
-    desc: '自己奇思妙想或时代的自我研究成果展示',
-    cover: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/explore.webp?v=20261129',
+    desc: '平时冒出来的奇思妙想，和阶段性的折腾记录',
+    cover:
+      'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/explore.webp?v=20261129',
   },
   {
     key: 'daily',
     label: '日常',
     href: '/daily/',
     desc: '生活里的碎片记录',
-    cover: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/daily.webp?v=20261129',
+    cover:
+      'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/daily.webp?v=20261129',
   },
   {
     key: 'xiaomeng',
     label: '小萌',
     href: '/xiaomeng/',
     desc: '小萌的一些资料与设计构想',
-    cover: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/xiaomeng.webp?v=20261129',
+    cover:
+      'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/xiaomeng.webp?v=20261129',
   },
 ] as const;
 
@@ -153,8 +177,14 @@ export const pageBackdrops = {
   about: pageBackdrop('about'),
   tags: pageBackdrop('tags'),
   tagDetail: pageBackdrop('tag-detail'),
-  notice: pageBackdrop('notice', 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/category_backgrounds/20261102'),
-  game: pageBackdrop('game', 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/category_backgrounds/20261103'),
+  notice: pageBackdrop(
+    'notice',
+    'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/category_backgrounds/20261102',
+  ),
+  game: pageBackdrop(
+    'game',
+    'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/category_backgrounds/20261103',
+  ),
 } as const;
 
 const JELLY_2048_ART_DIR =
@@ -163,7 +193,7 @@ const JELLY_2048_ALBUM_DIR =
   'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/game/jelly-2048/album/20261113';
 const PELICAN_ALBUM_DIR =
   'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/game/pelican-ride/album/20261113';
-const PELICAN_ALBUM_VERSION = '?v=20261114';
+const PELICAN_ALBUM_VERSION = '?v=20261216';
 
 export interface GameAlbumEntry {
   readonly id: string;
@@ -187,7 +217,8 @@ export const jelly2048Art = {
 export const pelicanRideArt = {
   play: '/game/pelican-ride/',
   cover: {
-    light: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/game/pelican-ride/20261112/cover.webp?v=20261129',
+    light:
+      'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/game/pelican-ride/20261112/cover.webp?v=20261129',
     dark: 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/game/pelican-ride/20261117/cover-night.webp?v=20261129',
   },
 } as const;
@@ -198,35 +229,35 @@ export const gameAlbums: Record<string, readonly GameAlbumEntry[]> = {
     {
       id: '01',
       title: '虚线瞄准',
-      caption: '抛物落点清晰可见',
+      caption: '拉拽瞄准，松手弹出',
       src: `${JELLY_2048_ALBUM_DIR}/live-01.webp?v=20261129`,
     },
     {
       id: '02',
-      title: '彩冻堆叠',
-      caption: '软弹方块饱满聚拢',
+      title: '果冻堆叠',
+      caption: '越堆越满的 Q 弹果冻',
       src: `${JELLY_2048_ALBUM_DIR}/live-02.webp?v=20261129`,
     },
     {
       id: '03',
-      title: '夜灯微光',
-      caption: '深色模式柔光续局',
+      title: '深色模式',
+      caption: '夜里关灯也能接着玩',
       src: `${JELLY_2048_ALBUM_DIR}/live-03.webp?v=20261129`,
     },
     {
       id: '04',
-      title: '双冻相撞',
-      caption: '六四融成一二八',
+      title: '碰撞合成',
+      caption: '两个 64 挤成 128',
       src: `${JELLY_2048_ALBUM_DIR}/art-04.webp?v=20261129`,
     },
     {
       id: '05',
-      title: '桌面静隅',
-      caption: '玻璃井边歇口气',
+      title: '歇口气',
+      caption: '先停一下，看看局势',
       src: `${JELLY_2048_ALBUM_DIR}/art-05.webp?v=20261129`,
     },
   ],
-  // 实机截图，从游戏画布直接导出（1280×800）。2026-11-14 重拍了一遍、同名覆盖上传；地址后面带 ?v= 是让看过旧图的浏览器拿新的（OSS 上缓存头是一年不变）
+  // 实机截图，从游戏画布直接导出（1280×800）。2026-12-16 按新版 3D 环岛重拍、同名覆盖上传；地址后面带 ?v= 是让看过旧图的浏览器拿新的（OSS 上缓存头是一年不变）
   '/game/pelican-ride/': [
     {
       id: '01',
@@ -237,13 +268,13 @@ export const gameAlbums: Record<string, readonly GameAlbumEntry[]> = {
     {
       id: '02',
       title: '樱花鸟居',
-      caption: '粉背鹈鹕钻红门',
+      caption: '粉背鹈鹕钻过红鸟居',
       src: `${PELICAN_ALBUM_DIR}/02-sakura.webp${PELICAN_ALBUM_VERSION}`,
     },
     {
       id: '03',
       title: '沙漠弹射',
-      caption: '老鹰领着穿沙漠',
+      caption: '老鹰在前面带路穿沙漠',
       src: `${PELICAN_ALBUM_DIR}/03-desert.webp${PELICAN_ALBUM_VERSION}`,
     },
     {
@@ -261,25 +292,25 @@ export const gameAlbums: Record<string, readonly GameAlbumEntry[]> = {
     {
       id: '06',
       title: '极光雪原',
-      caption: '天上光帘慢慢飘',
+      caption: '头顶是流动的极光',
       src: `${PELICAN_ALBUM_DIR}/06-aurora.webp${PELICAN_ALBUM_VERSION}`,
     },
     {
       id: '07',
       title: '峡谷断层',
-      caption: '出了隧道连穿圈',
+      caption: '钻出溶洞隧道连穿金圈',
       src: `${PELICAN_ALBUM_DIR}/07-canyon.webp${PELICAN_ALBUM_VERSION}`,
     },
     {
       id: '08',
       title: '云海断桥',
-      caption: '断桥边上望云海',
+      caption: '踩着弹簧跃上云海断桥',
       src: `${PELICAN_ALBUM_DIR}/08-bridge.webp${PELICAN_ALBUM_VERSION}`,
     },
     {
       id: '09',
       title: '水晶洞穴',
-      caption: '光团在身边引路',
+      caption: '小光球在旁边照亮岩壁',
       src: `${PELICAN_ALBUM_DIR}/09-cave.webp${PELICAN_ALBUM_VERSION}`,
     },
   ],
@@ -298,24 +329,24 @@ export interface GameEntry {
 export const games: readonly GameEntry[] = [
   {
     id: '01',
-    title: '新游戏 · 筹备中',
-    summary: '第一个独立小游戏正在装机调试，敬请期待。',
+    title: '空卡位 · 01',
+    summary: '坑先占着，等有新点子了就往里塞。',
     tag: '街机 / 益智',
     cover: '',
     href: '',
   },
   {
     id: '02',
-    title: '新游戏 · 筹备中',
-    summary: '第二个独立小游戏正在装机调试，敬请期待。',
+    title: '空卡位 · 02',
+    summary: '还在琢磨下一个做什么，先留个空位。',
     tag: '策略 / 解谜',
     cover: '',
     href: '',
   },
   {
     id: '03',
-    title: '新游戏 · 筹备中',
-    summary: '第三个独立小游戏正在装机调试，敬请期待。',
+    title: '空卡位 · 03',
+    summary: '写完新小游戏会直接挂到这里。',
     tag: '休闲 / 日常',
     cover: '',
     href: '',

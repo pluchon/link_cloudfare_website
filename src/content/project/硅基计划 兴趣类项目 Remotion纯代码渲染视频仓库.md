@@ -32,29 +32,9 @@ flowchart LR
     G --> H[渲染成片到 out/]
 ```
 
-## 快速开始
-
-```bash
-npm install
-npm run dev
-```
-
-克隆后先看目标视频的 README，按里面的说明补齐本机素材。公开仓库不包含所有配乐、照片和念白。
-
-```bash
-npm run render -- --list       # 列出成片 ID
-npm run lint                  # ESLint + 类型检查
-npm run check                 # 检查登记、文档与素材目录
-npm run render -- Hello       # 按登记参数渲染到 out/hello.mp4
-```
-
-渲染脚本会自动读取 `episodes.json` 中的参数。三维片子先看样帧，整片渲染会占用较多时间和机器资源。
-
 ## 视频列表
 
-点成片 ID 可以看这一期的做法、来源和素材补齐说明。列表来自 [episodes.json](https://github.com/pluchon/vedio_studio_remotion_personal/blob/main/src/videos/episodes.json)，修改登记后运行 `npm run docs`。
-
-按题材或技术找片子：`rg -i '体积渲染' src/videos/episodes.json`。
+目前已经做了十多期，题材从日常小片段、萌系手帐到天文科普、项目演示都有。点表格里的成片 ID，可以跳到 GitHub 看那一期的具体做法和素材来源。
 
 | 期 | 成片 ID | 片名 | 时长 | 一句话 | 标签 | 渲染参数 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -76,74 +56,8 @@ npm run render -- Hello       # 按登记参数渲染到 out/hello.mp4
 | 17 | [`Ember`](https://github.com/pluchon/vedio_studio_remotion_personal/blob/main/src/videos/ember/README.md) | 宇宙漫游（重制） | 约 4 分 56 秒 | 第十五期的重制，同一份稿子和曲子换成电影的拍法：一张 WebGL2 画布逐帧算出体积渲染的星系、带大气散射和城市灯火的行星、算出来的日落和银河、篝火与洞壁、会复制自己的分子、意识之海；60fps、2.4:1 画幅，正文写在黑边里；音效全部用 numpy 合成；首尾是同一张哈勃超深场 | 天文、文字上屏、配乐驱动、着色器、体积渲染、WebGL、合成音效、电影画幅 | `--gl=angle --color-space=bt709 --concurrency=2 --timeout=300000` |
 | 18 | [`Yuwei`](https://github.com/pluchon/vedio_studio_remotion_personal/blob/main/src/videos/yuwei/README.md) | 雨未愁眠 | 约 2 分 | 为什么下雨天特别好睡：一张长纸上叠着海报和贴纸，镜头跟着念白在卡片之间走；雨声、掩蔽、照度、瞭望与庇护 | 科普、纸面海报、贴纸、人声念白、雨 | `--color-space=bt709` |
 
-## 代码和素材放哪里
+## 素材说明与本地运行
 
-```mermaid
-flowchart TD
-    Root["src/Root.tsx · 注册视频"] --> Episode["src/videos/名字/ · 本期代码与 README"]
-    Shared["src/shared/ · 共用组件"] --> Episode
-    Registry["episodes.json · 片名、标签与渲染参数"] --> Render["tools/common/render.mjs"]
-    Episode --> Render
-    Public["public/名字/ · 本期渲染素材"] --> Render
-    Render --> Out["out/ · 成片视频"]
-    Registry --> Docs["npm run docs"]
-    Docs --> List[README 视频列表]
-```
+因为仓库是公开的，有版权的配乐、个人照片、朋友录的念白以及成片本身都不会直接上传到 Git；需要原创配乐时，我一般会写 MIDI 再用 CC0 真实乐器采样渲染出来。每一期的素材来源、署名和补齐方法，都单独记在对应那一期的 README 里。
 
-```mermaid
-flowchart LR
-    Refer["refer/期名/ · 原始素材"] --> Public["public/名字/ · 本期使用"]
-    Refer -->|适合复用的图片与音乐| Library["library/ · 公共资料库"]
-    Library -->|复制一份| Public
-    Samples["samples/ · CC0 乐器采样"] --> MIDI[写 MIDI 并渲染配乐]
-    MIDI --> Public
-    Public --> Video[本期视频]
-    Video --> Out["out/ · 成片"]
-    Video --> Exports["exports/ · 角标、动图、单独配乐"]
-```
-
-开新一期先看 [library/INDEX.md](https://github.com/pluchon/vedio_studio_remotion_personal/blob/main/library/INDEX.md)。资料库只收有真实来源的图片与音乐，不收生成图片、念白或文章；使用时复制到本期目录。静帧、测试渲染和日志放仓库外的临时目录。
-
-本期脚本放 `tools/<名字>/`，跨期工具放 `tools/common/`。共用组件的颜色和样式通过参数传入。
-
-## 通用工具（`tools/common/`）
-
-| 工具 | 用法 |
-| --- | --- |
-| `render.mjs` | `npm run render -- <成片ID> [额外参数]`；参数来自 `episodes.json`；要传参数的片子（如 `ThatDay`）追加 `--props=<json>` |
-| `docs.mjs` | `npm run docs`：重写上面的视频列表 |
-| `check.mjs` | `npm run check`：检查视频登记、各期 README、组合 ID、视频列表与资料库目录 |
-| `stills.mjs` | `node tools/common/stills.mjs <输出目录> <组合ID:帧>... [--gl=angle] [--props=<json>]`，批量渲染静帧自查 |
-| `shoot.mjs` | `node tools/common/shoot.mjs <site.json> <清单.json> <输出目录> [名字...]`，批量截图（puppeteer + 本机 Chrome） |
-| `fetch_samples.py` | `python tools/common/fetch_samples.py <VCSL 或 VSCO-2-CE> "<乐器文件夹>" [--match 字样]`，按需下 CC0 乐器采样到 `samples/`；`--list` 看有哪些 |
-| `midi_render.py` | `python tools/common/midi_render.py demo <输出.wav>`；用 sfizz 和 `samples/` 中的 CC0 乐器采样渲染 MIDI，具体接口见脚本 |
-| `separate.py` | `python tools/common/separate.py <音频> [输出目录] [--keep-vocals]`，用 Demucs 去掉人声留下配乐；Demucs 装在仓库外，安装命令写在文件开头，换了位置设 `DEMUCS_PYTHON` |
-
-## 新增一个视频
-
-```mermaid
-flowchart TD
-    A[查看 refer/ 与 library/INDEX.md] --> B[新建本期代码、素材与脚本目录]
-    B --> C[Compositions.tsx 注册组合]
-    C --> D[src/Root.tsx 接入本期视频]
-    D --> E[episodes.json 登记成片信息]
-    E --> F[写本期 README：做法、来源与素材补齐]
-    F --> G[npm run docs 更新视频列表]
-    G --> H[lint、check 与关键帧自查]
-```
-
-`Compositions.tsx` 用 `<Folder>` 包住本期组合，组合 ID 带视频前缀。素材通过本期 `theme.ts` 的 `asset()` 拼路径。
-
-关键帧示例，输出目录放在仓库外；三维画面加 `--gl=angle`：
-
-```bash
-node tools/common/stills.mjs <输出目录> Hello:120 --gl=angle
-```
-
-配乐先找有授权的现成曲子，需要原创时写 MIDI，用 CC0 真实采样和 sfizz 渲染。早期的 `music.py` 波形合成脚本保留作历史，后续不沿用。
-
-## 不入库的东西
-
-仓库是公开的。有版权的配乐、个人照片、朋友录的念白和本机生成的配乐不入库；`refer/`、`samples/`、成片与其他导出也不入库。`library/` 只提交 README 和 INDEX。
-
-每一期缺哪些素材、克隆后怎么补齐，都写在本期 README 里。素材的来源、许可和署名也放在那里。
+如果你想把仓库克隆到本地预览、渲染成片，或者看看里面的通用截图、音频与静帧检查脚本是怎么组织的，直接去 [GitHub 仓库 README](https://github.com/pluchon/vedio_studio_remotion_personal) 查看就可以。

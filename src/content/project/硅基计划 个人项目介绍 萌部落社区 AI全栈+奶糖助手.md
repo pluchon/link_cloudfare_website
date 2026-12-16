@@ -132,13 +132,13 @@ flowchart TD
     G --> I
 ```
 
-语音合成调用百炼 `Qwen-Audio-3.1-TTS-Flash`（音色 `longling_v3.1`）。每种语气对应一句语气说明和一组语速、音高、音量参数，口语稿里还能穿插拟声词、语气标签和 SSML 停顿。就算语音合成失败，这个气泡也会正常展示文字，不影响整轮回复。详细规则见[奶糖助手](https://github.com/pluchon/meng_center/blob/main/docs/meng.md)第 5.2.1 节。
+语音合成接的是阿里云百炼的 `Qwen-Audio-3.1-TTS-Flash`，会根据当前聊天的氛围切换不同语气、语速和停顿，听起来尽量像真人在搭话。万一语音一时没合成出来，气泡也会照常把文字发出来，不会卡住整轮聊天。详细规则可以看仓库里的[奶糖助手文档](https://github.com/pluchon/meng_center/blob/main/docs/meng.md)。
 
 ### 桌面小宠
 
 ![奶糖桌宠动态立绘](https://zlhimage.oss-cn-guangzhou.aliyuncs.com/item_picture/meng_center/readme/pet-state-happy.webp?v=20261110-loop)
 
-奶糖平时按权重随机轮播六段待机动作（呼吸眨眼 40%、摇尾巴 15%、洗脸 15%、伸懒腰 10%、东张西望 10%、打盹 10%），遇到对话事件时按 `离线 > 说话 > 思考 > 开心 > 待机` 的优先级切换四段状态动图。
+平时没聊天的时候，奶糖会在右下角自己打发时间——眨眨眼、摇摇尾巴、洗洗脸、伸个懒腰，或者干脆打个盹。一旦开始对话，她就会跟着聊天的节奏切换反应：等回复时托腮思考，说出消息和放语音时跟着开口，聊完还会开心小跳一下；要是 AI 服务暂时掉线，她就垂着耳朵装委屈。
 
 ```mermaid
 stateDiagram-v2
@@ -165,7 +165,7 @@ stateDiagram-v2
 
 ### 账号与注册审核
 
-注册账号需要先过滑块验证和短信/邮箱验证码。目前默认免审核，注册成功就能直接登录；打开 Nacos 开关 `meng.user.registration.review-required` 后，提交的注册会先进入待审核，等管理员通过才能登录，被驳回时登录能看到原因，修改资料后可以重新申请。同一个账号支持在多台设备登录，在个人中心里可以随时让任意一台设备下线，被下线的设备连私信的实时连接也会立即断开。
+注册账号需要先过滑块验证和短信/邮箱验证码，默认注册完就能直接登录；如果站长想收紧门槛，也可以在后台配置里打开人工审核，改成提交后等管理员通过再进站，没通过会写明原因、改完资料还能重新申请。同一个账号支持多设备登录，在个人中心里可以随时把不用的设备踢下线，私信连接也会跟着立刻断开。
 
 ![登录页面](https://zlhimage.oss-cn-guangzhou.aliyuncs.com/item_picture/meng_center/readme/login.webp)
 
@@ -213,7 +213,7 @@ stateDiagram-v2
 
 ### 发帖与浏览
 
-帖子分为五个分类，正文用 Markdown 编写，最多可传 10 张配图，支持设置封面和标签，也可以先存草稿。主页顶部轮播四张插画横幅，提供推荐、最新、热门三种排序（默认按推荐）。评论支持带图和表情包，可以置顶、点赞和 `@` 提到其他用户；收藏帖子时还能归类到不同的收藏夹，并从 21 张水彩插画封面（默认宝箱封面 + 追番、游戏、攻略、插画、学习、技术、美食等 20 张主题预设封面）和五种贴纸配色中挑选。
+站里发帖直接用 Markdown 写，可以插多张配图、设封面和标签，写到一半也能先存草稿。主页顶部挂着几张水彩风插画横幅，往下可以按推荐、最新或热门刷帖子。评论区支持发图、发表情包、`@` 朋友和置顶；遇到喜欢的帖子可以分门别类塞进不同收藏夹，我还专门配了一套追番、游戏、技术、美食等主题的水彩封面和贴纸配色，挑起来挺顺眼。
 
 ![首页日常横幅：先把勺子放开](https://zlhimage.oss-cn-guangzhou.aliyuncs.com/item_picture/meng_center/readme/home-comic-sparkle.png)
 
@@ -283,11 +283,11 @@ flowchart LR
 
 ### 消息与个人中心
 
-消息中心分为「私信」「评论」「喜欢」和「系统」四个标签页。私信支持文字、表情、图片、已读回执、消息撤回和在线状态展示，也可以直接屏蔽对方。导航栏上的未读消息数通过一条 WebSocket 长连接实时更新。
+消息中心把私信、评论、喜欢和系统通知分开收着。私信里可以发字、发表情和图片，支持已读回执、撤回和屏蔽，顶栏的未读数靠一条 WebSocket 长连接实时跳动。
 
 ![消息中心](https://zlhimage.oss-cn-guangzhou.aliyuncs.com/item_picture/meng_center/readme/messages.webp)
 
-个人中心可以修改昵称、签名、头像和用户名（裁剪弹窗内置琪露诺、奶糖、小动物与小物件共 20 张萌系预设头像），换绑邮箱和手机号，管理登录设备，以及查看关注和粉丝列表。修改后的昵称、签名和头像会交给 AI 审核，未通过的内容会被自动清除，并在消息中心说明原因。
+个人中心里除了改昵称、签名、换绑邮箱手机、看关注粉丝和管理登录设备，还在换头像时内置了一批琪露诺、奶糖和小动物主题的预设头像，懒得自己找图也能直接挑。改完的昵称、签名和头像都会顺手过一遍 AI 审核，有问题会自动撤回并在消息里说明原因。
 
 ![个人中心](https://zlhimage.oss-cn-guangzhou.aliyuncs.com/item_picture/meng_center/readme/profile.webp)
 
@@ -458,92 +458,8 @@ flowchart LR
 
 另外的几条边界保护：超大页码统一返回 400；发帖配图、私信图片按长边上限解码，超大图片不会耗尽内存；私信长连接每人最多 8 条、刷帧会被断开；昵称和签名去掉零宽字符与文字方向控制符，长度按看得见的字数计算。
 
-## 快速开始
+## 目前还没做的部分与源码仓库
 
-本机运行需要准备：Windows 11、PowerShell 7、Docker、JDK 17、Node.js、uv（Maven 直接用 IDEA 自带的即可）。
+作为一个练手和兴趣项目，萌部落还有几块刻意先放着没做：管理端前端页面目前没有单独做，只保留了后端接口；积分现在只记流水，还没接兑换场景；也暂时只配了本机开发环境，还没上云服务器。
 
-```mermaid
-flowchart LR
-    A([1. 生成本机密钥]) --> B[2. 启动中间件容器]
-    B --> C[3. 初始化 ES / xxl-job / Nacos]
-    C --> D[4. 发布配置并初始化管理员]
-    D --> E[5. Maven 打包后端]
-    E --> F[6. 启动 Java 与 AI 服务]
-    F --> G([7. 启动前端开发服])
-```
-
-**第一步：生成密钥、启动中间件并完成初始化**
-
-```powershell
-./deploy/scripts/Initialize-LocalEnvironment.ps1
-./deploy/scripts/Start-Middleware.ps1
-./deploy/scripts/Initialize-Elasticsearch.ps1
-./deploy/scripts/Initialize-XxlJob.ps1
-./deploy/scripts/Initialize-Nacos.ps1
-./verification/Test-Middleware.ps1
-```
-
-第一条脚本只会为尚未设置的环境变量生成随机密钥并写入当前用户的环境变量，已有的变量不会被覆盖。所有密钥只保存在本机用户环境变量里，绝不进代码仓库。
-
-**第二步：发布配置、打包并启动后端与 AI 服务**
-
-先对 `java_backend/pom.xml` 执行一次 Maven `package`，然后发布配置并启动各个服务：
-
-```powershell
-./deploy/scripts/Publish-NacosConfiguration.ps1
-./deploy/scripts/Initialize-Administrator.ps1
-./deploy/scripts/Start-Backend.ps1 -Service meng-user
-./deploy/scripts/Start-Backend.ps1 -Service meng-gateway
-./deploy/scripts/Start-Ai.ps1
-```
-
-需要启动其他 Java 服务时，把 `-Service` 换成 `meng-content`、`meng-growth`、`meng-im` 或 `meng-companion` 即可（每个服务单独占一个终端窗口）。
-
-**第三步：启动前端**
-
-```powershell
-cd vue_front/front_user
-npm ci
-npm run dev
-```
-
-启动后访问 <http://127.0.0.1:5173>，前端请求会通过 Vite 代理转发到网关。完整的启动步骤、端口列表和环境变量说明见[本地中间件](https://github.com/pluchon/meng_center/blob/main/deploy/README.md)和[环境、密钥与约定](https://github.com/pluchon/meng_center/blob/main/docs/setup.md)。
-
-## 测试
-
-| 命令 | 说明 |
-|---|---|
-| `./verification/Test-Backend.ps1` | 运行全部 Java 后端模块的单元测试与 ArchUnit 架构测试 |
-| `./verification/Test-Companion.ps1` | 运行奶糖助手的 Java 测试、Python 静态检查与单元测试 |
-| `./verification/Test-Ai.ps1` | 运行 AI 服务的静态检查与单元测试 |
-| `./verification/Test-Functional.ps1` | 隔离环境下的注册、审核、登录、改密完整联调 |
-| `./verification/Test-Secrets.ps1` | 扫描仓库中是否误提交了环境变量里的密钥字面值 |
-
-前端在 `vue_front/front_user` 目录下执行 `npm run lint`、`npm run lint:style` 和 `npm run build`。更多按域拆分的联调与浏览器回归脚本见[验证说明](https://github.com/pluchon/meng_center/blob/main/verification/README.md)。调用真实大模型会按 Token 计费，真实冒烟和验收评测的额度约束见 [AI 公共运行时](https://github.com/pluchon/meng_center/blob/main/docs/ai-runtime.md)第 11.2 节。
-
-## 文档
-
-| 文档 | 内容 |
-|---|---|
-| [架构设计](https://github.com/pluchon/meng_center/blob/main/docs/architecture.md) | 项目定位、技术栈、服务划分、防耦合规则，以及全项目的暂不做、待定与待核实清单 |
-| [事件与内部接口](https://github.com/pluchon/meng_center/blob/main/docs/contracts.md) | 跨服务 MQ 事件与内部只读接口的完整清单及新增规范 |
-| [认证模块](https://github.com/pluchon/meng_center/blob/main/docs/auth.md) | 注册、登录、找回密码、管理员审核，以及个人中心与设备管理 |
-| [内容域](https://github.com/pluchon/meng_center/blob/main/docs/content.md) | 帖子、评论、配图、热榜、搜索、收藏夹与创作中心 |
-| [成长域](https://github.com/pluchon/meng_center/blob/main/docs/growth.md) | 每日签到、经验值、等级体系与积分 |
-| [消息域](https://github.com/pluchon/meng_center/blob/main/docs/im.md) | 私信、互动与系统通知、WebSocket 实时连接 |
-| [AI 公共运行时](https://github.com/pluchon/meng_center/blob/main/docs/ai-runtime.md) | 模型网关、奶糖单轮对话图、上下文与缓存、审核子图、检索、安全与评测 |
-| [AI 域](https://github.com/pluchon/meng_center/blob/main/docs/ai.md) | 帖子理解、个性化推荐、语义搜索、发帖 AI 辅助、成长总结与内容审核 |
-| [奶糖助手](https://github.com/pluchon/meng_center/blob/main/docs/meng.md) | 角色设定、长期记忆、对话链路、气泡语音、关系界限与安全、接口与页面 |
-| [前端规范](https://github.com/pluchon/meng_center/blob/main/docs/frontend.md) | 目录结构、三文件拆分、设计变量与静态检查工具 |
-| [环境、密钥与约定](https://github.com/pluchon/meng_center/blob/main/docs/setup.md) | 本机环境准备、环境变量清单与命名约定 |
-| [本地中间件](https://github.com/pluchon/meng_center/blob/main/deploy/README.md) | 中间件容器启动、端口分配与凭据约定 |
-| [验证](https://github.com/pluchon/meng_center/blob/main/verification/README.md) | 单元测试、隔离联调、浏览器脚本与压测基线 |
-| [仓库卫生规则](https://github.com/pluchon/meng_center/blob/main/AGENTS.md) | 什么能进仓库、临时产物放哪、提交前自查清单 |
-
-## 目前没有做的东西
-
-- **管理端页面**：管理端前端已经移除，后端的管理员接口仍在，页面规格保留在文档中。
-- **积分消费**：积分目前只做获取和流水记录，还没有兑换或消费场景。
-- **线上部署**：目前只支持本机开发运行，还没做云服务器部署配置。
-- **外部运营条件**：默认开放邮箱注册，注册成功后可直接登录使用。正式用户协议和隐私政策仍待运营者提供，短信注册需要先配置并启用短信通道。见[环境、密钥与约定](https://github.com/pluchon/meng_center/blob/main/docs/setup.md)第 4 节。
-- **其他待办**：其余暂不做或待定的事项统一记在[架构设计](https://github.com/pluchon/meng_center/blob/main/docs/architecture.md)第 10 节。
+如果你想在本机把整套微服务和奶糖助手跑起来，或者看更细的架构约定、联调测试脚本和分模块设计文档，都可以直接去 [GitHub 仓库](https://github.com/pluchon/meng_center) 查阅 README 与 `docs/` 目录（核心架构见[架构设计](https://github.com/pluchon/meng_center/blob/main/docs/architecture.md)，奶糖细节见[奶糖助手](https://github.com/pluchon/meng_center/blob/main/docs/meng.md)）。
