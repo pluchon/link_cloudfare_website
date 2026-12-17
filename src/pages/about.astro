@@ -12,6 +12,24 @@ const doc = docs.find((d) => d.id === 'my_introduction') ?? docs[0];
 const Intro = doc ? (await render(doc)).Content : null;
 // 技能标签来自 profile 正文里的 tags 行
 const skills = doc?.data.skills ?? [];
+
+const SKILL_ICONS: Record<string, string> = {
+  'Claude Code': '/icons/skills/claude.svg',
+  Codex: '/icons/skills/openai.svg',
+  MCP: '/icons/skills/mcp.svg',
+  LangGraph: '/icons/skills/langchain.svg',
+  Java: '/icons/skills/java.svg',
+  'Spring Cloud': '/icons/skills/spring.svg',
+  Python: '/icons/skills/python.svg',
+  MySQL: '/icons/skills/mysql.svg',
+  Redis: '/icons/skills/redis.svg',
+  RabbitMQ: '/icons/skills/rabbitmq.svg',
+  Elasticsearch: '/icons/skills/elasticsearch.svg',
+  Docker: '/icons/skills/docker.svg',
+  'Vue 3': '/icons/skills/vue.svg',
+  'Three.js': '/icons/skills/threejs.svg',
+  Remotion: '/icons/skills/remotion.svg',
+};
 ---
 
 <BaseLayout title="关于" description={`关于 ${site.name}`}>
@@ -75,9 +93,17 @@ const skills = doc?.data.skills ?? [];
         {
           skills.length > 0 && (
             <div class="skills">
-              {skills.map((skill) => (
-                <span class="tag">{skill}</span>
-              ))}
+              {skills.map((skill) => {
+                const icon = SKILL_ICONS[skill];
+                return (
+                  <span class="tag">
+                    {icon && (
+                      <img class="tag-icon" src={icon} alt="" width="14" height="14" loading="lazy" />
+                    )}
+                    <span>{skill}</span>
+                  </span>
+                );
+              })}
             </div>
           )
         }
@@ -292,6 +318,24 @@ const skills = doc?.data.skills ?? [];
     margin-top: 1.5rem;
     padding-top: 1.5rem;
     border-top: var(--hair) solid var(--line);
+  }
+
+  .skills .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .tag-icon {
+    width: 0.85rem;
+    height: 0.85rem;
+    flex: none;
+    object-fit: contain;
+    opacity: 0.78;
+  }
+
+  :global(:root[data-theme='dark']) .tag-icon {
+    filter: invert(1);
   }
 
   .body {

@@ -89,36 +89,47 @@ export interface TvScreenHandle {
   tick(elapsed: number, theme: RoomThemeConfig, reducedMotion: boolean, lite?: boolean): void;
 }
 
-export function createFloorTextures(initialTheme: RoomThemeConfig): {
-  map: UpdatableTexture;
-  roughnessMap: THREE.CanvasTexture;
-} {
-  const [canvas, ctx] = makeCanvas(512, 512);
-  const [rCanvas, rCtx] = makeCanvas(512, 512);
+export function createFloorRoughnessMap(): THREE.CanvasTexture {
+  const [rCanvas, rCtx] = makeCanvas(256, 256);
 
   const randR = seededRand(88);
-  // Clean wood-grain-aligned matte roughness (0.84-0.90 -> 214..230), zero misaligned blocks
+  // Clean wood-grain-aligned matte roughness (0.84-0.90 -> 214..230), 256×256 for fast startup
   rCtx.fillStyle = 'rgb(222,222,222)';
-  rCtx.fillRect(0, 0, 512, 512);
-  rCtx.lineWidth = 1.2;
-  for (let g = 0; g < 180; g++) {
-    const gx = randR() * 512;
+  rCtx.fillRect(0, 0, 256, 256);
+  rCtx.lineWidth = 1.0;
+  for (let g = 0; g < 120; g++) {
+    const gx = randR() * 256;
     const val = Math.round(214 + randR() * 16);
     rCtx.strokeStyle = `rgb(${val},${val},${val})`;
     rCtx.globalAlpha = 0.45 + randR() * 0.35;
     rCtx.beginPath();
     rCtx.moveTo(gx, 0);
     rCtx.bezierCurveTo(
-      gx + (randR() - 0.5) * 4,
+      gx + (randR() - 0.5) * 3,
+      85,
+      gx + (randR() - 0.5) * 3,
       170,
-      gx + (randR() - 0.5) * 4,
-      340,
       gx + (randR() - 0.5) * 2,
-      512,
+      256,
     );
     rCtx.stroke();
   }
   rCtx.globalAlpha = 1;
+
+  const roughnessMap = new THREE.CanvasTexture(rCanvas);
+  roughnessMap.wrapS = THREE.RepeatWrapping;
+  roughnessMap.wrapT = THREE.RepeatWrapping;
+  roughnessMap.repeat.set(3.0, 3.0);
+  roughnessMap.needsUpdate = true;
+  return roughnessMap;
+}
+
+export function createFloorTextures(initialTheme: RoomThemeConfig): {
+  map: UpdatableTexture;
+  roughnessMap: THREE.CanvasTexture;
+} {
+  const [canvas, ctx] = makeCanvas(512, 512);
+  const roughnessMap = createFloorRoughnessMap();
 
   const cols = 8;
   const plankW = 512 / cols;
@@ -166,11 +177,7 @@ export function createFloorTextures(initialTheme: RoomThemeConfig): {
 
   drawColor(initialTheme);
   const mapTex = configureColorTex(new THREE.CanvasTexture(canvas), 1.6, 1.6);
-  const roughTex = new THREE.CanvasTexture(rCanvas);
-  roughTex.wrapS = THREE.RepeatWrapping;
-  roughTex.wrapT = THREE.RepeatWrapping;
-  roughTex.repeat.set(1.6, 1.6);
-  roughTex.needsUpdate = true;
+  roughnessMap.repeat.set(1.6, 1.6);
 
   return {
     map: {
@@ -180,7 +187,7 @@ export function createFloorTextures(initialTheme: RoomThemeConfig): {
         mapTex.needsUpdate = true;
       },
     },
-    roughnessMap: roughTex,
+    roughnessMap,
   };
 }
 
@@ -489,7 +496,7 @@ export function createMonitorTexture(
     ctx.textBaseline = 'middle';
     ctx.fillText(payload.site.name, 28, 14);
 
-    const navLabels = ['项目', '工具', '探究', '日常', '小萌', '|', '标签', '关于'];
+    const navLabels = ['项目', '工具', '探究', '日常', '诺萌', '|', '标签', '关于'];
     let nx = 382;
     ctx.font = `500 10px ${FONT_SANS}`;
     for (const lbl of navLabels) {

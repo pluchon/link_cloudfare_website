@@ -1,6 +1,6 @@
 # 硅基计划 个人网站项目 Cloudflare&GitHub仓库纯前端静态托管个人网站
 
-> 个人博客与学习资料站：Astro 生成纯静态页面，推送到 GitHub 后由 Cloudflare Pages 自动构建上线，文章不写 frontmatter，进站前过一道 Turnstile 验证
+> 自己搭的纯静态小站，文章全用 Markdown 写，推上 GitHub 就自动更新。
 
 ***
 

@@ -22,15 +22,127 @@ export function initStudyRoomPage(): () => void {
 
   const fallback = root.querySelector<HTMLElement>('[data-room-fallback]');
   const fallbackMsg = root.querySelector<HTMLElement>('[data-room-fallback-msg]');
-  const poster = document.getElementById('study-poster');
-  const hidePoster = () => {
-    if (poster) {
-      poster.style.opacity = '0';
-      poster.style.pointerEvents = 'none';
+  const loader = document.getElementById('study-loader');
+  const loaderFill = loader?.querySelector<HTMLElement>('[data-loader-fill]') ?? null;
+  const loaderPct = loader?.querySelector<HTMLElement>('[data-loader-pct]') ?? null;
+  const loaderStage = loader?.querySelector<HTMLElement>('[data-loader-stage]') ?? null;
+
+  const releaseArrive = () => {
+    const w = window as Window & { __releaseArrive?: () => void };
+    w.__releaseArrive?.();
+  };
+
+  let loaderTarget = 0.08;
+  let loaderShown = 0;
+  let loaderDone = false;
+  let loaderFinished = false;
+  let loaderRafId = 0;
+  let loaderTimer1 = 0;
+  let loaderTimer2 = 0;
+  let loaderLastAt = performance.now();
+  let loaderLastPct = -1;
+
+  const paintLoader = (ratio: number) => {
+    const clamped = Math.max(0, Math.min(1, ratio));
+    if (loaderFill) {
+      loaderFill.style.transform = `scaleX(${clamped.toFixed(4)})`;
+    }
+    const pct = loaderDone && clamped >= 0.996 ? 100 : Math.min(Math.round(clamped * 100), 95);
+    if (pct !== loaderLastPct) {
+      loaderLastPct = pct;
+      if (loaderPct) loaderPct.textContent = `${pct}%`;
+      loader?.setAttribute('aria-valuenow', String(pct));
     }
   };
+
+  const exitLoader = () => {
+    if (loaderFinished) return;
+    loaderFinished = true;
+    releaseArrive();
+    if (!loader) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      loader.hidden = true;
+      return;
+    }
+    loader.dataset.state = 'clearing';
+    loaderTimer1 = window.setTimeout(() => {
+      loader.dataset.state = 'done';
+      loaderTimer2 = window.setTimeout(() => {
+        loader.hidden = true;
+      }, 460);
+    }, 260);
+  };
+
+  const tickLoader = () => {
+    loaderRafId = 0;
+    if (!loader || loader.hidden || loaderFinished) return;
+    const nowMs = performance.now();
+    const dt = Math.min((nowMs - loaderLastAt) / 1000, 0.2);
+    loaderLastAt = nowMs;
+
+    const ceiling = loaderDone ? 1 : Math.min(loaderTarget, 0.95);
+    const speed = loaderDone ? 14 : 6;
+    loaderShown += (ceiling - loaderShown) * Math.min(dt * speed, 1);
+    if (!loaderDone) {
+      loaderShown = Math.min(loaderShown, 0.95);
+    }
+
+    if (loaderDone && 1 - loaderShown < 0.004) {
+      loaderShown = 1;
+      paintLoader(1);
+      exitLoader();
+      return;
+    }
+
+    paintLoader(loaderShown);
+    loaderRafId = requestAnimationFrame(tickLoader);
+  };
+
+  const setLoaderProgress = (ratio: number, stageText?: string) => {
+    if (loaderDone) return;
+    loaderTarget = Math.max(loaderTarget, Math.min(ratio, 0.95));
+    if (stageText && loaderStage) {
+      loaderStage.textContent = stageText;
+    }
+    if (!loaderRafId && loader && !loader.hidden) {
+      loaderLastAt = performance.now();
+      loaderRafId = requestAnimationFrame(tickLoader);
+    }
+  };
+
+  const finishLoader = () => {
+    if (loaderDone) return;
+    loaderDone = true;
+    loaderTarget = 1;
+    if (loaderStage) loaderStage.textContent = '书房就绪';
+    if (!loader || loader.hidden) {
+      releaseArrive();
+      return;
+    }
+    if (!loaderRafId) {
+      loaderLastAt = performance.now();
+      loaderRafId = requestAnimationFrame(tickLoader);
+    }
+  };
+
+  const hideLoaderImmediate = () => {
+    loaderDone = true;
+    loaderFinished = true;
+    if (loaderRafId) cancelAnimationFrame(loaderRafId);
+    window.clearTimeout(loaderTimer1);
+    window.clearTimeout(loaderTimer2);
+    releaseArrive();
+    if (loader) loader.hidden = true;
+  };
+
+  if (loader && !loader.hidden) {
+    loaderLastAt = performance.now();
+    loaderRafId = requestAnimationFrame(tickLoader);
+  }
+
   if (!supportsWebGL2()) {
-    hidePoster();
+    hideLoaderImmediate();
     if (fallback) fallback.hidden = false;
     return () => {};
   }
@@ -164,9 +276,10 @@ export function initStudyRoomPage(): () => void {
     canvas,
     payload,
     initialHour,
-    onFirstFrame: hidePoster,
+    onProgress: setLoaderProgress,
+    onFirstFrame: finishLoader,
     onError: () => {
-      hidePoster();
+      hideLoaderImmediate();
       if (fallbackMsg) fallbackMsg.textContent = '3D 书房资源加载失败，请检查网络后刷新重试';
       if (fallback) fallback.hidden = false;
     },
@@ -358,6 +471,9 @@ export function initStudyRoomPage(): () => void {
   });
 
   return () => {
+    if (loaderRafId) cancelAnimationFrame(loaderRafId);
+    window.clearTimeout(loaderTimer1);
+    window.clearTimeout(loaderTimer2);
     palObserver.disconnect();
     window.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('nn:hour-change', onHourChange);

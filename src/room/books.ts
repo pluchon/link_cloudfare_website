@@ -119,6 +119,15 @@ export function buildBookshelfBooks(branches: RoomBranch[]): BooksManager {
     }),
   );
 
+  // 共享单位几何体（所有书本与黄铜书立通过 scale 复用，避免逐本重复分配缓冲）
+  const unitBoxGeo = trackGeo(new THREE.BoxGeometry(1, 1, 1));
+  const unitHalfCylGeo = trackGeo(
+    new THREE.CylinderGeometry(0.5, 0.5, 1, 12, 1, false, 0, Math.PI),
+  );
+  const unitShadowPlaneGeo = trackGeo(new THREE.PlaneGeometry(1, 1));
+  unitShadowPlaneGeo.rotateX(-Math.PI * 0.5);
+  const sharedHitMat = trackMat(new THREE.MeshBasicMaterial({ visible: false }));
+
   // 共享内页纸块材质、黄铜书立材质与书签金带材质
   const pageMat = trackMat(
     new THREE.MeshStandardMaterial({
@@ -189,47 +198,46 @@ export function buildBookshelfBooks(branches: RoomBranch[]): BooksManager {
       const boardT = 0.0045;
       const spineR = thickness * 0.5;
 
-      // 1. 弧形书脊（沿 Y 轴半圆柱）
-      const spineGeo = trackGeo(
-        new THREE.CylinderGeometry(spineR, spineR, height, 12, 1, false, 0, Math.PI),
-      );
-      const spineMesh = new THREE.Mesh(spineGeo, coverMat);
+      // 1. 弧形书脊（沿 Y 轴半圆柱，复用 unitHalfCylGeo）
+      const spineMesh = new THREE.Mesh(unitHalfCylGeo, coverMat);
+      spineMesh.scale.set(thickness, height, thickness);
       spineMesh.position.set(depth * 0.5 - spineR * 0.15, 0, 0);
       spineMesh.castShadow = true;
       spineMesh.receiveShadow = true;
       bookGroup.add(spineMesh);
 
       // 书脊上下两道精致烫金细纹
+      const bandDiam = (spineR + 0.0012) * 2;
       for (const bandY of [height * 0.34, -height * 0.34]) {
-        const bandGeo = trackGeo(
-          new THREE.CylinderGeometry(spineR + 0.0012, spineR + 0.0012, 0.007, 12, 1, false, 0, Math.PI),
-        );
-        const band = new THREE.Mesh(bandGeo, brassMat);
+        const band = new THREE.Mesh(unitHalfCylGeo, brassMat);
+        band.scale.set(bandDiam, 0.007, bandDiam);
         band.position.set(depth * 0.5 - spineR * 0.15, bandY, 0);
         bookGroup.add(band);
       }
 
       // 2. 封底硬壳（固定侧 +Z，放平在桌面时贴合桌垫 -Y）
-      const backBoardGeo = trackGeo(new THREE.BoxGeometry(depth, height, boardT));
-      const backBoard = new THREE.Mesh(backBoardGeo, coverMat);
+      const backBoard = new THREE.Mesh(unitBoxGeo, coverMat);
+      backBoard.scale.set(depth, height, boardT);
       backBoard.position.set(0, 0, thickness * 0.5 - boardT * 0.5);
       backBoard.castShadow = true;
       backBoard.receiveShadow = true;
       bookGroup.add(backBoard);
 
       // 3. 奶油纸页内芯
-      const pageGeo = trackGeo(
-        new THREE.BoxGeometry(depth - 0.012, height - 0.014, Math.max(0.01, thickness - boardT * 2.2)),
+      const pageMesh = new THREE.Mesh(unitBoxGeo, pageMat);
+      pageMesh.scale.set(
+        depth - 0.012,
+        height - 0.014,
+        Math.max(0.01, thickness - boardT * 2.2),
       );
-      const pageMesh = new THREE.Mesh(pageGeo, pageMat);
       pageMesh.position.set(-0.004, 0, 0);
       bookGroup.add(pageMesh);
 
       // 4. 可绕书脊旋转翻开的封面硬壳（-Z 侧，放平在桌面时朝上 +Y，绕 +Y 负向旋转翻向左开）
       const frontPivot = new THREE.Group();
       frontPivot.position.set(depth * 0.5, 0, -thickness * 0.5 + boardT * 0.5);
-      const frontBoardGeo = trackGeo(new THREE.BoxGeometry(depth, height, boardT));
-      const frontBoard = new THREE.Mesh(frontBoardGeo, coverMat);
+      const frontBoard = new THREE.Mesh(unitBoxGeo, coverMat);
+      frontBoard.scale.set(depth, height, boardT);
       frontBoard.position.set(-depth * 0.5, 0, 0);
       frontBoard.castShadow = true;
       frontBoard.receiveShadow = true;
@@ -237,11 +245,8 @@ export function buildBookshelfBooks(branches: RoomBranch[]): BooksManager {
       bookGroup.add(frontPivot);
 
       // 5. 略微加宽一点的隐形射线拾取碰撞体，确保薄书也一指即中
-      const hitGeo = trackGeo(
-        new THREE.BoxGeometry(depth + 0.04, height + 0.02, Math.max(thickness + 0.008, 0.042)),
-      );
-      const hitMat = trackMat(new THREE.MeshBasicMaterial({ visible: false }));
-      const hitMesh = new THREE.Mesh(hitGeo, hitMat);
+      const hitMesh = new THREE.Mesh(unitBoxGeo, sharedHitMat);
+      hitMesh.scale.set(depth + 0.04, height + 0.02, Math.max(thickness + 0.008, 0.042));
       hitMesh.userData.bookId = book.id;
       bookGroup.add(hitMesh);
       hitMeshes.push(hitMesh);
@@ -268,9 +273,8 @@ export function buildBookshelfBooks(branches: RoomBranch[]): BooksManager {
           depthWrite: false,
         }),
       );
-      const shadowGeo = trackGeo(new THREE.PlaneGeometry(depth + 0.036, thickness + 0.030));
-      shadowGeo.rotateX(-Math.PI * 0.5);
-      const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
+      const shadowMesh = new THREE.Mesh(unitShadowPlaneGeo, shadowMat);
+      shadowMesh.scale.set(depth + 0.036, 1, thickness + 0.030);
       shadowMesh.position.set(homePos.x, bay.shelfY + 0.0015, zCenter);
       shadowMesh.renderOrder = 1;
       root.add(shadowMesh);
@@ -295,14 +299,15 @@ export function buildBookshelfBooks(branches: RoomBranch[]): BooksManager {
 
     // 书排右端放置精巧黄铜 L 型书立 + 底部接触投影，让 2 本 / 4 本书排立得优雅稳当
     const bookendZ = Math.min(bay.zEnd, cursorZ + 0.018);
-    const beVert = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.14, 0.16, 0.008)), brassMat);
+    const beVert = new THREE.Mesh(unitBoxGeo, brassMat);
+    beVert.scale.set(0.14, 0.16, 0.008);
     beVert.position.set(bay.xCenter, bay.shelfY + 0.082, bookendZ);
     beVert.castShadow = true;
-    const beBase = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.14, 0.008, 0.085)), brassMat);
+    const beBase = new THREE.Mesh(unitBoxGeo, brassMat);
+    beBase.scale.set(0.14, 0.008, 0.085);
     beBase.position.set(bay.xCenter, bay.shelfY + 0.004, bookendZ + 0.04);
-    const beShadowGeo = trackGeo(new THREE.PlaneGeometry(0.18, 0.12));
-    beShadowGeo.rotateX(-Math.PI * 0.5);
-    const beShadow = new THREE.Mesh(beShadowGeo, bookendShadowMat);
+    const beShadow = new THREE.Mesh(unitShadowPlaneGeo, bookendShadowMat);
+    beShadow.scale.set(0.18, 1, 0.12);
     beShadow.position.set(bay.xCenter, bay.shelfY + 0.0015, bookendZ + 0.036);
     beShadow.renderOrder = 1;
     root.add(beVert, beBase, beShadow);

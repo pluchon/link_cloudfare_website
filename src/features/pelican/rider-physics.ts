@@ -61,20 +61,21 @@ export interface RiderSnapshot {
 
 const CRUISE_SPEED = 20;
 const DASH_SPEED = 28.5;
-const TURBO_SPEED = 35;
-const OVERDRIVE_SPEED = 40.5;
-const SURGE_SPEED = 33;
+const FEVER_SPEED = 31;
+const TURBO_SPEED = 34;
+const OVERDRIVE_SPEED = 39;
+const SURGE_SPEED = 42.5;
 const BLAST_SPEED = 46;
-const FEVER_SPEED_BONUS = 3;
 const MIN_SPEED = 10;
-const MAX_SPEED = 48;
+const MAX_SPEED = 46;
 
 const ACCEL_CRUISE = 1.5;
 const ACCEL_DASH = 2.6;
+const ACCEL_FEVER = 3.1;
 const ACCEL_TURBO = 3.5;
 const ACCEL_OVERDRIVE = 4.2;
-const ACCEL_SURGE = 4.0;
-const ACCEL_BLAST = 5.0;
+const ACCEL_SURGE = 4.8;
+const ACCEL_BLAST = 5.4;
 const COAST_DECAY_GROUND = 1.15;
 const COAST_DECAY_AIR = 0.35;
 const SLOPE_INFLUENCE = 0.4;
@@ -215,9 +216,16 @@ export class PelicanRiderPhysics {
     this.reset(graph.spawnForZone('beach'));
   }
 
-  /** True whenever sprinting, turboing, overdriving, on a boost pad surge, or riding a rocket blast. */
+  /** True whenever sprinting, turboing, overdriving, in chili fever, on a boost pad surge, or riding a rocket blast. */
   get rushing(): boolean {
-    return this.dashing || this.turbo || this.overdrive || this.surge > 0 || this.blast > 0;
+    return (
+      this.dashing ||
+      this.turbo ||
+      this.overdrive ||
+      this.fever > 0 ||
+      this.surge > 0 ||
+      this.blast > 0
+    );
   }
 
   /**
@@ -340,9 +348,10 @@ export class PelicanRiderPhysics {
     this.squash = Math.max(this.squash, 0.65);
   }
 
-  /** Speed & boost reward when passing through golden wind rings. */
+  /** Speed & boost reward when passing through golden wind rings (strictly capped, never stacking above active tier). */
   boostRing(speedBonus = 2.0): void {
-    this.v = clamp(this.v + speedBonus, MIN_SPEED, MAX_SPEED);
+    const cap = this.blast > 0 ? BLAST_SPEED : SURGE_SPEED;
+    this.v = clamp(Math.max(this.v, Math.min(this.v + speedBonus, cap)), MIN_SPEED, MAX_SPEED);
     this.surge = Math.max(this.surge, 0.85);
     this.boostEnergy = clamp(this.boostEnergy + 0.16, 0, 1);
   }
@@ -585,40 +594,33 @@ export class PelicanRiderPhysics {
       this.boostEnergy = Math.min(1, this.boostEnergy + dt * BOOST_REGEN_RATE);
     }
 
-    let targetSpeed =
-      this.blast > 0
-        ? BLAST_SPEED
-        : this.overdrive
-          ? OVERDRIVE_SPEED
-          : this.turbo
-            ? TURBO_SPEED
-            : this.surge > 0
-              ? SURGE_SPEED
-              : this.dashing
-                ? DASH_SPEED
-                : CRUISE_SPEED;
-    if (this.fever > 0 && this.blast <= 0) {
-      targetSpeed = Math.min(
-        BLAST_SPEED - 1.5,
-        Math.max(targetSpeed, DASH_SPEED) + FEVER_SPEED_BONUS,
-      );
+    // Strict non-stacking speed hierarchy:
+    // Rocket (46) > Boost Pad (42.5) > Overdrive (39) > Turbo (34) > Chili Fever (31) > Dash (28.5) > Cruise (20).
+    // When a higher-tier effect ends, targetSpeed naturally falls back to whatever active control/effect remains.
+    let targetSpeed = CRUISE_SPEED;
+    let accelRate = ACCEL_CRUISE;
+    if (this.blast > 0) {
+      targetSpeed = BLAST_SPEED;
+      accelRate = ACCEL_BLAST;
+    } else if (this.surge > 0) {
+      targetSpeed = SURGE_SPEED;
+      accelRate = ACCEL_SURGE;
+    } else if (this.overdrive) {
+      targetSpeed = OVERDRIVE_SPEED;
+      accelRate = ACCEL_OVERDRIVE;
+    } else if (this.turbo) {
+      targetSpeed = TURBO_SPEED;
+      accelRate = ACCEL_TURBO;
+    } else if (this.fever > 0) {
+      targetSpeed = FEVER_SPEED;
+      accelRate = ACCEL_FEVER;
+    } else if (this.dashing) {
+      targetSpeed = DASH_SPEED;
+      accelRate = ACCEL_DASH;
     }
     if (onShoulder && this.blast <= 0) {
       targetSpeed *= 1 - (1 - SHOULDER_SPEED_DRAG) * shoulderRatio;
     }
-
-    const accelRate =
-      this.blast > 0
-        ? ACCEL_BLAST
-        : this.overdrive
-          ? ACCEL_OVERDRIVE
-          : this.turbo
-            ? ACCEL_TURBO
-            : this.surge > 0
-              ? ACCEL_SURGE
-              : this.dashing
-                ? ACCEL_DASH
-                : ACCEL_CRUISE;
     // Asymmetric response: accelerate crisply up to targetSpeed, but NEVER slam brakes
     // when already moving faster (e.g. picking up a boost pad/chili/ring after a rocket or jump).
     const speedRate =
@@ -886,6 +888,7 @@ export class PelicanRiderPhysics {
 export const RIDER_SPEED = {
   cruise: CRUISE_SPEED,
   dash: DASH_SPEED,
+  fever: FEVER_SPEED,
   turbo: TURBO_SPEED,
   overdrive: OVERDRIVE_SPEED,
   surge: SURGE_SPEED,

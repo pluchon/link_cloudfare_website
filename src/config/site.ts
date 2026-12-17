@@ -30,7 +30,7 @@ export const site = {
     en: 'A QUIET BASE BEYOND THE EVENT HORIZON',
     coord: 'RA 17h 45m 40s · DEC −29° 00′ 28″ · 人马座方向',
   },
-  footerNote: '今天也辛苦啦，要不要在这里休息一会儿？小萌会陪着你的♪٩(´ω`)و♪',
+  footerNote: '今天也辛苦了，要不要在这休息会儿？诺诺和萌萌会陪着你的',
   gameLine: '快和诺诺一起玩游戏吧~ ヾ(≧▽≦*)o',
   galleryLine: '诺诺的角色设定、常服图鉴与基地日常相册 ♪',
   galleryEmptyArt:
@@ -56,7 +56,7 @@ export const nav = [
   { label: '工具', href: '/tool/', icon: 'tool', sep: false },
   { label: '探究', href: '/explore/', icon: 'explore', sep: false },
   { label: '日常', href: '/daily/', icon: 'daily', sep: false },
-  { label: '小萌', href: '/xiaomeng/', icon: 'xiaomeng', sep: false },
+  { label: '诺萌', href: '/xiaomeng/', icon: 'xiaomeng', sep: false },
   { label: '标签', href: '/tags/', icon: 'tags', sep: true },
   { label: '关于', href: '/about/', icon: 'about', sep: false },
 ] as const;
@@ -79,7 +79,6 @@ export const profile = {
       icon: '/icons/bilibili.svg',
       mono: true,
     },
-    { label: 'X', href: 'https://x.com/pluchon200010', icon: '/icons/x.svg', mono: false },
     { label: 'Gmail', href: 'mailto:zlh8232@gmail.com', icon: '/icons/gmail.svg', mono: false },
     {
       label: 'Outlook',
@@ -127,9 +126,9 @@ export const branches = [
   },
   {
     key: 'xiaomeng',
-    label: '小萌',
+    label: '诺萌',
     href: '/xiaomeng/',
-    desc: '小萌的一些资料与设计构想',
+    desc: '诺诺与萌萌的设定和故事',
     cover:
       'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/xiaomeng.webp?v=20261129',
   },

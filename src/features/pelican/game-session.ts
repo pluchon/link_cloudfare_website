@@ -764,16 +764,18 @@ export function mountPelican(root: HTMLElement): () => void {
       boostBoxEl.toggleAttribute('data-active', physics.rushing);
       const burn =
         physics.blast > 0
-          ? '4'
-          : physics.fever > 0
-            ? '3'
+          ? '6'
+          : physics.surge > 0
+            ? '5'
             : physics.overdrive
-              ? '5'
+              ? '4'
               : physics.turbo
                 ? '2'
-                : physics.dashing
-                  ? '1'
-                  : '';
+                : physics.fever > 0
+                  ? '3'
+                  : physics.dashing
+                    ? '1'
+                    : '';
       if ((boostBoxEl.dataset.burn ?? '') !== burn) {
         if (burn) boostBoxEl.dataset.burn = burn;
         else delete boostBoxEl.dataset.burn;
@@ -784,15 +786,19 @@ export function mountPelican(root: HTMLElement): () => void {
       }
       if (boostLabelEl) {
         const label =
-          burn === '4'
-            ? '超速'
-            : burn === '3'
-              ? '辣椒'
-              : burn === '5'
-                ? '超加速'
+          burn === '6'
+            ? '火箭'
+            : burn === '5'
+              ? '助推'
+              : burn === '4'
+                ? '极速'
                 : burn === '2'
                   ? '猛冲'
-                  : '冲刺';
+                  : burn === '3'
+                    ? '辣椒'
+                    : burn === '1'
+                      ? '冲刺'
+                      : '正常';
         if (boostLabelEl.textContent !== label) {
           boostLabelEl.textContent = label;
         }
@@ -800,7 +806,16 @@ export function mountPelican(root: HTMLElement): () => void {
 
       if (burn && flameBoxEl && flames.length > 0) {
         flameBoxEl.style.width = `${(boostShare * 100).toFixed(1)}%`;
-        const tall = burn === '1' ? 0.55 : burn === '4' ? 1.25 : burn === '5' ? 1.15 : 1;
+        const tall =
+          burn === '6'
+            ? 1.28
+            : burn === '5'
+              ? 1.2
+              : burn === '4'
+                ? 1.12
+                : burn === '1'
+                  ? 0.55
+                  : 0.96;
         for (let i = 0; i < flames.length; i += 1) {
           const flame = flames[i];
           if (!flame) continue;

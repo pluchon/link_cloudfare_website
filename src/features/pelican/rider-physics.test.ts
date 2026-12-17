@@ -868,3 +868,41 @@ describe('Nested sub-fork topology & fork-merge camera continuity', () => {
     expect(rider.frame.zone).toBe('sakura');
   });
 });
+
+describe('PelicanRiderPhysics strict non-stacking speed hierarchy', () => {
+  it('enforces rocket > pad > overdrive > turbo > fever > dash > cruise without stacking and recovers cleanly', () => {
+    expect(RIDER_SPEED.blast).toBeGreaterThan(RIDER_SPEED.surge);
+    expect(RIDER_SPEED.surge).toBeGreaterThan(RIDER_SPEED.overdrive);
+    expect(RIDER_SPEED.overdrive).toBeGreaterThan(RIDER_SPEED.turbo);
+    expect(RIDER_SPEED.turbo).toBeGreaterThan(RIDER_SPEED.fever);
+    expect(RIDER_SPEED.fever).toBeGreaterThan(RIDER_SPEED.dash);
+    expect(RIDER_SPEED.dash).toBeGreaterThan(RIDER_SPEED.cruise);
+
+    const graph = new SplineGraph(buildTestIsland());
+    const rider = new PelicanRiderPhysics(graph);
+
+    // Chili fever + overdrive never stacks above overdrive speed
+    rider.reset({ branchId: 'main', s: 200 });
+    rider.igniteFever();
+    stepSeconds(rider, 2.5, { steer: 0, turbo: true });
+    expect(rider.overdrive).toBe(true);
+    expect(rider.v).toBeLessThanOrEqual(RIDER_SPEED.overdrive + 0.05);
+
+    // Rocket + boost pad + fever + overdrive never stacks above rocket speed
+    rider.triggerPad();
+    rider.launchRocket();
+    stepSeconds(rider, 1.5, { steer: 0, turbo: true });
+    expect(rider.v).toBeLessThanOrEqual(RIDER_SPEED.blast + 0.05);
+    expect(rider.v).toBeGreaterThan(RIDER_SPEED.surge + 1.0);
+
+    // After rocket expires while still holding turbo, settles smoothly to overdrive tier (never snaps to 0)
+    stepSeconds(rider, RIDER_EFFECT_SECONDS.blast + 1.2, { steer: 0, turbo: true });
+    expect(rider.blast).toBe(0);
+    expect(rider.v).toBeLessThanOrEqual(RIDER_SPEED.overdrive + 0.5);
+    expect(rider.v).toBeGreaterThan(RIDER_SPEED.turbo);
+
+    // Releasing turbo smoothly coasts back down toward cruise speed
+    stepSeconds(rider, 6.0, { steer: 0, turbo: false });
+    expect(rider.v).toBeLessThan(RIDER_SPEED.dash);
+  });
+});

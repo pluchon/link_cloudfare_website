@@ -166,15 +166,6 @@ interface FlockGroup {
   readonly birds: readonly BirdAgent[];
 }
 
-interface CloudDrifter {
-  readonly mesh: THREE.Mesh;
-  readonly baseX: number;
-  readonly baseY: number;
-  readonly baseZ: number;
-  readonly speed: number;
-  readonly phase: number;
-}
-
 type FaunaKind = 'deer' | 'flamingo' | 'heron' | 'penguin' | 'polar_bear' | 'camel' | 'sheep';
 
 interface FaunaActor {
@@ -371,8 +362,18 @@ uniform float uStars;
 uniform float uTime;
 varying vec3 vDir;
 
-float skyHash(float n) { return fract(sin(n) * 43758.5453123); }
-float skyHash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+// Sine-free hashes stay crisp and artifact-free on mobile GPUs (no mediump sin() banding)
+float skyHash(float p) {
+  p = fract(p * 0.1031);
+  p *= p + 33.33;
+  p *= p + p;
+  return fract(p);
+}
+float skyHash2(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
 float skyNoise(float x) {
   float i = floor(x);
   float f = fract(x);
@@ -438,20 +439,20 @@ void main() {
   color += uSun * (mieBroad + mieTight) * smoothstep(-0.08, 0.12, h);
 
   // Layered high-altitude atmospheric clouds (volumetric-feel cumulus deck + delicate cirrus wisps)
-  if (hPos > 0.025) {
-    float horizonFade = smoothstep(0.03, 0.24, hPos) * (1.0 - smoothstep(0.86, 0.995, hPos));
+  if (hPos > 0.04) {
+    float horizonFade = smoothstep(0.08, 0.30, hPos) * (1.0 - smoothstep(0.84, 0.99, hPos));
     float nightDim = 0.20 + 0.80 * dayFactor;
 
-    // Upper-troposphere silky cirrus streaks
-    vec2 cirrusUv = (dir.xz / (hPos + 0.26)) * 0.62 + vec2(uTime * 0.0042, uTime * 0.0016);
+    // Upper-troposphere silky cirrus streaks (gentle dome projection avoids low-angle flat streaks)
+    vec2 cirrusUv = (dir.xz / (hPos + 0.34)) * 0.56 + vec2(uTime * 0.0042, uTime * 0.0016);
     float cWarp = cloudFbm4(cirrusUv * 0.72 + vec2(2.3, -1.7));
-    float cField = cloudFbm4(cirrusUv * vec2(1.45, 0.62) + vec2(cWarp * 0.78, -cWarp * 0.36));
-    float cirrusMask = smoothstep(0.52, 0.84, cField) * smoothstep(0.04, 0.22, hPos) * (1.0 - smoothstep(0.72, 0.97, hPos));
+    float cField = cloudFbm4(cirrusUv * vec2(1.38, 0.68) + vec2(cWarp * 0.72, -cWarp * 0.34));
+    float cirrusMask = smoothstep(0.54, 0.84, cField) * smoothstep(0.08, 0.28, hPos) * (1.0 - smoothstep(0.72, 0.96, hPos));
     vec3 cirrusCol = mix(mix(uMid, vec3(1.0), 0.62), uSun * 1.08, 0.22 + 0.52 * pow(max(cosTheta, 0.0), 3.0)) * nightDim;
-    color = mix(color, cirrusCol, cirrusMask * (0.28 + 0.12 * lowSunBoost) * nightDim);
+    color = mix(color, cirrusCol, cirrusMask * (0.26 + 0.12 * lowSunBoost) * nightDim);
 
     // Mid-high altitude sunlit cumulus deck with directional sun-march self-shadowing
-    vec2 cumUv = (dir.xz / (hPos + 0.17)) * 0.46;
+    vec2 cumUv = (dir.xz / (hPos + 0.25)) * 0.44;
     float d0 = cumulusDensity(cumUv, uTime);
     if (d0 > 0.005) {
       vec2 sunProj = normalize(uSunDir.xz + vec2(0.0001)) * 0.16;
@@ -465,10 +466,10 @@ void main() {
       cumCol += uSun * silverLining * (0.34 + 0.28 * lowSunBoost);
 
       // Distance aerial perspective blends distant cloud bases softly into the horizon
-      float aerial = smoothstep(0.03, 0.32, hPos);
+      float aerial = smoothstep(0.08, 0.36, hPos);
       cumCol = mix(uLow, cumCol, 0.35 + 0.65 * aerial);
-      float cumAlpha = d0 * horizonFade * (0.52 + 0.22 * dayFactor);
-      color = mix(color, cumCol, clamp(cumAlpha, 0.0, 0.76));
+      float cumAlpha = d0 * horizonFade * (0.50 + 0.22 * dayFactor);
+      color = mix(color, cumCol, clamp(cumAlpha, 0.0, 0.74));
     }
   }
 
@@ -513,6 +514,9 @@ void main() {
   float belowFog = 1.0 - smoothstep(-0.04, 0.035, h);
   color = mix(color, uLow, belowFog * 0.92);
 
+  // Sub-LSB dither prevents 8-bit sky gradient banding on mobile displays
+  color += (skyHash2(gl_FragCoord.xy) - 0.5) / 255.0;
+
   gl_FragColor = vec4(color, 1.0);
 }`;
 
@@ -542,80 +546,6 @@ void main() {
   float alpha = core * core * vAlpha;
   if (alpha < 0.01) discard;
   gl_FragColor = vec4(vColor, alpha);
-}`;
-
-const CLOUD_VERTEX = `
-varying vec2 vUv;
-varying vec3 vWorldPos;
-void main() {
-  vUv = uv;
-  vec4 worldPos = modelMatrix * vec4(position, 1.0);
-  vWorldPos = worldPos.xyz;
-  gl_Position = projectionMatrix * viewMatrix * worldPos;
-}`;
-
-const CLOUD_FRAGMENT = `
-uniform vec3 uCloudTop;
-uniform vec3 uCloudUnder;
-uniform vec3 uSunColor;
-uniform vec3 uSunDir;
-uniform vec3 uFogColor;
-uniform float uFogNear;
-uniform float uFogFar;
-uniform float uOpacity;
-uniform float uTime;
-varying vec2 vUv;
-varying vec3 vWorldPos;
-
-float cHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
-float cNoise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(cHash(i), cHash(i + vec2(1.0, 0.0)), u.x),
-    mix(cHash(i + vec2(0.0, 1.0)), cHash(i + vec2(1.0, 1.0)), u.x),
-    u.y
-  );
-}
-float cFbm(vec2 p) {
-  float v = 0.0;
-  float a = 0.52;
-  mat2 m = mat2(0.8, 0.6, -0.6, 0.8);
-  for (int i = 0; i < 4; i++) {
-    v += a * cNoise(p);
-    p = m * p * 2.02 + vec2(2.1, -1.7);
-    a *= 0.49;
-  }
-  return v;
-}
-
-void main() {
-  // Radial soft envelope guarantees zero rectangular plane borders
-  vec2 centered = (vUv - 0.5) * 2.0;
-  float radial = 1.0 - smoothstep(0.28, 0.98, length(centered));
-  if (radial <= 0.002) discard;
-
-  vec2 p = vWorldPos.xz * 0.0052 + vec2(uTime * 0.006, uTime * 0.0024);
-  float warp = cFbm(p * 0.72 + vec2(4.2, -3.1));
-  float n = cFbm(p * 1.18 + vec2(warp * 0.65, -warp * 0.42));
-  float puff = smoothstep(0.38, 0.78, n) * radial;
-  if (puff <= 0.008) discard;
-
-  vec2 sunStep = normalize(uSunDir.xz + vec2(0.0001)) * 0.24;
-  float nSun = cFbm((p + sunStep) * 1.18 + vec2(warp * 0.65, -warp * 0.42));
-  float lit = clamp(0.68 + (n - nSun) * 1.8, 0.0, 1.0);
-  vec3 col = mix(uCloudUnder, uCloudTop, smoothstep(0.15, 0.92, lit));
-  vec3 viewDir = normalize(vWorldPos - cameraPosition);
-  float rim = pow(max(dot(viewDir, uSunDir), 0.0), 4.0) * (1.0 - puff * 0.45);
-  col += uSunColor * rim * 0.24;
-
-  float dist = length(vWorldPos - cameraPosition);
-  float fogFactor = smoothstep(uFogNear * 1.35, uFogFar * 1.85, dist);
-  col = mix(col, uFogColor, fogFactor * 0.65);
-  float alpha = puff * uOpacity * 0.58 * (1.0 - fogFactor * 0.48);
-  if (alpha < 0.008) discard;
-  gl_FragColor = vec4(col, alpha);
 }`;
 
 const AIR_VERTEX = `
@@ -986,18 +916,6 @@ export class IslandWorld {
   private readonly birdMat: THREE.MeshStandardMaterial;
   private readonly birdSkyFillUniform: THREE.IUniform<THREE.Color>;
   private readonly glowMat: THREE.MeshBasicMaterial;
-  private readonly cloudMat: THREE.ShaderMaterial;
-  private readonly cloudUniforms: {
-    uCloudTop: THREE.IUniform<THREE.Color>;
-    uCloudUnder: THREE.IUniform<THREE.Color>;
-    uSunColor: THREE.IUniform<THREE.Color>;
-    uSunDir: THREE.IUniform<THREE.Vector3>;
-    uFogColor: THREE.IUniform<THREE.Color>;
-    uFogNear: THREE.IUniform<number>;
-    uFogFar: THREE.IUniform<number>;
-    uOpacity: THREE.IUniform<number>;
-    uTime: THREE.IUniform<number>;
-  };
   private readonly contactShadow: THREE.Mesh;
   private readonly contactShadowMat: THREE.MeshBasicMaterial;
 
@@ -1035,7 +953,6 @@ export class IslandWorld {
   private readonly mistMeshes: THREE.Mesh[] = [];
   private readonly mistCenter = new THREE.Vector3();
   private readonly flocks: FlockGroup[] = [];
-  private readonly clouds: CloudDrifter[] = [];
   private readonly faunaActors: FaunaActor[] = [];
   private readonly livingProps: Array<{
     readonly group: THREE.Group;
@@ -1135,28 +1052,6 @@ export class IslandWorld {
     this.birdSkyFillUniform = birdBuilt.skyFillUniform;
     this.glowMat = this.track(new THREE.MeshBasicMaterial({ vertexColors: true }));
 
-    this.cloudUniforms = {
-      uCloudTop: { value: new THREE.Color(0xfffcf5) },
-      uCloudUnder: { value: new THREE.Color(0xd2e4f2) },
-      uSunColor: { value: new THREE.Color(0xfff5d4) },
-      uSunDir: { value: new THREE.Vector3(0, 0.4, -0.9).normalize() },
-      uFogColor: { value: new THREE.Color(0xfef1d4) },
-      uFogNear: { value: 155 },
-      uFogFar: { value: 680 },
-      uOpacity: { value: 0.94 },
-      uTime: { value: 0 },
-    };
-    this.cloudMat = this.track(
-      new THREE.ShaderMaterial({
-        vertexShader: CLOUD_VERTEX,
-        fragmentShader: CLOUD_FRAGMENT,
-        uniforms: this.cloudUniforms,
-        side: THREE.DoubleSide,
-        transparent: true,
-        depthWrite: false,
-      }),
-    );
-
     // Grounded contact shadow disc beneath bicycle
     const shadowTex = this.track(
       createSoftDiscTexture('rgba(16,18,24,0.68)', 'rgba(16,18,24,0.22)'),
@@ -1190,7 +1085,7 @@ export class IslandWorld {
       uStars: { value: 0 },
       uTime: { value: 0 },
     };
-    const skyGeo = this.track(new THREE.SphereGeometry(1450, 32, 20));
+    const skyGeo = this.track(new THREE.SphereGeometry(1450, 48, 28));
     const skyMat = this.track(
       new THREE.ShaderMaterial({
         vertexShader: SKY_VERTEX,
@@ -1199,6 +1094,7 @@ export class IslandWorld {
         side: THREE.BackSide,
         depthWrite: false,
         fog: false,
+        precision: 'highp',
       }),
     );
     this.skyMesh = new THREE.Mesh(skyGeo, skyMat);
@@ -2870,34 +2766,7 @@ float tNoise(vec2 p) {
       this.flocks.push({ spec: FLOCK_SPECS[kind], bodies, wings, birds });
     }
 
-    // 4. High-altitude translucent atmospheric cloud veil planes (zero blocky low-poly blobs!)
-    const cloudPlaneGeo = this.track(new THREE.PlaneGeometry(1, 1));
-    cloudPlaneGeo.rotateX(Math.PI / 2);
-    for (let i = 0; i < 14; i += 1) {
-      const mesh = new THREE.Mesh(cloudPlaneGeo, this.cloudMat);
-      const angle = (i / 14) * Math.PI * 2 + rng() * 0.35;
-      const dist = 140 + rng() * 560;
-      const baseX = Math.cos(angle) * dist;
-      const baseZ = Math.sin(angle) * dist;
-      const baseY = 235 + rng() * 115;
-      mesh.position.set(baseX, baseY, baseZ);
-      const spanX = 160 + rng() * 150;
-      const spanZ = 110 + rng() * 110;
-      mesh.scale.set(spanX, 1, spanZ);
-      mesh.rotation.y = rng() * Math.PI * 2;
-      mesh.renderOrder = -1;
-      this.group.add(mesh);
-      this.clouds.push({
-        mesh,
-        baseX,
-        baseY,
-        baseZ,
-        speed: 1.4 + rng() * 1.1,
-        phase: rng() * Math.PI * 2,
-      });
-    }
-
-    // 5. 4-layer Cloudbridge & Alpine snow-mist valley clouds spanning high mountain valleys
+    // 4. 4-layer Cloudbridge & Alpine snow-mist valley clouds spanning high mountain valleys
     const cbZone = this.graph.getZoneBySlug('cloudbridge');
     const cbMid = this.graph.sample('main', (cbZone.startS + cbZone.endS) * 0.5);
     this.mistCenter.set(cbMid.pos[0], Math.max(2, cbMid.pos[1] - 36), cbMid.pos[2]);
@@ -3433,28 +3302,6 @@ float tNoise(vec2 p) {
       .lerp(this.tmpColorA.setHex(climate.light.sun), 0.34)
       .multiplyScalar(skyFillScale);
 
-    const dayLight = 1 - climate.stars * 0.85;
-    const lowSun = 1 - smooth((climate.sun.height - 6) / 30);
-    this.cloudUniforms.uCloudTop.value
-      .setHex(0xfffcf6)
-      .lerp(this.tmpColorA.setHex(climate.sun.color), 0.24 + 0.46 * lowSun)
-      .lerp(this.tmpColorB.setHex(climate.sky[1]), climate.stars * 0.68)
-      .multiplyScalar(0.42 + 0.58 * dayLight);
-    this.cloudUniforms.uCloudUnder.value
-      .setHex(climate.sky[1])
-      .lerp(this.tmpColorA.setHex(climate.sky[2]), 0.38)
-      .lerp(this.tmpColorB.setHex(climate.light.ground), 0.16)
-      .multiplyScalar(0.38 + 0.52 * dayLight);
-    this.cloudUniforms.uSunColor.value
-      .setHex(climate.sun.color)
-      .multiplyScalar(0.32 + 0.78 * dayLight);
-    this.cloudUniforms.uSunDir.value.copy(this.skyUniforms.uSunDir.value);
-    this.cloudUniforms.uFogColor.value.setHex(climate.sky[2]);
-    this.cloudUniforms.uFogNear.value = this.fog.near;
-    this.cloudUniforms.uFogFar.value = this.fog.far;
-    this.cloudUniforms.uOpacity.value = inTunnel ? 0 : 0.72 + 0.22 * dayLight;
-    this.cloudUniforms.uTime.value = animTime;
-
     this.sunLight.color.setHex(climate.light.sun);
     this.sunLight.intensity = inTunnel ? climate.light.sunPower * 0.25 : climate.light.sunPower;
     this.hemiLight.color.setHex(climate.light.sky);
@@ -3551,12 +3398,6 @@ float tNoise(vec2 p) {
         // Flags & bunting: gentle breeze sway
         actor.group.rotation.z = Math.sin(t * 2.6) * 0.05;
       }
-    }
-    for (const cloud of this.clouds) {
-      cloud.mesh.position.x =
-        cloud.baseX + Math.sin(animTime * 0.03 * cloud.speed + cloud.phase) * 32;
-      cloud.mesh.position.z =
-        cloud.baseZ + Math.cos(animTime * 0.024 * cloud.speed + cloud.phase) * 18;
     }
 
     // 7. Companion spring follower
