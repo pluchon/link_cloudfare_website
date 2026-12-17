@@ -587,11 +587,49 @@ export function mountPelican(root: HTMLElement): () => void {
   let spaceStarted = false;
   let readyPress: { id: number; x: number; y: number; at: number } | null = null;
   let touchPointerId: number | null = null;
+  let boostPointerId: number | null = null;
   let touchOriginX = 0;
   let touchOriginY = 0;
   let touchSteer = 0;
   let touchDashHeld = false;
   let touchTurboHeld = false;
+
+  const resetTouchStick = (): void => {
+    if (touchPointerId !== null && stage.hasPointerCapture(touchPointerId)) {
+      try {
+        stage.releasePointerCapture(touchPointerId);
+      } catch {
+        // Ignore already-released pointer
+      }
+    }
+    touchPointerId = null;
+    touchSteer = 0;
+    touchDashHeld = false;
+    if (stickEl) {
+      delete stickEl.dataset.held;
+      delete stickEl.dataset.dash;
+    }
+    if (knobEl) knobEl.style.transform = 'translate(0px, 0px)';
+  };
+
+  const resetTouchBoost = (): void => {
+    if (boostPointerId !== null && boostBtn?.hasPointerCapture(boostPointerId)) {
+      try {
+        boostBtn.releasePointerCapture(boostPointerId);
+      } catch {
+        // Ignore already-released pointer
+      }
+    }
+    boostPointerId = null;
+    touchTurboHeld = false;
+    if (boostBtn) delete boostBtn.dataset.held;
+  };
+
+  const resetAllTouchControls = (): void => {
+    readyPress = null;
+    resetTouchStick();
+    resetTouchBoost();
+  };
 
   // Frame loop state
   let rafId = 0;
@@ -958,6 +996,9 @@ export function mountPelican(root: HTMLElement): () => void {
   const setState = (next: SessionState): void => {
     state = next;
     root.dataset.state = next;
+    if (next !== 'playing') {
+      resetAllTouchControls();
+    }
     syncPauseButton();
 
     if (next === 'loading') {
@@ -1285,6 +1326,7 @@ export function mountPelican(root: HTMLElement): () => void {
     keys.dash = false;
     keys.turbo = false;
     spaceStarted = false;
+    resetAllTouchControls();
   };
   window.addEventListener('blur', onWindowBlur);
 
@@ -1361,17 +1403,6 @@ export function mountPelican(root: HTMLElement): () => void {
   window.addEventListener('keyup', onKeyUp);
 
   // Ready click/swipe + Pause backdrop click + Playing single-finger touch steering
-  const resetTouchStick = (): void => {
-    touchPointerId = null;
-    touchSteer = 0;
-    touchDashHeld = false;
-    if (stickEl) {
-      delete stickEl.dataset.held;
-      delete stickEl.dataset.dash;
-    }
-    if (knobEl) knobEl.style.transform = 'translate(0px, 0px)';
-  };
-
   const onStagePointerDown = (event: PointerEvent): void => {
     const target = event.target as HTMLElement | null;
     if (target?.closest('button, select, label, [data-picks], [data-spawn-select]')) return;
@@ -1405,7 +1436,18 @@ export function mountPelican(root: HTMLElement): () => void {
     if (touchPointerId !== null) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
 
+    // 确认进入摇杆控制前，屏蔽右侧 35% 空白区起手（避免右手按偏加速键时抢占摇杆）
+    const stageRect = stage.getBoundingClientRect();
+    if (!target?.closest('[data-stick]') && event.clientX > stageRect.left + stageRect.width * 0.65) {
+      return;
+    }
+
     touchPointerId = event.pointerId;
+    try {
+      stage.setPointerCapture(event.pointerId);
+    } catch {
+      // Fallback to window listeners
+    }
     touchSteer = 0;
     touchDashHeld = false;
 
@@ -1472,21 +1514,40 @@ export function mountPelican(root: HTMLElement): () => void {
     resetTouchStick();
   };
 
+  const onStageContextMenu = (event: Event): void => {
+    if (state === 'playing') event.preventDefault();
+  };
+
   stage.addEventListener('pointerdown', onStagePointerDown);
+  stage.addEventListener('lostpointercapture', onStagePointerUp);
+  stage.addEventListener('contextmenu', onStageContextMenu);
   window.addEventListener('pointermove', onStagePointerMove);
   window.addEventListener('pointerup', onStagePointerUp);
   window.addEventListener('pointercancel', onStagePointerUp);
 
   const onBoostDown = (event: PointerEvent): void => {
+    if (state !== 'playing') return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    event.preventDefault();
     event.stopPropagation();
+    if (boostPointerId !== null && boostPointerId !== event.pointerId) return;
+    boostPointerId = event.pointerId;
     touchTurboHeld = true;
-    if (boostBtn) boostBtn.dataset.held = '1';
+    if (boostBtn) {
+      boostBtn.dataset.held = '1';
+      try {
+        boostBtn.setPointerCapture(event.pointerId);
+      } catch {
+        // Fallback to window listeners
+      }
+    }
   };
-  const onBoostUp = (): void => {
-    touchTurboHeld = false;
-    if (boostBtn) delete boostBtn.dataset.held;
+  const onBoostUp = (event: PointerEvent): void => {
+    if (boostPointerId === null || event.pointerId !== boostPointerId) return;
+    resetTouchBoost();
   };
   boostBtn?.addEventListener('pointerdown', onBoostDown);
+  boostBtn?.addEventListener('lostpointercapture', onBoostUp);
   window.addEventListener('pointerup', onBoostUp);
   window.addEventListener('pointercancel', onBoostUp);
 
@@ -2007,10 +2068,13 @@ export function mountPelican(root: HTMLElement): () => void {
     window.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('keyup', onKeyUp);
     stage.removeEventListener('pointerdown', onStagePointerDown);
+    stage.removeEventListener('lostpointercapture', onStagePointerUp);
+    stage.removeEventListener('contextmenu', onStageContextMenu);
     window.removeEventListener('pointermove', onStagePointerMove);
     window.removeEventListener('pointerup', onStagePointerUp);
     window.removeEventListener('pointercancel', onStagePointerUp);
     boostBtn?.removeEventListener('pointerdown', onBoostDown);
+    boostBtn?.removeEventListener('lostpointercapture', onBoostUp);
     window.removeEventListener('pointerup', onBoostUp);
     window.removeEventListener('pointercancel', onBoostUp);
 
