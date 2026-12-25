@@ -1,3 +1,4 @@
+import { requireContext2D } from '@shared/utils/dom';
 import * as THREE from 'three';
 import { warpBeta, warpGlsl, warpImage } from './warp';
 
@@ -130,7 +131,7 @@ function planetTexture(
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
-  const ctx = canvas.getContext('2d')!;
+  const ctx = requireContext2D(canvas);
   const rand = rng(seed);
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, w, h);

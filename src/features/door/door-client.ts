@@ -1,4 +1,5 @@
 import { AZIMUTH_LABELS, DOOR_STAR_NODES } from '@shared/cosmos/nodes';
+import { requireElement } from '@shared/utils/dom';
 import { probeKeys } from '@/door/probes';
 import { mountDoor, supportsWebGL2 } from '@/door/scene';
 
@@ -7,9 +8,7 @@ const boot = (window as unknown as { __boot?: Boot }).__boot;
 boot?.reach(0.45, 0.66);
 
 function pick<T extends Element>(selector: string): T {
-  const element = document.querySelector<T>(selector);
-  if (!element) throw new Error('Missing door element ' + selector);
-  return element;
+  return requireElement<T>(document, selector);
 }
 const loaderUI = {
   root: pick<HTMLElement>('[data-warp]'),

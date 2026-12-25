@@ -8,7 +8,7 @@ import { applyLightmap } from './lightmap';
 
 describe('shelf framing', () => {
   for (const aspect of [320 / 694, 375 / 812, 1050 / 650, 0.4]) {
-    it.each([1, 3, 12, 20])('keeps visible books in frame: ' + aspect + ' x %i books', (count) => {
+    it.each([1, 3, 12, 20])(`keeps visible books in frame: ${aspect} x %i books`, (count) => {
       for (const [name, { preset }] of Object.entries(HOTSPOT_PRESETS)) {
         if (!name.startsWith('shelf-')) continue;
         const left = preset.target[2] - (name === 'shelf-xiaomeng' ? 1.19 : 0.56);

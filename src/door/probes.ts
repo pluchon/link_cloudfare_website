@@ -19,6 +19,6 @@ export const probeMeta = Object.fromEntries(
       tint,
       trajectory: { a, e },
     } = definitions[key];
-    return [key, { tint, orbit: a + ' Rs · e ' + e.toFixed(2) }];
+    return [key, { tint, orbit: `${a} Rs · e ${e.toFixed(2)}` }];
   }),
 );

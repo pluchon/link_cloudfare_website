@@ -1,3 +1,4 @@
+import { requireContext2D, requireElement } from '@shared/utils/dom';
 import { createDealer, TRAY_CAP } from './dealer';
 import {
   type Blob,
@@ -128,10 +129,10 @@ function dateOf(ms = Date.now()): string {
 }
 
 export function mountJelly(root: HTMLElement): () => void {
-  const canvas = root.querySelector<HTMLCanvasElement>('[data-canvas]')!;
-  const board = canvas.parentElement!;
-  const ctx = canvas.getContext('2d')!;
-  const $ = <T extends HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
+  const board = requireElement(root, '.jelly__board');
+  const canvas = requireElement<HTMLCanvasElement>(board, '[data-canvas]');
+  const ctx = requireContext2D(canvas);
+  const $ = <T extends HTMLElement>(sel: string) => requireElement<T>(root, sel);
   const scoreEl = $('[data-score]');
   const bestEl = $('[data-best]');
   const timeEl = $('[data-time]');
@@ -549,7 +550,7 @@ export function mountJelly(root: HTMLElement): () => void {
   // 背景装饰：井里一层很淡的点阵，左墙一把深度刻度，托盘和井各一个小标签。
   // 这些不会动，画到一张离屏画布上，尺寸、主题、井宽变了才重画，每帧只贴一次
   const frameCanvas = document.createElement('canvas');
-  const fctx = frameCanvas.getContext('2d')!;
+  const fctx = requireContext2D(frameCanvas);
   let frameKey = '';
 
   function drawFrame(px: number) {

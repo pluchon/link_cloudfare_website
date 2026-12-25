@@ -76,6 +76,38 @@
   color-scheme: dark;
 }
 
+/* ---------- 卡片描边的光 ----------
+   首页卡片悬浮时沿边跑的那道光，一组三色。深浅两套主题共用：
+   取的都是中等亮度的饱和色，压在月白底或墨黑底上都看得见，
+   所以不需要按 data-theme 再分一遍。
+   默认（ink）留着原来那道紫粉蓝的极光，另外三套各自跟着主题的冷暖走 */
+:root {
+  --glow-1: #c084fc;
+  --glow-2: #f472b6;
+  --glow-3: #38bdf8;
+}
+
+/* 淡雅绿：草汁到湖水 */
+:root[data-palette="moss"] {
+  --glow-1: #4ade80;
+  --glow-2: #a3e635;
+  --glow-3: #2dd4bf;
+}
+
+/* 木叶棕：金黄、橙、赭红，一把秋叶 */
+:root[data-palette="wood"] {
+  --glow-1: #fbbf24;
+  --glow-2: #fb923c;
+  --glow-3: #e2725b;
+}
+
+/* 远山黛：天蓝到雾青 */
+:root[data-palette="mist"] {
+  --glow-1: #38bdf8;
+  --glow-2: #818cf8;
+  --glow-3: #22d3ee;
+}
+
 /* ---------- 主题色 ----------
    默认（ink）就是上面那两套值。另外三套只换强调色和底色的冷暖，
    线条骨架、字号、留白一律不动。
@@ -193,38 +225,6 @@
   --search-glow-halo-3: rgba(100, 155, 224, 0.11);
 }
 
-/* ---------- 卡片描边的光 ----------
-   首页卡片悬浮时沿边跑的那道光，一组三色。深浅两套主题共用：
-   取的都是中等亮度的饱和色，压在月白底或墨黑底上都看得见，
-   所以不需要按 data-theme 再分一遍。
-   默认（ink）留着原来那道紫粉蓝的极光，另外三套各自跟着主题的冷暖走 */
-:root {
-  --glow-1: #c084fc;
-  --glow-2: #f472b6;
-  --glow-3: #38bdf8;
-}
-
-/* 淡雅绿：草汁到湖水 */
-:root[data-palette="moss"] {
-  --glow-1: #4ade80;
-  --glow-2: #a3e635;
-  --glow-3: #2dd4bf;
-}
-
-/* 木叶棕：金黄、橙、赭红，一把秋叶 */
-:root[data-palette="wood"] {
-  --glow-1: #fbbf24;
-  --glow-2: #fb923c;
-  --glow-3: #e2725b;
-}
-
-/* 远山黛：天蓝到雾青 */
-:root[data-palette="mist"] {
-  --glow-1: #38bdf8;
-  --glow-2: #818cf8;
-  --glow-3: #22d3ee;
-}
-
 *,
 *::before,
 *::after {
@@ -272,8 +272,8 @@ a {
 }
 
 /* 作者样式里的 display 会盖过 UA 的 [hidden]，这里补回来 */
-[hidden] {
-  display: none !important;
+:root body [hidden] {
+  display: none;
 }
 
 img {
@@ -307,32 +307,6 @@ img {
 .js [data-reveal].is-in {
   opacity: 1;
   transform: none;
-}
-
-/* 列表逐条延迟；第 9 条之后不再累加，避免长列表末尾等太久 */
-.js .entry-list .entry:nth-child(1) {
-  --reveal-i: 0;
-}
-.js .entry-list .entry:nth-child(2) {
-  --reveal-i: 1;
-}
-.js .entry-list .entry:nth-child(3) {
-  --reveal-i: 2;
-}
-.js .entry-list .entry:nth-child(4) {
-  --reveal-i: 3;
-}
-.js .entry-list .entry:nth-child(5) {
-  --reveal-i: 4;
-}
-.js .entry-list .entry:nth-child(6) {
-  --reveal-i: 5;
-}
-.js .entry-list .entry:nth-child(7) {
-  --reveal-i: 6;
-}
-.js .entry-list .entry:nth-child(n + 8) {
-  --reveal-i: 7;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -516,6 +490,13 @@ body.is-stage > main {
   transform: rotate(-8deg) scale(1.08);
 }
 
+.site-footer a {
+  color: var(--fg-muted);
+}
+.site-footer a:hover {
+  color: var(--accent);
+}
+
 .site-nav a:hover {
   color: var(--fg);
 }
@@ -568,6 +549,12 @@ body.is-stage > main {
   width: 1.0625rem;
   height: 1.0625rem;
   transition: transform 780ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lightbox svg {
+  padding: 1.5rem;
+  border: var(--hair) solid var(--line);
+  background: var(--bg-sunken);
 }
 
 .icon-btn:hover svg {
@@ -873,13 +860,6 @@ body.is-stage > main {
   justify-content: space-between;
 }
 
-.site-footer a {
-  color: var(--fg-muted);
-}
-.site-footer a:hover {
-  color: var(--accent);
-}
-
 .footer-note {
   color: var(--fg-muted);
 }
@@ -1035,11 +1015,6 @@ body.is-stage > main {
   stroke-linejoin: round;
 }
 
-.theme-scene[data-retract="1"] .theme-scene__orb,
-.theme-scene[data-retract="1"] .theme-scene__star {
-  animation: nn-fade-out 460ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
-}
-
 @keyframes nn-fade-out {
   to {
     opacity: 0;
@@ -1074,10 +1049,6 @@ body.is-stage > main {
     stroke-dashoffset: 0;
     opacity: 1;
   }
-}
-
-.theme-scene[data-retract="1"] .theme-scene__icon .draw {
-  animation: nn-undraw 480ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
 }
 
 @keyframes nn-undraw {
@@ -1222,6 +1193,11 @@ body.is-stage > main {
   animation:
     nn-star-in 700ms cubic-bezier(0.33, 1, 0.68, 1) var(--delay, 0ms) forwards,
     nn-star-twinkle 2600ms ease-in-out calc(var(--delay, 0ms) + 700ms) infinite;
+}
+
+.theme-scene[data-retract="1"] .theme-scene__orb,
+.theme-scene[data-retract="1"] .theme-scene__star {
+  animation: nn-fade-out 460ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
 }
 
 @keyframes nn-star-in {
@@ -1381,6 +1357,10 @@ body.is-stage > main {
 .theme-scene__ground .draw {
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
+}
+
+.theme-scene[data-retract="1"] .theme-scene__icon .draw {
+  animation: nn-undraw 480ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
 }
 
 .theme-scene__blade {
@@ -1575,6 +1555,32 @@ body.is-stage > main {
   transform: scaleY(1);
 }
 
+/* 列表逐条延迟；第 9 条之后不再累加，避免长列表末尾等太久 */
+.js .entry-list .entry:nth-child(1) {
+  --reveal-i: 0;
+}
+.js .entry-list .entry:nth-child(2) {
+  --reveal-i: 1;
+}
+.js .entry-list .entry:nth-child(3) {
+  --reveal-i: 2;
+}
+.js .entry-list .entry:nth-child(4) {
+  --reveal-i: 3;
+}
+.js .entry-list .entry:nth-child(5) {
+  --reveal-i: 4;
+}
+.js .entry-list .entry:nth-child(6) {
+  --reveal-i: 5;
+}
+.js .entry-list .entry:nth-child(7) {
+  --reveal-i: 6;
+}
+.js .entry-list .entry:nth-child(n + 8) {
+  --reveal-i: 7;
+}
+
 /* 内容整体右移用 transform，避免 padding 动画每帧触发重排 */
 .entry > *:not(.entry__hit) {
   transition: transform var(--dur-2) var(--ease-out);
@@ -1704,12 +1710,6 @@ a.tag:hover {
 /* mermaid 的 SVG 是矢量的，放大不会糊，所以按视口尽量放大。
    具体尺寸由脚本按 viewBox 的比例算好写进行内样式：
    这里写 width/height: 100% 的话，扁长的图会摊在一块竖着的大底板中间，很难看 */
-.lightbox svg {
-  padding: 1.5rem;
-  border: var(--hair) solid var(--line);
-  background: var(--bg-sunken);
-}
-
 .lightbox__hint {
   position: fixed;
   bottom: 1.5rem;

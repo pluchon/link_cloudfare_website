@@ -1,3 +1,4 @@
+import { requireContext2D } from '@shared/utils/dom';
 import * as THREE from 'three';
 import type { RoomGalleryItem, RoomPayload, RoomThemeConfig } from './types';
 
@@ -32,7 +33,7 @@ function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingCo
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
-  const ctx = canvas.getContext('2d')!;
+  const ctx = requireContext2D(canvas);
   return [canvas, ctx];
 }
 
@@ -539,7 +540,7 @@ export function createMonitorTexture(
     ctx.beginPath();
     ctx.rect(cx + 1, cy + 1, avW - 1, ch - 2);
     ctx.clip();
-    if (avatarImg && avatarImg.complete && avatarImg.naturalWidth > 0) {
+    if (avatarImg?.complete && avatarImg.naturalWidth > 0) {
       const sc = Math.max(avW / avatarImg.naturalWidth, ch / avatarImg.naturalHeight);
       const dw = avatarImg.naturalWidth * sc;
       const dh = avatarImg.naturalHeight * sc;
@@ -961,7 +962,7 @@ export function createGalleryFrameTexture(
     const mw = 432;
     const mh = 292;
 
-    if (loadedImg && loadedImg.complete && loadedImg.naturalWidth > 0) {
+    if (loadedImg?.complete && loadedImg.naturalWidth > 0) {
       ctx.save();
       ctx.beginPath();
       ctx.rect(mx, my, mw, mh);

@@ -1,3 +1,4 @@
+import { requireContext2D } from '@shared/utils/dom';
 import * as THREE from 'three';
 
 // 空间站：顶上是观景甲板（默认视角就站在这里），下面是中心舱、四根轮辐和一圈带舷窗的环。
@@ -44,7 +45,7 @@ function floorTexture(): THREE.CanvasTexture {
   const size = 1024;
   const c = document.createElement('canvas');
   c.width = c.height = size;
-  const g = c.getContext('2d')!;
+  const g = requireContext2D(c);
   const mid = size / 2;
 
   g.fillStyle = '#181d26';
@@ -144,7 +145,7 @@ function hullTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
-  const g = c.getContext('2d')!;
+  const g = requireContext2D(c);
   g.fillStyle = '#14171d';
   g.fillRect(0, 0, w, h);
   for (let x = 0; x < w; x += 64) {
@@ -168,7 +169,7 @@ function consoleTexture(seed: number): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 256;
   c.height = 144;
-  const g = c.getContext('2d')!;
+  const g = requireContext2D(c);
   g.fillStyle = '#050d17';
   g.fillRect(0, 0, 256, 144);
   g.strokeStyle = 'rgba(130, 208, 255, 0.42)';

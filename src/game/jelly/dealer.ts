@@ -17,18 +17,23 @@ function shuffle<T>(list: T[]): T[] {
   return out;
 }
 
+function draw(bag: number[], source: number[]): number {
+  if (!bag.length) bag.push(...shuffle(source));
+  const value = bag.pop();
+  if (value === undefined) throw new Error('Cannot draw from an empty bag');
+  return value;
+}
+
 export function createDealer() {
-  let deck: number[] = [];
-  let sides: number[] = [];
+  const deck: number[] = [];
+  const sides: number[] = [];
 
   return {
     value(): number {
-      if (!deck.length) deck = shuffle(BASE_DECK);
-      return deck.pop()!;
+      return draw(deck, BASE_DECK);
     },
     side(): number {
-      if (!sides.length) sides = shuffle(SIDE_BAG);
-      return sides.pop()!;
+      return draw(sides, SIDE_BAG);
     },
   };
 }

@@ -88,7 +88,7 @@ const bootRaLines = Array.from({ length: 24 }, (_, i) => {
   const rad = ((deg - 90) * Math.PI) / 180;
   const c = Math.cos(rad);
   const s = Math.sin(rad);
-  const hour = String(i).padStart(2, '0') + 'h';
+  const hour = `${String(i).padStart(2, '0')}h`;
   return {
     x1: Number((800 + c * 186).toFixed(1)),
     y1: Number((450 + s * 186).toFixed(1)),

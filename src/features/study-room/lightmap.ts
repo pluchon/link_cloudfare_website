@@ -16,5 +16,5 @@ const declarations = [
 export function applyLightmap(source: string) {
   const chunk = ShaderChunk.lights_fragment_maps;
   if (!chunk.includes(original) || !source.includes(include)) return source;
-  return declarations + '\n' + source.replace(include, chunk.replace(original, sample));
+  return `${declarations}\n${source.replace(include, chunk.replace(original, sample))}`;
 }

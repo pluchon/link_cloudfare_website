@@ -1,4 +1,5 @@
 import { roomAssets as studyAssets } from '@shared/assets/room';
+import { requireElement } from '@shared/utils/dom';
 
 export interface PortalLoaderUI {
   root: HTMLElement;
@@ -361,12 +362,12 @@ export function createPortalOverlay(): PortalLoaderUI {
 
   return {
     root,
-    fill: root.querySelector<HTMLElement>('[data-portal-fill]')!,
-    label: root.querySelector<HTMLElement>('[data-portal-label]')!,
-    pct: root.querySelector<HTMLElement>('[data-portal-pct]')!,
-    stage: root.querySelector<HTMLElement>('[data-portal-stage]')!,
-    telemetry: root.querySelector<HTMLElement>('[data-portal-telemetry]')!,
-    status: root.querySelector<HTMLElement>('[data-portal-status]')!,
+    fill: requireElement(root, '[data-portal-fill]'),
+    label: requireElement(root, '[data-portal-label]'),
+    pct: requireElement(root, '[data-portal-pct]'),
+    stage: requireElement(root, '[data-portal-stage]'),
+    telemetry: requireElement(root, '[data-portal-telemetry]'),
+    status: requireElement(root, '[data-portal-status]'),
   };
 }
 

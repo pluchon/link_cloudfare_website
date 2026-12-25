@@ -264,13 +264,6 @@
   transition: opacity var(--door-dur);
 }
 
-.starmap-layer:not([data-mode="starmap"]) .starmap-callout,
-.starmap-layer:not([data-mode="starmap"]) .starmap-label,
-.starmap-layer:not([data-mode="starmap"]) .starmap-azimuth {
-  opacity: 0 !important;
-  pointer-events: none !important;
-}
-
 .starmap-label {
   pointer-events: auto;
   background: none;
@@ -303,6 +296,13 @@
   opacity: 0;
   pointer-events: none;
   white-space: nowrap;
+}
+
+.starmap-layer:not([data-mode="starmap"]) .starmap-callout,
+.starmap-layer:not([data-mode="starmap"]) .starmap-label,
+.starmap-layer:not([data-mode="starmap"]) .starmap-azimuth {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 /* 右侧共用竖向对数尺度滑尺：停在微缩视窗下方，基地与斯隆长城共用 */
@@ -396,7 +396,7 @@
   transition: opacity var(--door-dur);
 }
 
-.starmap-plaque p {
+.starmap-plaque :where(p) {
   margin: 0;
   white-space: nowrap;
 }
@@ -439,7 +439,7 @@
   display: flex;
   align-items: center;
   gap: 0.85rem;
-  margin-top: 0.85rem !important;
+  margin-top: 0.85rem;
   font-family: var(--door-mono);
   font-size: 0.62rem;
   letter-spacing: 0.18em;
@@ -452,12 +452,12 @@
   background: rgba(233, 230, 240, 0.38);
 }
 
-.copy p {
+.copy :where(p) {
   margin: 0;
   white-space: nowrap;
 }
 
-.copy p span {
+.copy :where(p) span {
   flex: none;
 }
 
@@ -478,7 +478,7 @@
   background: linear-gradient(to right, rgba(143, 212, 255, 0.7), rgba(143, 212, 255, 0.1));
 }
 
-.copy__eyebrow span:last-child {
+.copy__eyebrow span:where(:last-child) {
   letter-spacing: 0.3em;
   color: rgba(233, 230, 240, 0.6);
 }
@@ -508,7 +508,7 @@
   display: flex;
   align-items: center;
   gap: 1rem;
-  margin-top: 1.2rem !important;
+  margin-top: 1.2rem;
   font-size: clamp(0.82rem, 1.05vw, 0.98rem);
   letter-spacing: 0.4em;
   color: rgba(233, 230, 240, 0.82);
@@ -529,7 +529,7 @@
 }
 
 .copy__en {
-  margin-top: 1.4rem !important;
+  margin-top: 1.4rem;
   font-family: var(--door-din);
   font-size: 0.62rem;
   letter-spacing: 0.5em;
@@ -537,7 +537,7 @@
 }
 
 .copy__coord {
-  margin-top: 0.5rem !important;
+  margin-top: 0.5rem;
   font-family: var(--door-mono);
   font-size: 0.6rem;
   letter-spacing: 0.16em;
@@ -1698,23 +1698,6 @@
   border-color: rgba(255, 196, 120, 0.55);
 }
 
-.guide[data-mode="free"] .guide__item--recall .guide__dot,
-.guide[data-mode="leaving"] .guide__item--recall .guide__dot,
-.guide[data-mode="docked"] .guide__item--recall .guide__dot,
-.guide[data-mode="starmap"] .guide__item--recall .guide__dot,
-.guide[data-mode="galaxy"] .guide__item--recall .guide__dot {
-  background: #ffc27a;
-}
-
-.guide[data-mode="free"] .guide__item--recall .guide__state,
-.guide[data-mode="leaving"] .guide__item--recall .guide__state,
-.guide[data-mode="docked"] .guide__item--recall .guide__state,
-.guide[data-mode="starmap"] .guide__item--recall .guide__state,
-.guide[data-mode="galaxy"] .guide__item--recall .guide__state {
-  color: #ffc27a;
-  border-color: rgba(255, 194, 122, 0.45);
-}
-
 .guide__head {
   display: flex;
   align-items: center;
@@ -1747,6 +1730,23 @@
   font-size: 0.52rem;
   letter-spacing: 0.14em;
   color: rgba(233, 230, 240, 0.72);
+}
+
+.guide[data-mode="free"] .guide__item--recall .guide__dot,
+.guide[data-mode="leaving"] .guide__item--recall .guide__dot,
+.guide[data-mode="docked"] .guide__item--recall .guide__dot,
+.guide[data-mode="starmap"] .guide__item--recall .guide__dot,
+.guide[data-mode="galaxy"] .guide__item--recall .guide__dot {
+  background: #ffc27a;
+}
+
+.guide[data-mode="free"] .guide__item--recall .guide__state,
+.guide[data-mode="leaving"] .guide__item--recall .guide__state,
+.guide[data-mode="docked"] .guide__item--recall .guide__state,
+.guide[data-mode="starmap"] .guide__item--recall .guide__state,
+.guide[data-mode="galaxy"] .guide__item--recall .guide__state {
+  color: #ffc27a;
+  border-color: rgba(255, 194, 122, 0.45);
 }
 
 .guide__body {
@@ -1961,7 +1961,7 @@
   }
 
   .starmap-plaque__meta {
-    margin-top: 0.5rem !important;
+    margin-top: 0.5rem;
     font-size: 0.52rem;
     letter-spacing: 0.1em;
   }

@@ -41,8 +41,8 @@
   --room-accent-soft: rgba(123, 167, 216, 0.24);
 }
 
-.room [hidden] {
-  display: none !important;
+:root .room [hidden] {
+  display: none;
 }
 
 .room a {
@@ -1127,7 +1127,7 @@
 
 @media (hover: none), (pointer: coarse) {
   .room-tip {
-    display: none !important;
+    display: none;
   }
 }
 
@@ -1145,7 +1145,7 @@
 }
 
 .study-loader[hidden] {
-  display: none !important;
+  display: none;
 }
 
 .study-loader__veil {
@@ -1375,7 +1375,7 @@
   .study-loader__panel,
   .study-loader__frame,
   .study-loader__blueprint {
-    transition-duration: 120ms !important;
-    transition-delay: 0ms !important;
+    transition-duration: 120ms;
+    transition-delay: 0ms;
   }
 }

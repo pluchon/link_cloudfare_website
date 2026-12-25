@@ -729,7 +729,8 @@ export function mountDoor(options: DoorOptions): DoorController {
     let best: StarNodeSpec | null = null;
     let bestD = 28;
     for (const node of DOOR_STAR_NODES) {
-      const pos = starPosVec.get(node.id)!;
+      const pos = starPosVec.get(node.id);
+      if (!pos) continue;
       const v = offsetTmp.copy(pos).multiplyScalar(smScale).project(camera);
       if (v.z > 1) continue;
       const sx = rect.left + (v.x * 0.5 + 0.5) * rect.width;
@@ -2070,8 +2071,9 @@ export function mountDoor(options: DoorOptions): DoorController {
       const mapTagsOn = mode === 'free' && scaleU >= U_STARMAP_UI;
       const smScale = starMap.group.scale.x;
       for (const item of sm.nodeTags) {
-        const pos = starPosVec.get(item.id)!;
-        const s = mapTagsOn ? projectWorld(offsetTmp.copy(pos).multiplyScalar(smScale)) : null;
+        const pos = starPosVec.get(item.id);
+        const s =
+          mapTagsOn && pos ? projectWorld(offsetTmp.copy(pos).multiplyScalar(smScale)) : null;
         if (!s) {
           show(item.tag, false);
         } else {

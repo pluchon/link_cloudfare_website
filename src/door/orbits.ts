@@ -1,3 +1,4 @@
+import { requireContext2D } from '@shared/utils/dom';
 import * as THREE from 'three';
 
 // 绕黑洞的开普勒轨道：探测器和空间站都按这个走。
@@ -68,7 +69,7 @@ function foilTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 256;
   c.height = 128;
-  const g = c.getContext('2d')!;
+  const g = requireContext2D(c);
   const grad = g.createLinearGradient(0, 0, 256, 128);
   grad.addColorStop(0, '#c89232');
   grad.addColorStop(0.5, '#dfac4a');

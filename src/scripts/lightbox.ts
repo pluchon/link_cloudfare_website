@@ -64,7 +64,7 @@ function onZoom(event: MouseEvent): void {
     // 按 viewBox 的比例算出能放多大：交给 CSS 拉满会把扁长的图
     // 摊在一块竖着的底板中间。48 是左右各 1.5rem 的内边距
     const view = svg.viewBox.baseVal;
-    if (view && view.width && view.height) {
+    if (view?.width && view.height) {
       const room = Math.min(
         (window.innerWidth - 64 - 48) / view.width,
         (window.innerHeight - 88 - 48) / view.height,

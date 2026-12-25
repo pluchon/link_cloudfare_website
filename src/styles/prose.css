@@ -129,19 +129,6 @@
   background: var(--bg-sunken);
 }
 
-.prose .plate img {
-  display: block;
-  margin: 0;
-  border: 0;
-  background: none;
-  /* 任何一张图都不超过屏幕的七成高：长截图和竖图不再占满一屏。
-     宽图受 max-width 限制，竖图受 max-height 限制，两者都不裁切 */
-  max-width: 100%;
-  max-height: 70vh;
-  width: auto;
-  cursor: zoom-in;
-}
-
 /* 图版之外的图片（正文里直接写的 <img>）保持原来的样子，同样限高、同样能点开 */
 .prose img {
   margin-inline: auto;
@@ -155,6 +142,19 @@
 /* 包在链接里的图点了是跳转，不放大 */
 .prose a img {
   cursor: pointer;
+}
+
+.prose .plate img {
+  display: block;
+  margin: 0;
+  border: 0;
+  background: none;
+  /* 任何一张图都不超过屏幕的七成高：长截图和竖图不再占满一屏。
+     宽图受 max-width 限制，竖图受 max-height 限制，两者都不裁切 */
+  max-width: 100%;
+  max-height: 70vh;
+  width: auto;
+  cursor: zoom-in;
 }
 
 .prose figure {
@@ -184,7 +184,7 @@
   margin-block: 1.75rem;
   padding: 1.15rem 1.25rem;
   border: var(--hair) solid var(--line);
-  background: var(--bg-sunken) !important;
+  background: var(--bg-sunken);
   /* 长代码块不撑高整篇文章，超过约 25 行就在块内滚动 */
   max-height: 36rem;
   overflow: auto;
@@ -283,7 +283,7 @@
 /* Shiki css-variables 主题映射到本站色板 */
 :root {
   --astro-code-foreground: #2a2b30;
-  --astro-code-background: transparent;
+  --astro-code-background: var(--bg-sunken);
   --astro-code-token-comment: #9a9ca3;
   --astro-code-token-keyword: #c6462f;
   --astro-code-token-string: #3f6f4a;
@@ -334,7 +334,7 @@
     border-color var(--dur-1) var(--ease-out);
 }
 
-.code-block:hover .code-block__copy,
+.code-block:where(:hover) .code-block__copy,
 .code-block__copy:focus-visible {
   opacity: 1;
 }

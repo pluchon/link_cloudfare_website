@@ -1,3 +1,4 @@
+import { requireContext2D } from '@shared/utils/dom';
 import * as THREE from 'three';
 import type { BranchKey, RoomBook, RoomBranch } from './types';
 
@@ -87,7 +88,7 @@ export function buildBookshelfBooks(branches: RoomBranch[]): BooksManager {
   const shadowCanvas = document.createElement('canvas');
   shadowCanvas.width = 64;
   shadowCanvas.height = 64;
-  const sCtx = shadowCanvas.getContext('2d')!;
+  const sCtx = requireContext2D(shadowCanvas);
   const sGrad = sCtx.createRadialGradient(32, 32, 4, 32, 32, 31);
   sGrad.addColorStop(0, 'rgba(10, 7, 5, 0.92)');
   sGrad.addColorStop(0.55, 'rgba(10, 7, 5, 0.45)');
@@ -100,7 +101,7 @@ export function buildBookshelfBooks(branches: RoomBranch[]): BooksManager {
   const linenCanvas = document.createElement('canvas');
   linenCanvas.width = 64;
   linenCanvas.height = 128;
-  const lCtx = linenCanvas.getContext('2d')!;
+  const lCtx = requireContext2D(linenCanvas);
   lCtx.fillStyle = '#808080';
   lCtx.fillRect(0, 0, 64, 128);
   lCtx.fillStyle = '#929292';
@@ -296,7 +297,7 @@ export function buildBookshelfBooks(branches: RoomBranch[]): BooksManager {
     }
 
     // 书排右端放置精巧黄铜 L 型书立 + 底部接触投影，让 2 本 / 4 本书排立得优雅稳当
-    shelfFrames.set('shelf-' + branch.key, { left: bay.zStart, right: cursorZ, floor: bay.shelfY });
+    shelfFrames.set(`shelf-${branch.key}`, { left: bay.zStart, right: cursorZ, floor: bay.shelfY });
     const bookendZ = Math.min(bay.zEnd, cursorZ + 0.018);
     const beVert = new THREE.Mesh(unitBoxGeo, brassMat);
     beVert.scale.set(0.14, 0.16, 0.008);
