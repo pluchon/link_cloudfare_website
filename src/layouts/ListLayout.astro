@@ -153,7 +153,7 @@ const nextUrl = page < totalPages ? pageHref(page + 1) : undefined;
         <nav class="pagination" aria-label="分页" data-pagination>
           <a
             class="pagination__step"
-            href={pageHref(page - 1)}
+            href={prevUrl}
             aria-disabled={page <= 1 ? 'true' : undefined}
           >
             ← 上一页
@@ -163,7 +163,7 @@ const nextUrl = page < totalPages ? pageHref(page + 1) : undefined;
           </span>
           <a
             class="pagination__step"
-            href={pageHref(page + 1)}
+            href={nextUrl}
             aria-disabled={page >= totalPages ? 'true' : undefined}
           >
             下一页 →

@@ -13,6 +13,7 @@ const invoke = (path, settings = env, cookie = '') =>
 it.each([
   ['/article/post/?x=1', '/project/post/?x=1'],
   ['/info/', '/tool/'],
+  ['/game/cosmic-roam/?from=notice', '/game/?from=notice'],
   ['/tags/page/3/', '/tags/'],
 ])('redirects %s before gate', async (from, to) => {
   const res = await invoke(from);
@@ -31,5 +32,5 @@ it('keeps the destination and honors configured sessions', async () => {
   expect(redirect.pathname).toBe('/gate/');
   expect(redirect.searchParams.get('next')).toBe(path);
   const token = await signGateValue(env.GATE_COOKIE_SECRET, Date.now() + 600_000);
-  expect((await invoke(path, env, COOKIE_NAME + '=' + token)).status).toBe(200);
+  expect((await invoke(path, env, `${COOKIE_NAME}=${token}`)).status).toBe(200);
 });

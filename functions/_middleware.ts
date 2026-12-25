@@ -13,6 +13,7 @@ interface Env {
 const RENAMED: ReadonlyArray<readonly [string, string]> = [
   ['/article', '/project'],
   ['/info', '/tool'],
+  ['/game/cosmic-roam', '/game'],
   [encodeURI('/daily/日常随笔-人生没有标准答案'), encodeURI('/explore/人生没有标准答案')],
   [
     encodeURI('/daily/日常随笔-在算法的荒原上，做一只看月亮的鸟'),
