@@ -35,7 +35,7 @@ ENDPOINT = "oss-cn-guangzhou.aliyuncs.com"
 HOST = f"{BUCKET}.{ENDPOINT}"
 # 每个游戏：本地 mp3 在哪、audio.json 在哪、传到桶里哪个目录
 GAMES = {
-    "pelican": (OUT, ROOT / "src" / "game" / "pelican" / "audio" / "audio.json", "personal_website_other/game/pelican-ride"),
+    "pelican": (OUT, ROOT / "src" / "features" / "pelican" / "audio" / "audio.json", "personal_website_other/game/pelican-ride"),
 }
 SOURCE, MARKS, PREFIX = GAMES["pelican"]
 

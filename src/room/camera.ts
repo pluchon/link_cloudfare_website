@@ -133,7 +133,7 @@ export const HOTSPOT_PRESETS: Record<
     preset: { pos: [-1.45, 1.42, -0.41], target: [-3.12, 1.36, -0.41], fov: 40 },
   },
   'shelf-xiaomeng': {
-    label: '小萌',
+    label: '诺萌',
     href: '/xiaomeng/',
     preset: { pos: [-1.35, 0.88, -1.05], target: [-3.12, 0.52, -1.05], fov: 42 },
   },

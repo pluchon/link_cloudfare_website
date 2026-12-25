@@ -1,0 +1,119 @@
+{
+  "stamp": "202611121653",
+  "version": "202612202155",
+  "sfx": {
+    "fish0": [0.2, 0.3204],
+    "fish1": [0.7204, 0.3429],
+    "fish2": [1.2633, 0.3],
+    "fish3": [1.7634, 0.3067],
+    "fish4": [2.2701, 0.2052],
+    "fish5": [2.6753, 0.2206],
+    "fish_kalimba0": [3.0959, 0.4167],
+    "fish_kalimba1": [3.7126, 0.3999],
+    "fish_kalimba2": [4.3124, 0.3266],
+    "fish_kalimba3": [4.839, 0.379],
+    "fish_kalimba4": [5.418, 0.3195],
+    "fish_kalimba5": [5.9375, 0.2105],
+    "fish_marimba0": [6.348, 0.4105],
+    "fish_marimba1": [6.9585, 0.4085],
+    "fish_marimba2": [7.567, 0.3842],
+    "fish_marimba3": [8.1513, 0.3847],
+    "fish_marimba4": [8.7359, 0.38],
+    "fish_marimba5": [9.316, 0.3873],
+    "fish_piano0": [9.9033, 0.5306],
+    "fish_piano1": [10.6339, 0.4804],
+    "fish_piano2": [11.3144, 0.55],
+    "fish_piano3": [12.0644, 0.5002],
+    "fish_piano4": [12.7646, 0.55],
+    "fish_piano5": [13.5146, 0.5095],
+    "gold": [14.2241, 0.4155],
+    "bolt": [14.8396, 0.9388],
+    "pad": [15.9784, 0.5301],
+    "jump": [16.7085, 0.0632],
+    "land": [16.9717, 0.2678],
+    "ring": [17.4395, 0.7233],
+    "spring": [18.3629, 0.2516],
+    "bump": [18.8145, 0.3441],
+    "fall": [19.3585, 1.15],
+    "super": [20.7085, 0.3883],
+    "gate": [21.2968, 2.4],
+    "gate_harp": [23.8968, 0.976],
+    "gate_piano": [25.0729, 1.648],
+    "gate_marimba": [26.9209, 1.1173],
+    "gate_bell": [28.2382, 2.4],
+    "gate_flute": [30.8382, 1.3891],
+    "bell": [32.4273, 0.5073],
+    "finish": [33.1346, 1.7463],
+    "wave0": [35.0809, 7.0],
+    "wave1": [42.2809, 7.0],
+    "wave2": [49.481, 7.0],
+    "bird0": [56.681, 0.5821],
+    "bird1": [57.4631, 1.301]
+  },
+  "songs": {
+    "sector1_coast": {
+      "loopStart": 0.25,
+      "loopEnd": 179.019
+    },
+    "sector2_mountain": {
+      "loopStart": 0.25,
+      "loopEnd": 174.994
+    },
+    "sector3_snow": {
+      "loopStart": 0.25,
+      "loopEnd": 173.343
+    },
+    "sector4_desert": {
+      "loopStart": 0.25,
+      "loopEnd": 175.494
+    },
+    "sector5_harbor": {
+      "loopStart": 0.25,
+      "loopEnd": 177.588
+    },
+    "sector6_launch": {
+      "loopStart": 0.25,
+      "loopEnd": 180.447
+    }
+  },
+  "scenes": {
+    "海滨晨光": "sector1_coast",
+    "花田风车": "sector1_coast",
+    "樱花大道": "sector1_coast",
+    "气球之丘": "sector1_coast",
+    "松林小屋": "sector2_mountain",
+    "溪谷飞瀑": "sector2_mountain",
+    "秋日山谷": "sector2_mountain",
+    "云海断桥": "sector2_mountain",
+    "雪山黎明": "sector3_snow",
+    "极光雪原": "sector3_snow",
+    "水晶洞穴": "sector3_snow",
+    "沙漠峡谷": "sector4_desert",
+    "高山峡谷": "sector4_desert",
+    "棕榈晚霞": "sector5_harbor",
+    "灯塔夜海": "sector5_harbor",
+    "霓虹都市": "sector5_harbor",
+    "跨海斜拉大桥": "sector5_harbor",
+    "离岛跨海发射区": "sector6_launch"
+  },
+  "keys": {
+    "海滨晨光": 60,
+    "花田风车": 63,
+    "樱花大道": 55,
+    "松林小屋": 53,
+    "秋日山谷": 62,
+    "沙漠峡谷": 60,
+    "棕榈晚霞": 56,
+    "灯塔夜海": 54,
+    "霓虹都市": 55,
+    "极光雪原": 62,
+    "雪山黎明": 58,
+    "气球之丘": 65,
+    "高山峡谷": 60,
+    "溪谷飞瀑": 63,
+    "水晶洞穴": 52,
+    "云海断桥": 61,
+    "跨海斜拉大桥": 55,
+    "离岛跨海发射区": 60
+  }
+}

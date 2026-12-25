@@ -72,8 +72,12 @@ def prepare_baked_webp() -> None:
         if dst.exists() and dst.stat().st_mtime >= src.stat().st_mtime:
             continue
         with Image.open(src) as im:
-            out_im = im.filter(ImageFilter.GaussianBlur(radius=blur_r)) if blur_r > 0 else im
-            out_im.save(dst, "WEBP", quality=q, method=6)
+            if dst_name == "room_ao.webp":
+                out_im = im.convert("L").filter(ImageFilter.GaussianBlur(radius=blur_r)).resize((1024, 1024), Image.Resampling.LANCZOS)
+                out_im.save(dst, "WEBP", quality=75, method=6)
+            else:
+                out_im = im.filter(ImageFilter.GaussianBlur(radius=blur_r)) if blur_r > 0 else im
+                out_im.save(dst, "WEBP", quality=q, method=6)
         print(f"[WebP] Converted {src_name} -> {dst_name} ({dst.stat().st_size // 1024} KB)")
 
 

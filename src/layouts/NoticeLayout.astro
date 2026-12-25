@@ -20,7 +20,7 @@ interface Props {
 const { notices, current, view } = Astro.props;
 const html = current ? await resolveEmbeds(current.rendered?.html ?? '') : '';
 const pageTitle = view === 'detail' && current ? current.data.title : '公告栏';
-const description = current?.data.summary ?? '小萌贴在这里的站内公告';
+const description = current?.data.summary ?? '诺萌贴在这里的站内公告';
 
 // 右侧索引只到二级：这条公告的标题算一级，正文里的 # 和 ## 跟在后面
 const headings = (current?.rendered?.metadata?.headings ?? []) as { depth: number; slug: string; text: string }[];
@@ -98,7 +98,7 @@ const toc = current
             <div class="prose notice__prose" set:html={html} />
           </article>
         ) : (
-          <p class="empty">这里还空空的，小萌还没有贴新公告 (｡･ω･｡)</p>
+          <p class="empty">这里还空空的，诺萌还没有贴新公告 (｡･ω･｡)</p>
         )
       }
     </div>

@@ -14,6 +14,7 @@ interface Props {
   noindex?: boolean;
   variant?: 'page' | 'canvas' | 'stage';
   hideHeader?: boolean;
+  deferArrive?: boolean;
   prevUrl?: string;
   nextUrl?: string;
 }
@@ -25,6 +26,7 @@ const {
   noindex = false,
   variant = 'page',
   hideHeader = false,
+  deferArrive = false,
   prevUrl,
   nextUrl,
 } = Astro.props;
@@ -60,8 +62,8 @@ const canonical = new URL(Astro.url.pathname, site.url).href;
 
     <ClientRouter />
 
-    <!-- 首帧防白屏与进站分流极简脚本（< 25 行），其余交互全部走模块化 ES 脚本与懒加载 -->
-    <script is:inline>
+    <!-- 首帧防白屏与进站分流极简脚本（< 30 行），其余交互全部走模块化 ES 脚本与懒加载 -->
+    <script is:inline define:vars={{ deferArrive }}>
       (function () {
         var r = document.documentElement;
         r.classList.add('js');
@@ -69,7 +71,10 @@ const canonical = new URL(Astro.url.pathname, site.url).href;
           if (sessionStorage.getItem('nn-arrive')) {
             sessionStorage.removeItem('nn-arrive');
             r.dataset.arrive = 'in';
+            var released = false;
             var out = function () {
+              if (released) return;
+              released = true;
               requestAnimationFrame(function () {
                 requestAnimationFrame(function () {
                   r.dataset.arrive = 'out';
@@ -77,7 +82,12 @@ const canonical = new URL(Astro.url.pathname, site.url).href;
                 });
               });
             };
-            document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', out) : out();
+            window.__releaseArrive = out;
+            if (deferArrive) {
+              setTimeout(out, 15000);
+            } else {
+              document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', out) : out();
+            }
           }
           var t = localStorage.getItem('nn-theme');
           r.dataset.theme = t === 'dark' || (!t && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';

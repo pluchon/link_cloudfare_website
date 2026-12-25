@@ -15,20 +15,22 @@
 ## 目录结构
 
 ```text
+├── docs/                # 站点架构与模块现状详述
 ├── functions/           # Cloudflare Pages Functions（验证闸门与路由重定向）
-├── public/              # 静态资源（favicon、字体、模型等）
-├── scripts/             # 构建校验与离线辅助脚本
+├── public/              # 静态资源（favicon、Draco 解码器、3D 书房材质、_routes.json；零外部字体）
+├── scripts/             # 构建校验、Blender 无头建模与真实采样音频管线
 └── src/
     ├── config/          # 站点配置与分类定义
     ├── content/         # 零 frontmatter Markdown 内容源
     ├── door/            # 门户 3D 场景与轨道计算
-    ├── features/        # 页面交互岛与客户端模块（搜索、主题切换、门户脚本）
-    ├── game/            # 内置小游戏模块
+    ├── features/        # 页面交互岛与客户端模块（搜索、主题切换、3D 书房、门户、鹈鹕骑车）
+    ├── game/            # 内置小游戏模块（果冻 2048、鹈鹕骑车音频与动作等）
     ├── layouts/         # 页面布局
     ├── lib/             # 内容读取与检索引擎
     ├── loaders/         # 自定义 Markdown 加载器与元信息解析
     ├── pages/           # 静态路由与动态分类路由
     ├── plugins/         # Remark 插件
+    ├── room/            # 首页 3D 书房场景、镜头与昼夜光照切换
     └── shared/          # 公共工具、OSS 辅助、共享 3D 底座与 Tailwind 变量
 ```
 

@@ -21,5 +21,8 @@
 
 - **游戏大厅**：每款游戏一份 `src/content/game/*.md`，成绩存 `localStorage`；音频经 `src/game/audio-cache.ts` 分格写入 `Cache Storage`，由 `scripts/game-audio/pelican.py` 合成、`py -3.14 scripts/game-audio/upload.py` 上传 OSS（重生成前先关本地游戏页）。
   - **果冻 2048**（`src/game/jelly/`）：手写位置动力学软体 + Web Audio 现场合成。
-  - **鹈鹕骑车**（`src/game/pelican/`）：16 个 900m 随机三车道场景，`EffectComposer` 泛光 + `NeutralToneMapping`，自定义几何体必须有法线，点光源复用 `world.lamp`，四档画质只降不升。
+  - **鹈鹕骑车**（`src/features/pelican/`）：`/game/pelican-ride/` 从 `game-session.ts` 启动。`earth-v2/` 保留现有双岛、路网、气候与实例数据校验。`rider/` 和 `camera/` 仍依赖旧样条接口，迁移路网时需一起验证。`stages/` 管理阶段交接和升空，宇宙篇尚未接入。自定义几何体必须有法线，点光源复用 `world.lamp`，画质只降不升。
+    - 本地开发沿用 `scripts/pelican-blender/out/` 与 `scripts/game-audio/out/`，生产资源由 `pelican-assets.json` 和 `audio/audio.json` 指向 OSS。保留 `nn-pelican-ride`、`nn-pelican-rider` 及原有音频缓存键。两份本地路网导出都缺失时，跨岛接缝集成测试会跳过。
+    - 地图制作以 Blender 图形界面的 .blend 工程为准。`scripts/pelican-blender/pelican_pkg/` 提供可选的骑手、动物、道具、植被与材质辅助函数，导入时不清场。导出 GLB 时保留节点名、局部轴心、法线和顶点色。用 `py -3.14 scripts/pelican-blender/verify_assets.py` 检查四份通用模型。`upload.py` 仍对应 v2 整套资产。旧岛生成脚本保存在本地 `archive/earth-v2.2`，忽略的源工程和导出物需独立备份。
+    - v3 先做 4.5 km 空镜与自由飞览，验收后再接入三级路网和骑行。当前游戏入口仍运行 v2。
 - **画廊**（`/gallery/`）：清单 `src/content/gallery.json`，分类限定 `插画`/`漫画`/`海报`/`角色立绘`/`常服设定`/`头像特写`，透明底设 `cutout: true`，`summary` 控制单行内；角色与常服统一画完整穿戴效果，不画拆分图。

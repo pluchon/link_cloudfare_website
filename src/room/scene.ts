@@ -42,6 +42,7 @@ import {
 import {
   createCalendarTexture,
   createCorkBoardTexture,
+  createFloorRoughnessMap,
   createFloorTextures,
   createGalleryFrameTexture,
   createMandalaRugTexture,
@@ -90,6 +91,7 @@ export interface StandaloneStudyRoomOptions {
   canvas: HTMLCanvasElement;
   payload: RoomPayload;
   initialHour: number;
+  onProgress?: (ratio: number, stageText: string) => void;
   onFirstFrame?: () => void;
   onFocusChange?: (target: FocusTarget, meta: HotspotMeta | null) => void;
   onHover?: (info: HoverPayload | null, clientX: number, clientY: number) => void;
@@ -186,6 +188,7 @@ export function createStandaloneStudyRoom(
     canvas,
     payload,
     initialHour,
+    onProgress,
     onFirstFrame,
     onFocusChange,
     onHover,
@@ -226,6 +229,109 @@ export function createStandaloneStudyRoom(
   const isMobile =
     window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768;
   canvas.style.touchAction = 'none';
+
+  // ---- 前置网络与解码管线：与主线程 PMREM / Canvas / 书本初始化并行执行 ----
+  let disposed = false;
+  const disposableTextures: THREE.Texture[] = [];
+  const manifest = roomAssets as Record<string, string>;
+  const texLoader = new THREE.TextureLoader();
+  texLoader.setCrossOrigin('anonymous');
+
+  const loadTex = (rawUrl: string | undefined, srgb: boolean): Promise<THREE.Texture | null> => {
+    const url = resolveRoomAssetUrl(rawUrl);
+    if (!url) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      texLoader.load(
+        url,
+        (tex) => {
+          if (disposed) {
+            tex.dispose();
+            resolve(null);
+            return;
+          }
+          tex.flipY = false;
+          tex.channel = 1;
+          tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+          tex.needsUpdate = true;
+          disposableTextures.push(tex);
+          resolve(tex);
+        },
+        undefined,
+        () => resolve(null),
+      );
+    });
+  };
+
+  const loadLocalColorTex = (
+    url: string,
+    repeatX: number,
+    repeatY: number,
+  ): Promise<THREE.Texture | null> =>
+    new Promise((resolve) => {
+      texLoader.load(
+        url,
+        (tex) => {
+          if (disposed) {
+            tex.dispose();
+            resolve(null);
+            return;
+          }
+          tex.flipY = true;
+          tex.channel = 0;
+          tex.colorSpace = THREE.SRGBColorSpace;
+          tex.wrapS = THREE.RepeatWrapping;
+          tex.wrapT = THREE.RepeatWrapping;
+          tex.repeat.set(repeatX, repeatY);
+          tex.anisotropy = isMobile ? 2 : 4;
+          tex.needsUpdate = true;
+          disposableTextures.push(tex);
+          resolve(tex);
+        },
+        undefined,
+        () => resolve(null),
+      );
+    });
+
+  const LIGHTMAP_MANIFEST_KEYS: Record<LightmapKey, string> = {
+    dawn: 'room_dawn_lm',
+    noon: 'room_noon_lm',
+    dusk: 'room_dusk_lm',
+    night: 'room_night_lm',
+  };
+
+  const dracoLoader = new DRACOLoader();
+  dracoLoader.setDecoderPath('/room/draco/');
+  dracoLoader.preload();
+  const gltfLoader = new GLTFLoader();
+  gltfLoader.setDRACOLoader(dracoLoader);
+  gltfLoader.setCrossOrigin('anonymous');
+
+  const initialBlend = getLightmapBlend(hour);
+  const initialLmKeys = Array.from(new Set<LightmapKey>([initialBlend.primary, initialBlend.secondary]));
+  const glbUrl = resolveRoomAssetUrl(manifest.study_room || manifest.study_room_v2);
+
+  onProgress?.(0.1, '建立资源通道 · 预热 Draco 解码器');
+
+  const glbPromise = glbUrl
+    ? gltfLoader.loadAsync(glbUrl, (evt) => {
+        if (disposed) return;
+        if (evt.lengthComputable && evt.total > 0) {
+          const pct = Math.min(1, evt.loaded / evt.total);
+          onProgress?.(0.28 + pct * 0.42, '加载 3D 书房几何结构');
+        } else {
+          onProgress?.(0.45, '加载 3D 书房几何结构');
+        }
+      })
+    : null;
+  const aoPromise = loadTex(manifest.room_ao, false);
+  const initialLmPromises = initialLmKeys.map((k) =>
+    loadTex(manifest[LIGHTMAP_MANIFEST_KEYS[k]], true).then((tex) => [k, tex] as const),
+  );
+  const goboPromise = loadTex(manifest.window_gobo, false);
+  const plasterWebpPromise = loadLocalColorTex('/room/tex/plaster.webp', 2.5, 2.5);
+  const oakWebpPromise = loadLocalColorTex('/room/tex/oak.webp', 3.0, 3.0);
+  const curtainWebpPromise = loadLocalColorTex('/room/tex/curtain.webp', 2.0, 2.0);
+  const stoneWebpPromise = loadLocalColorTex('/room/tex/stone.webp', 2.0, 2.0);
 
   const renderer = new THREE.WebGLRenderer({
     canvas,
@@ -304,7 +410,7 @@ export function createStandaloneStudyRoom(
   const deskLampLight = new THREE.SpotLight('#ffba66', 0, 3.4, Math.PI / 2.2, 0.72, 1.6);
   deskLampLight.position.set(-2.5, 0.99, -2.78);
   deskLampLight.target.position.set(-2.32, 0.72, -2.76);
-  deskLampLight.castShadow = true;
+  deskLampLight.castShadow = false;
   const deskShadowRes = isMobile ? 512 : 1024;
   deskLampLight.shadow.mapSize.set(deskShadowRes, deskShadowRes);
   deskLampLight.shadow.camera.near = 0.1;
@@ -321,7 +427,7 @@ export function createStandaloneStudyRoom(
   const floorLampLight = new THREE.SpotLight('#ffb45c', 0, 4.6, Math.PI / 2.1, 0.75, 1.6);
   floorLampLight.position.set(1.8, 1.72, 0.08);
   floorLampLight.target.position.set(1.25, 0.45, 0.25);
-  floorLampLight.castShadow = !isMobile;
+  floorLampLight.castShadow = false;
   const floorShadowRes = isMobile ? 256 : 512;
   floorLampLight.shadow.mapSize.set(floorShadowRes, floorShadowRes);
   floorLampLight.shadow.camera.near = 0.2;
@@ -434,7 +540,6 @@ export function createStandaloneStudyRoom(
   floorDot.renderOrder = 2;
   scene.add(floorDot);
 
-  const disposableTextures: THREE.Texture[] = [];
   const extraGeos: THREE.BufferGeometry[] = [];
   const extraMats: THREE.Material[] = [];
 
@@ -443,13 +548,29 @@ export function createStandaloneStudyRoom(
   extraMats.push(deskHaloMat, floorHaloMat, shaftMat, floorDotMat);
 
   const updatables: UpdatableTexture[] = [];
-  const floorTex = createFloorTextures(activeTheme);
-  updatables.push(floorTex.map);
-  disposableTextures.push(floorTex.map.texture, floorTex.roughnessMap);
-
-  const plasterTex = createPlasterTexture(activeTheme);
-  updatables.push(plasterTex);
-  disposableTextures.push(plasterTex.texture);
+  // 仅创建 256×256 粗糙度贴图；oak/plaster 彩色 Canvas 仅在 .webp 加载失败时按需回退
+  const floorRoughnessMap = createFloorRoughnessMap();
+  disposableTextures.push(floorRoughnessMap);
+  let fallbackFloorMap: UpdatableTexture | null = null;
+  let fallbackPlasterTex: UpdatableTexture | null = null;
+  const getFallbackFloorMap = (): THREE.CanvasTexture => {
+    if (!fallbackFloorMap) {
+      const created = createFloorTextures(activeTheme);
+      created.roughnessMap.dispose();
+      fallbackFloorMap = created.map;
+      updatables.push(fallbackFloorMap);
+      disposableTextures.push(fallbackFloorMap.texture);
+    }
+    return fallbackFloorMap.texture;
+  };
+  const getFallbackPlasterTex = (): THREE.CanvasTexture => {
+    if (!fallbackPlasterTex) {
+      fallbackPlasterTex = createPlasterTexture(activeTheme);
+      updatables.push(fallbackPlasterTex);
+      disposableTextures.push(fallbackPlasterTex.texture);
+    }
+    return fallbackPlasterTex.texture;
+  };
 
   const rugTex = createRugTexture(activeTheme);
   updatables.push(rugTex);
@@ -547,6 +668,7 @@ export function createStandaloneStudyRoom(
   };
   const edgeMats = new Map<HotspotId, THREE.LineBasicMaterial>();
   const edgeLinesByHotspot = new Map<HotspotId, THREE.LineSegments[]>();
+  const hotspotMeshesById = new Map<HotspotId, THREE.Mesh[]>();
   const hotspotEdgeAlpha = new Map<HotspotId, number>();
 
   const getEdgeMaterial = (id: HotspotId): THREE.LineBasicMaterial => {
@@ -565,12 +687,31 @@ export function createStandaloneStudyRoom(
     return m;
   };
 
+  // 按需延迟生成 EdgesGeometry：指针初次 Hover 到该交互热区时才构建并缓存
+  const ensureHotspotEdges = (id: HotspotId) => {
+    if (edgeLinesByHotspot.has(id)) return;
+    const meshes = hotspotMeshesById.get(id);
+    if (!meshes || meshes.length === 0) return;
+    const mat = getEdgeMaterial(id);
+    const lines: THREE.LineSegments[] = [];
+    for (const mesh of meshes) {
+      const edgesGeo = new THREE.EdgesGeometry(mesh.geometry, 30);
+      extraGeos.push(edgesGeo);
+      const edgeLine = new THREE.LineSegments(edgesGeo, mat);
+      edgeLine.raycast = () => {};
+      edgeLine.visible = false;
+      edgeLine.renderOrder = 3;
+      mesh.add(edgeLine);
+      lines.push(edgeLine);
+    }
+    edgeLinesByHotspot.set(id, lines);
+  };
+
   const namedMats = new Map<string, THREE.MeshStandardMaterial[]>();
   const bakedMats: THREE.MeshStandardMaterial[] = [];
   const lampShadeMats: THREE.MeshStandardMaterial[] = [];
   let glbRoot: THREE.Object3D | null = null;
   let glbReady = false;
-  let disposed = false;
   let modalOpen = false;
   let enteringScope = false;
   let inScope = false;
@@ -650,6 +791,11 @@ export function createStandaloneStudyRoom(
     sconceEastLight.intensity = lampNorm * 1.75;
     sconceSouthLight.intensity = lampNorm * 1.75;
     lanternLight.intensity = lampNorm * 1.45;
+
+    // 动态开关光源阴影 Pass，光照关闭时不触发无效深度图渲染
+    deskLampLight.castShadow = deskLampLight.intensity > 0.05;
+    floorLampLight.castShadow = !isMobile && floorLampLight.intensity > 0.05;
+    windowSunDirLight.castShadow = windowSunDirLight.intensity > 0.05;
 
     deskHaloMat.opacity = lampNorm * 0.72;
     floorHaloMat.opacity = lampNorm * 0.65;
@@ -746,65 +892,48 @@ export function createStandaloneStudyRoom(
     attributeFilter: ['data-palette', 'data-theme'],
   });
 
-  // 异步加载 GLB 与 4 时段 Cycles 光照图
-  const manifest = roomAssets as Record<string, string>;
-  const texLoader = new THREE.TextureLoader();
-  texLoader.setCrossOrigin('anonymous');
-
-  const loadTex = (rawUrl: string | undefined, srgb: boolean): Promise<THREE.Texture | null> => {
-    const url = resolveRoomAssetUrl(rawUrl);
-    if (!url) return Promise.resolve(null);
-    return new Promise((resolve) => {
-      texLoader.load(
-        url,
-        (tex) => {
-          tex.flipY = false;
-          tex.channel = 1;
-          tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-          tex.needsUpdate = true;
-          disposableTextures.push(tex);
-          resolve(tex);
-        },
-        undefined,
-        () => resolve(null),
+  let remainingLightmapsStarted = false;
+  const loadRemainingLightmaps = () => {
+    if (remainingLightmapsStarted || disposed) return;
+    remainingLightmapsStarted = true;
+    const allKeys: LightmapKey[] = ['dawn', 'noon', 'dusk', 'night'];
+    const missingKeys = allKeys.filter((k) => !lightmaps[k]);
+    const tasks: Promise<void>[] = missingKeys.map((k) =>
+      loadTex(manifest[LIGHTMAP_MANIFEST_KEYS[k]], true).then((tex) => {
+        if (disposed || !tex) return;
+        lightmaps[k] = tex;
+        updateLightingState();
+        scheduleFrame();
+      }),
+    );
+    if (!hasCurtainClosedLm) {
+      tasks.push(
+        loadTex(manifest.room_noon_closed_lm, true).then((tex) => {
+          if (disposed || !tex) return;
+          hasCurtainClosedLm = true;
+          uCurtainClosedLm.value = tex;
+          updateLightingState();
+          scheduleFrame();
+        }),
       );
-    });
+    }
+    void Promise.all(tasks);
   };
 
-  const loadLocalColorTex = (
-    url: string,
-    repeatX: number,
-    repeatY: number,
-  ): Promise<THREE.Texture | null> =>
-    new Promise((resolve) => {
-      texLoader.load(
-        url,
-        (tex) => {
-          tex.flipY = true;
-          tex.channel = 0;
-          tex.colorSpace = THREE.SRGBColorSpace;
-          tex.wrapS = THREE.RepeatWrapping;
-          tex.wrapT = THREE.RepeatWrapping;
-          tex.repeat.set(repeatX, repeatY);
-          tex.anisotropy = isMobile ? 2 : 4;
-          tex.needsUpdate = true;
-          disposableTextures.push(tex);
-          resolve(tex);
-        },
-        undefined,
-        () => resolve(null),
-      );
-    });
-
-  const dracoLoader = new DRACOLoader();
-  dracoLoader.setDecoderPath('/room/draco/');
-  const gltfLoader = new GLTFLoader();
-  gltfLoader.setDRACOLoader(dracoLoader);
-  gltfLoader.setCrossOrigin('anonymous');
+  const scheduleRemainingLightmaps = () => {
+    if (remainingLightmapsStarted || disposed) return;
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      w.requestIdleCallback(() => loadRemainingLightmaps(), { timeout: 2200 });
+    } else {
+      window.setTimeout(() => loadRemainingLightmaps(), 320);
+    }
+  };
 
   const loadAssets = async () => {
-    const glbUrl = resolveRoomAssetUrl(manifest.study_room || manifest.study_room_v2);
-    if (!glbUrl) {
+    if (!glbPromise) {
       onError?.(new Error('Missing study_room URL in assets.json'));
       return;
     }
@@ -813,39 +942,27 @@ export function createStandaloneStudyRoom(
       const [
         gltf,
         aoTex,
-        dawnLm,
-        noonLm,
-        duskLm,
-        nightLm,
-        closedLm,
+        initialLms,
         goboTex,
         plasterWebp,
         oakWebp,
         curtainWebp,
         stoneWebp,
       ] = await Promise.all([
-        gltfLoader.loadAsync(glbUrl),
-        loadTex(manifest.room_ao, false),
-        loadTex(manifest.room_dawn_lm, true),
-        loadTex(manifest.room_noon_lm, true),
-        loadTex(manifest.room_dusk_lm, true),
-        loadTex(manifest.room_night_lm, true),
-        loadTex(manifest.room_noon_closed_lm, true),
-        loadTex(manifest.window_gobo, false),
-        loadLocalColorTex('/room/tex/plaster.webp', 2.5, 2.5),
-        loadLocalColorTex('/room/tex/oak.webp', 3.0, 3.0),
-        loadLocalColorTex('/room/tex/curtain.webp', 2.0, 2.0),
-        loadLocalColorTex('/room/tex/stone.webp', 2.0, 2.0),
+        glbPromise,
+        aoPromise,
+        Promise.all(initialLmPromises),
+        goboPromise,
+        plasterWebpPromise,
+        oakWebpPromise,
+        curtainWebpPromise,
+        stoneWebpPromise,
       ]);
 
       if (disposed) {
         [
           aoTex,
-          dawnLm,
-          noonLm,
-          duskLm,
-          nightLm,
-          closedLm,
+          ...initialLms.map(([, t]) => t),
           goboTex,
           plasterWebp,
           oakWebp,
@@ -870,11 +987,11 @@ export function createStandaloneStudyRoom(
         return;
       }
 
-      if (dawnLm) lightmaps.dawn = dawnLm;
-      if (noonLm) lightmaps.noon = noonLm;
-      if (duskLm) lightmaps.dusk = duskLm;
-      if (nightLm) lightmaps.night = nightLm;
-      hasCurtainClosedLm = Boolean(closedLm);
+      onProgress?.(0.76, '解码当前时段光照贴图');
+
+      for (const [k, tex] of initialLms) {
+        if (tex) lightmaps[k] = tex;
+      }
 
       if (goboTex) {
         goboTex.flipY = true;
@@ -884,10 +1001,17 @@ export function createStandaloneStudyRoom(
         windowSpotLight.map = goboTex;
       }
 
-      const fallbackLm = noonLm ?? dawnLm ?? duskLm ?? nightLm ?? null;
+      const fallbackLm =
+        lightmaps[initialBlend.primary] ??
+        lightmaps[initialBlend.secondary] ??
+        lightmaps.noon ??
+        lightmaps.dawn ??
+        lightmaps.dusk ??
+        lightmaps.night ??
+        null;
       uLightmapA.value = fallbackLm;
       uLightmapB.value = fallbackLm;
-      uCurtainClosedLm.value = closedLm ?? fallbackLm;
+      uCurtainClosedLm.value = fallbackLm;
 
       const windowSkyMat = new THREE.ShaderMaterial({
         vertexShader: windowSkyVert,
@@ -958,17 +1082,18 @@ export function createStandaloneStudyRoom(
 
           if (name === 'Mat_Floor') {
             mat.color.set('#ffffff');
-            mat.map = oakWebp ?? floorTex.map.texture;
+            mat.map = oakWebp ?? getFallbackFloorMap();
             const rep = oakWebp ? 3.0 : 1.6;
-            floorTex.roughnessMap.repeat.set(rep, rep);
-            mat.roughnessMap = floorTex.roughnessMap;
-            mat.bumpMap = floorTex.roughnessMap;
+            floorRoughnessMap.repeat.set(rep, rep);
+            mat.roughnessMap = floorRoughnessMap;
+            mat.bumpMap = floorRoughnessMap;
             mat.bumpScale = 0.004;
             mat.roughness = 1.0;
           } else if (name === 'Mat_WallInner') {
             mat.color.set('#ffffff');
-            mat.map = plasterWebp ?? plasterTex.texture;
-            mat.bumpMap = plasterWebp ?? plasterTex.texture;
+            const wallTex = plasterWebp ?? getFallbackPlasterTex();
+            mat.map = wallTex;
+            mat.bumpMap = wallTex;
             mat.bumpScale = plasterWebp ? 0.002 : 0.003;
             mat.roughness = 0.86;
           } else if (name === 'Mat_Curtain') {
@@ -1149,16 +1274,9 @@ export function createStandaloneStudyRoom(
         if (hotspotId) {
           mesh.userData.hotspotId = hotspotId;
           hotspotPickMeshes.push(mesh);
-          const edgesGeo = new THREE.EdgesGeometry(mesh.geometry, 30);
-          extraGeos.push(edgesGeo);
-          const edgeLine = new THREE.LineSegments(edgesGeo, getEdgeMaterial(hotspotId));
-          edgeLine.raycast = () => {};
-          edgeLine.visible = false;
-          edgeLine.renderOrder = 3;
-          mesh.add(edgeLine);
-          const list = edgeLinesByHotspot.get(hotspotId) ?? [];
-          list.push(edgeLine);
-          edgeLinesByHotspot.set(hotspotId, list);
+          const list = hotspotMeshesById.get(hotspotId) ?? [];
+          list.push(mesh);
+          hotspotMeshesById.set(hotspotId, list);
         } else if (mesh.name.startsWith('Arch_Room') || mesh.name.startsWith('Arch_Bookcase')) {
           opaqueRoomMeshes.push(mesh);
         }
@@ -1168,6 +1286,8 @@ export function createStandaloneStudyRoom(
       updateWallClockHands();
       updateLightingState(true);
       scene.add(glbRoot);
+
+      onProgress?.(0.86, '编译三维着色器管线');
 
       // Guard compileAsync with a 3s timeout so quirky mobile WebGL drivers never stall entry
       await Promise.race([
@@ -1179,6 +1299,7 @@ export function createStandaloneStudyRoom(
       ]);
 
       if (!disposed) {
+        onProgress?.(0.95, '准备首帧画面');
         glbReady = true;
         shaftGroup.visible = true;
         scheduleFrame();
@@ -1516,6 +1637,7 @@ export function createStandaloneStudyRoom(
     }
     if (hit.furnitureId) {
       hoveredFurniture = hit.furnitureId;
+      ensureHotspotEdges(hit.furnitureId);
       const meta = STUDY_HOTSPOTS[hit.furnitureId];
       canvas.style.cursor = 'pointer';
       onHover?.(
@@ -1565,6 +1687,7 @@ export function createStandaloneStudyRoom(
     if (hit.isCurtain) {
       clearHover();
       curtainTarget = curtainTarget > 0.5 ? 0 : 1;
+      loadRemainingLightmaps();
       updateLightingState();
       scheduleFrame();
       return;
@@ -1823,6 +1946,7 @@ export function createStandaloneStudyRoom(
     if (!firstFrameSent && glbReady) {
       firstFrameSent = true;
       onFirstFrame?.();
+      scheduleRemainingLightmaps();
     }
 
     if (needsMore && !modalOpen && !document.hidden) {
@@ -1863,6 +1987,7 @@ export function createStandaloneStudyRoom(
       diveIntoScope(onDone);
     },
     setHour(nextRaw) {
+      loadRemainingLightmaps();
       const next = normalizeHour(nextRaw);
       if (Math.abs(next - hour) < 1e-4) return;
       const prevNight = isNightHour(hour);
