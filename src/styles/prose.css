@@ -10,7 +10,9 @@
   color: var(--fg);
 }
 
-.prose > * + * { margin-top: 1.35em; }
+.prose > * + * {
+  margin-top: 1.35em;
+}
 
 /* 关于页正文保留自己的一级标题，文章页的一级标题已被加载器剥掉 */
 .prose h1 {
@@ -40,8 +42,14 @@
   font-size: 1.5rem;
 }
 
-.prose h3 { margin-top: 2.25rem; font-size: 1.1875rem; }
-.prose h4 { margin-top: 1.75rem; font-size: 1.0625rem; }
+.prose h3 {
+  margin-top: 2.25rem;
+  font-size: 1.1875rem;
+}
+.prose h4 {
+  margin-top: 1.75rem;
+  font-size: 1.0625rem;
+}
 
 /* 标题锚点：hover 时才出现的朱红 § */
 .prose :is(h2, h3, h4) > a.anchor {
@@ -53,9 +61,13 @@
   transition: opacity var(--dur-1) var(--ease-out);
 }
 
-.prose :is(h2, h3, h4):hover > a.anchor { opacity: 1; }
+.prose :is(h2, h3, h4):hover > a.anchor {
+  opacity: 1;
+}
 
-.prose p { margin-block: 0; }
+.prose p {
+  margin-block: 0;
+}
 
 .prose a:not(.anchor) {
   color: var(--fg);
@@ -63,13 +75,24 @@
   transition: background var(--dur-1) var(--ease-out);
 }
 
-.prose a:not(.anchor):hover { background: var(--accent-wash); color: var(--accent); }
+.prose a:not(.anchor):hover {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
 
-.prose strong { font-weight: 600; }
+.prose strong {
+  font-weight: 600;
+}
 
-.prose :is(ul, ol) { padding-left: 1.35em; }
-.prose li + li { margin-top: 0.4em; }
-.prose li::marker { color: var(--fg-faint); }
+.prose :is(ul, ol) {
+  padding-left: 1.35em;
+}
+.prose li + li {
+  margin-top: 0.4em;
+}
+.prose li::marker {
+  color: var(--fg-faint);
+}
 
 /* 引用：左侧一根朱红细线，不加背景块 */
 .prose blockquote {
@@ -80,8 +103,12 @@
   font-style: normal;
 }
 
-.prose blockquote p { margin: 0; }
-.prose blockquote > * + * { margin-top: 0.75em; }
+.prose blockquote p {
+  margin: 0;
+}
+.prose blockquote > * + * {
+  margin-top: 0.75em;
+}
 
 .prose hr {
   border: 0;
@@ -126,9 +153,13 @@
 }
 
 /* 包在链接里的图点了是跳转，不放大 */
-.prose a img { cursor: pointer; }
+.prose a img {
+  cursor: pointer;
+}
 
-.prose figure { margin: 2rem 0; }
+.prose figure {
+  margin: 2rem 0;
+}
 
 .prose figcaption {
   margin-top: 0.65rem;
@@ -223,7 +254,7 @@
 
 /* 居中只在画成图之后生效。没画之前它还是一段源码，
    居中的源码比左对齐的更难读，也更像出了错 */
-.prose pre.mermaid[data-ready='1'] {
+.prose pre.mermaid[data-ready="1"] {
   padding: 1.5rem 1.25rem;
   min-height: 0;
   text-align: center;
@@ -236,14 +267,14 @@
 }
 
 /* 和图片同一条规矩：再高的图也不超过屏幕的七成，缩小之后点开看大图 */
-.prose pre.mermaid[data-ready='1'] svg {
+.prose pre.mermaid[data-ready="1"] svg {
   max-height: 70vh;
   width: auto;
   cursor: zoom-in;
 }
 
 /* 语法写错时脚本会把源码放回来，此时按普通代码块显示并标红边 */
-.prose pre.mermaid[data-ready='error'] {
+.prose pre.mermaid[data-ready="error"] {
   text-align: left;
   border-color: var(--accent);
   color: var(--fg);
@@ -297,14 +328,25 @@
   letter-spacing: 0.08em;
   cursor: pointer;
   opacity: 0;
-  transition: opacity var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out);
+  transition:
+    opacity var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out),
+    border-color var(--dur-1) var(--ease-out);
 }
 
 .code-block:hover .code-block__copy,
-.code-block__copy:focus-visible { opacity: 1; }
+.code-block__copy:focus-visible {
+  opacity: 1;
+}
 
-.code-block__copy:hover { color: var(--accent); border-color: var(--accent); }
-.code-block__copy[data-copied="1"] { color: var(--accent); border-color: var(--accent); }
+.code-block__copy:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.code-block__copy[data-copied="1"] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
 
 .code-block__lang {
   position: absolute;
@@ -319,7 +361,9 @@
   transition: opacity var(--dur-1) var(--ease-out);
 }
 
-.code-block:hover .code-block__lang { opacity: 0; }
+.code-block:hover .code-block__lang {
+  opacity: 0;
+}
 
 /* 展开全部 / 收起：只在触屏且内容真的被截断时出现。
    .code-block 没有内边距和边框，pre 的外边距会穿过它折叠，
@@ -343,13 +387,19 @@
   z-index: 1;
 }
 
-.code-block__more:active { color: var(--accent); }
+.code-block__more:active {
+  color: var(--accent);
+}
 
 /* 触屏没有 hover，复制按钮再藏起来就等于不存在了。
    两者都钉在右上角，所以显示按钮的同时把语言标签收掉 */
 @media (hover: none) {
-  .code-block__copy { opacity: 1; }
-  .code-block__lang { display: none; }
+  .code-block__copy {
+    opacity: 1;
+  }
+  .code-block__lang {
+    display: none;
+  }
 
   /* 关键：触屏下代码块不再竖向滚动。
      有内部竖滚就会吃掉手指的上下滑动，读者想滚页面却滚了代码块。
@@ -370,16 +420,18 @@
 
   /* 展开条是绝对定位浮在 pre 上的，正文必须多留出一条的高度，
      不然最后一两行代码会被它盖住 */
-  .code-block[data-expanded='1'] pre {
+  .code-block[data-expanded="1"] pre {
     max-height: none;
     padding-bottom: calc(1.15rem + var(--more-h));
   }
 
-  .code-block[data-clipped='1'] .code-block__more { display: block; }
+  .code-block[data-clipped="1"] .code-block__more {
+    display: block;
+  }
 
   /* 截断处压一层渐隐，提示下面还有内容 */
-  .code-block[data-clipped='1']:not([data-expanded='1'])::after {
-    content: '';
+  .code-block[data-clipped="1"]:not([data-expanded="1"])::after {
+    content: "";
     position: absolute;
     left: 1px;
     right: 1px;
@@ -417,4 +469,6 @@
   white-space: nowrap;
 }
 
-.prose tbody tr:hover { background: var(--accent-wash); }
+.prose tbody tr:hover {
+  background: var(--accent-wash);
+}

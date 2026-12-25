@@ -1,29 +1,16 @@
 ---
 import '@features/door/door.css';
+import { AZIMUTH_LABELS, DOOR_STAR_NODES } from '@shared/cosmos/nodes';
 // 门户页：站在绕黑洞公转的空间站观景甲板上望向黑洞。按住拖动可以 360° 看，一拖动镜头就慢慢退出
 // 空间站、变成绕黑洞的自由视角（可以一直转到正上方俯视）；双击回到甲板。
 // 点黑洞（或引线上的文字）俯冲进去，落到思维导图首页；五个分类各是一个绕黑洞运行的探测器，点了直接去那个分类。
 // 每个会话第一次打开首页时会被送到这里（判断写在 BaseLayout 的首帧脚本里）
-import { site, branches } from '../config/site';
-import {
-  getPublished,
-  formatDate,
-  entryCover,
-  thumbUrl,
-  type ContentKind,
-} from '../lib/content';
-import { AZIMUTH_LABELS, DOOR_STAR_NODES } from '@shared/cosmos/starmap';
+import { branches, site } from '../config/site';
 import { SCALE_TICKS } from '../door/constants';
+import { type ContentKind, entryCover, formatDate, getPublished, thumbUrl } from '../lib/content';
 import '../styles/warp.css';
 
-// 五个探测器的信标色与轨道遥测参数（与 scene.ts 的 PROBE_ORBITS / PROBE_BEACONS 严格对应）
-const probeMeta: Record<string, { tint: string; orbit: string }> = {
-  project: { tint: '#ffc070', orbit: '13 Rs · e 0.12' },
-  tool: { tint: '#8fd4ff', orbit: '18 Rs · e 0.08' },
-  explore: { tint: '#c8a0ff', orbit: '24 Rs · e 0.16' },
-  daily: { tint: '#9fe6b0', orbit: '30 Rs · e 0.10' },
-  xiaomeng: { tint: '#ffa6c9', orbit: '37 Rs · e 0.18' },
-};
+import { probeMeta } from '../door/probes';
 
 // 终端屏幕：点探测器后镜头飞过去停靠，屏幕上是这个分类此刻的样子。
 // 内容在构建时取，和分类页本身同一份数据——站点只在推送时构建，所以它和真实页面一样「实时」。
@@ -74,7 +61,7 @@ const bootBgStars = Array.from({ length: 128 }, (_, i) => {
     y = y < 450 ? y - 190 : y + 190;
   }
   const mag = bootRng();
-  const r = Number((0.6 + Math.pow(mag, 2.2) * 1.15).toFixed(2));
+  const r = Number((0.6 + mag ** 2.2 * 1.15).toFixed(2));
   const o = Number((0.2 + mag * 0.56).toFixed(2));
   const c = bootSpectra[Math.floor(bootRng() * bootSpectra.length)];
   return { x: Math.round(x), y: Math.round(Math.min(Math.max(y, 24), 876)), r, o, c };
@@ -146,7 +133,18 @@ const bootConstellations: BootConstellation[] = [
       { x: 356, y: 204, r: 1.8 },
       { x: 350, y: 252, r: 2.1, bayer: 'β', c: '#b9deff' },
     ],
-    lines: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 0], [0, 5], [5, 4], [2, 6], [6, 7], [7, 3]],
+    lines: [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [3, 4],
+      [4, 0],
+      [0, 5],
+      [5, 4],
+      [2, 6],
+      [6, 7],
+      [7, 3],
+    ],
   },
   {
     name: 'CYGNUS · 天鹅',
@@ -159,7 +157,12 @@ const bootConstellations: BootConstellation[] = [
       { x: 138, y: 466, r: 1.9 },
       { x: 344, y: 396, r: 2.0 },
     ],
-    lines: [[0, 1], [1, 2], [3, 1], [1, 4]],
+    lines: [
+      [0, 1],
+      [1, 2],
+      [3, 1],
+      [1, 4],
+    ],
   },
   {
     name: 'SCORPIUS · 天蝎',
@@ -175,7 +178,15 @@ const bootConstellations: BootConstellation[] = [
       { x: 390, y: 754, r: 1.9 },
       { x: 408, y: 716, r: 2.2, bayer: 'λ', c: '#b9deff' },
     ],
-    lines: [[0, 3], [1, 3], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7]],
+    lines: [
+      [0, 3],
+      [1, 3],
+      [2, 3],
+      [3, 4],
+      [4, 5],
+      [5, 6],
+      [6, 7],
+    ],
   },
   {
     name: 'CENTAURUS · 半人马',
@@ -188,7 +199,12 @@ const bootConstellations: BootConstellation[] = [
       { x: 624, y: 796, r: 2.8, bayer: 'α', ring: true, c: '#ffd59e' },
       { x: 486, y: 794, r: 1.8 },
     ],
-    lines: [[0, 1], [1, 2], [2, 3], [0, 4]],
+    lines: [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [0, 4],
+    ],
   },
   {
     name: 'CASSIOPEIA · 仙后',
@@ -201,7 +217,12 @@ const bootConstellations: BootConstellation[] = [
       { x: 1378, y: 226, r: 2.0 },
       { x: 1434, y: 158, r: 2.1 },
     ],
-    lines: [[0, 1], [1, 2], [2, 3], [3, 4]],
+    lines: [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [3, 4],
+    ],
   },
   {
     name: 'LYRA · 天琴',
@@ -214,7 +235,13 @@ const bootConstellations: BootConstellation[] = [
       { x: 1236, y: 396, r: 1.9 },
       { x: 1196, y: 408, r: 2.0 },
     ],
-    lines: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 1]],
+    lines: [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [3, 4],
+      [4, 1],
+    ],
   },
   {
     name: 'AQUILA · 天鹰',
@@ -228,7 +255,13 @@ const bootConstellations: BootConstellation[] = [
       { x: 1484, y: 472, r: 1.9 },
       { x: 1380, y: 512, r: 1.8 },
     ],
-    lines: [[1, 0], [0, 2], [3, 0], [0, 4], [2, 5]],
+    lines: [
+      [1, 0],
+      [0, 2],
+      [3, 0],
+      [0, 4],
+      [2, 5],
+    ],
   },
   {
     name: 'ORION · 猎户',
@@ -243,18 +276,72 @@ const bootConstellations: BootConstellation[] = [
       { x: 1244, y: 780, r: 1.9 },
       { x: 1382, y: 772, r: 2.9, bayer: 'β', ring: true, c: '#b9deff' },
     ],
-    lines: [[0, 1], [0, 2], [1, 4], [2, 3], [3, 4], [2, 5], [4, 6], [5, 6]],
+    lines: [
+      [0, 1],
+      [0, 2],
+      [1, 4],
+      [2, 3],
+      [3, 4],
+      [2, 5],
+      [4, 6],
+      [5, 6],
+    ],
   },
 ];
 
 // 中心同心正交星盘（Planisphere）：5 颗站点分类轨道信标，按顺时针校准弧依次扫过点亮
 const bootOrbitRingRadii = [82, 108, 134];
 const bootOrbits = [
-  { deg: 42, r: 82, label: '01 · PROJECT', tint: probeMeta.project.tint, threshold: 0.12, anchor: 'start', dx: 11, dy: -8 },
-  { deg: 116, r: 108, label: '02 · TOOL', tint: probeMeta.tool.tint, threshold: 0.32, anchor: 'start', dx: 11, dy: 4 },
-  { deg: 198, r: 134, label: '03 · EXPLORE', tint: probeMeta.explore.tint, threshold: 0.55, anchor: 'end', dx: -11, dy: 9 },
-  { deg: 262, r: 108, label: '04 · DAILY', tint: probeMeta.daily.tint, threshold: 0.73, anchor: 'end', dx: -11, dy: 3 },
-  { deg: 318, r: 82, label: '05 · XIAOMENG', tint: probeMeta.xiaomeng.tint, threshold: 0.88, anchor: 'end', dx: -11, dy: -8 },
+  {
+    deg: 42,
+    r: 82,
+    label: '01 · PROJECT',
+    tint: probeMeta.project.tint,
+    threshold: 0.12,
+    anchor: 'start',
+    dx: 11,
+    dy: -8,
+  },
+  {
+    deg: 116,
+    r: 108,
+    label: '02 · TOOL',
+    tint: probeMeta.tool.tint,
+    threshold: 0.32,
+    anchor: 'start',
+    dx: 11,
+    dy: 4,
+  },
+  {
+    deg: 198,
+    r: 134,
+    label: '03 · EXPLORE',
+    tint: probeMeta.explore.tint,
+    threshold: 0.55,
+    anchor: 'end',
+    dx: -11,
+    dy: 9,
+  },
+  {
+    deg: 262,
+    r: 108,
+    label: '04 · DAILY',
+    tint: probeMeta.daily.tint,
+    threshold: 0.73,
+    anchor: 'end',
+    dx: -11,
+    dy: 3,
+  },
+  {
+    deg: 318,
+    r: 82,
+    label: '05 · XIAOMENG',
+    tint: probeMeta.xiaomeng.tint,
+    threshold: 0.88,
+    anchor: 'end',
+    dx: -11,
+    dy: -8,
+  },
 ].map((item) => {
   const rad = ((item.deg - 90) * Math.PI) / 180;
   const cos = Math.cos(rad);
@@ -288,7 +375,7 @@ const warpStars = Array.from({ length: 185 }, (_, i) => {
     y = y < 450 ? 450 - 72 - warpRng() * 80 : 450 + 72 + warpRng() * 80;
   }
   const mag = warpRng();
-  const r = Number((0.55 + Math.pow(mag, 2.3) * 1.2).toFixed(2));
+  const r = Number((0.55 + mag ** 2.3 * 1.2).toFixed(2));
   const o = Number((0.22 + mag * 0.62).toFixed(2));
   const c = bootSpectra[Math.floor(warpRng() * bootSpectra.length)];
   return { x: Math.round(x), y: Math.round(Math.min(Math.max(y, 18), 882)), r, o, c };

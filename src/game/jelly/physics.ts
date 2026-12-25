@@ -666,7 +666,8 @@ function shareOf(a: Blob, b: Blob): number {
     if (other.cy >= held.cy - held.r * 0.5) return aHeld ? 1 : 0;
   }
   // 堆叠加重只在井里：托盘是一排，加了的话甩出去落在别人身上的会被托住、坐在上面不下来
-  const e = a.zone === 'well' ? Math.max(-STACK_MAX, Math.min(STACK_MAX, (a.cy - b.cy) * STACK)) : 0;
+  const e =
+    a.zone === 'well' ? Math.max(-STACK_MAX, Math.min(STACK_MAX, (a.cy - b.cy) * STACK)) : 0;
   const wa = a.invMass * Math.exp(-e);
   return wa / (wa + b.invMass);
 }
@@ -826,8 +827,18 @@ function integrate(world: World, dt: number) {
         const uy = dy / dlen;
         // 沿拉的方向：质心到托盘框的距离，减去身体本身的半径，再留 POD_GAP，就是突起能伸的空间。
         // 按半径估身体边缘，不量当前形状：量当前形状的话，伸出去的突起会反过来改变量出来的边缘，一伸一缩地振荡
-        const toX = ux > 1e-6 ? (bounds.trayR - b.cx) / ux : ux < -1e-6 ? (bounds.trayL - b.cx) / ux : Infinity;
-        const toY = uy > 1e-6 ? (bounds.trayBottom - b.cy) / uy : uy < -1e-6 ? (bounds.trayTop - b.cy) / uy : Infinity;
+        const toX =
+          ux > 1e-6
+            ? (bounds.trayR - b.cx) / ux
+            : ux < -1e-6
+              ? (bounds.trayL - b.cx) / ux
+              : Infinity;
+        const toY =
+          uy > 1e-6
+            ? (bounds.trayBottom - b.cy) / uy
+            : uy < -1e-6
+              ? (bounds.trayTop - b.cy) / uy
+              : Infinity;
         const room = Math.max(0, Math.min(toX, toY) - b.r - POD_GAP);
         const target = Math.min(b.r * POD_MAX, room) * (1 - Math.exp(-dlen / POD_EASE));
         b.sx = ux;
@@ -1004,7 +1015,8 @@ export function step(world: World, dt: number) {
       b.hop -= dt;
       const [vx, vy] = velocity(b, dt);
       // 落到东西上、慢下来才算停稳（只看速度的话，抛物线最高点速度也很小，会在半空就算停了）
-      if (b.hop < HOP_TIME - 0.1 && b.contact > 0 && vx * vx + vy * vy < HOP_SETTLE * HOP_SETTLE) b.hop = 0;
+      if (b.hop < HOP_TIME - 0.1 && b.contact > 0 && vx * vx + vy * vy < HOP_SETTLE * HOP_SETTLE)
+        b.hop = 0;
     }
     const wobble = b.zone === 'tray' ? WOBBLE_TRAY : WOBBLE_WELL;
     const settling = Math.abs(wobble - b.wobble) > 1e-4;
@@ -1016,7 +1028,8 @@ export function step(world: World, dt: number) {
     }
     if (b.zone === 'tray' || settling || growing) restShape(b);
     if (b.entering) {
-      const inside = b.entering < 0 ? b.cx - b.bound > world.bounds.trayL : b.cx + b.bound < world.bounds.trayR;
+      const inside =
+        b.entering < 0 ? b.cx - b.bound > world.bounds.trayL : b.cx + b.bound < world.bounds.trayR;
       if (inside) b.entering = 0;
     }
   }

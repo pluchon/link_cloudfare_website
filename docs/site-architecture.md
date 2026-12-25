@@ -4,16 +4,16 @@
 
 ## 5. 独立 3D 书房首页（`/`）
 
-- **空间与建模管线**：中世纪学者风封闭式阁楼书房（斜屋顶 + 观星老虎窗 + 拱形主窗 + 西墙五格书柜 + 复古电视机 + 地板休闲阅读角 + 东墙实时走时挂钟与画廊），采用本机 Blender 5.3 无头模块化管线 `scripts/room-blender/room_pkg/`（`architecture` / `furniture` / `scholar_corner` / `rest_nook` / `ceiling_decor` / `materials` / `baking` / `utils`）构建并同步导出 `.blend` 与 Draco 压缩 `study-room.glb`（约 1.09 MB，本地解码器 `public/room/draco/`）及 2048 Contact AO + 5 套 OIDN 降噪光照贴图（黎明/正午/拉帘正午/黄昏/夜晚），经 `upload.py` 上传 OSS 写入 `src/room/assets.json`；本地 `astro dev` 经 `devRoomAssetsPlugin` 直出 `scripts/room-blender/out/` 避免局域网联调被 OSS 防盗链拦截。
+- **空间与建模管线**：中世纪学者风封闭式阁楼书房（斜屋顶 + 观星老虎窗 + 拱形主窗 + 西墙五格书柜 + 复古电视机 + 地板休闲阅读角 + 东墙实时走时挂钟与画廊），采用本机 Blender 5.3 无头模块化管线 `scripts/room-blender/room_pkg/`（`architecture` / `furniture` / `scholar_corner` / `rest_nook` / `ceiling_decor` / `materials` / `baking` / `utils`）构建并同步导出 `.blend` 与 Draco 压缩 `study-room.glb`（约 1.09 MB，本地解码器 `public/room/draco/`）及 2048 Contact AO（发布 WebP 缩至 1024） + 5 套 OIDN 降噪光照贴图（黎明/正午/拉帘正午/黄昏/夜晚），经 `upload.py` 上传 OSS 写入 `src/room/assets.json`；本地 `astro dev` 经 `devRoomAssetsPlugin` 直出 `scripts/room-blender/out/` 避免局域网联调被 OSS 防盗链拦截。
 - **相机、交互与昼夜**：固定站位 360° 自由环视 + 脚下淡灰锚点，支持滚轮与移动端双指捏合调 FOV；悬停家具用 `EdgesGeometry` 勾勒 1px 轮廓；点击窗帘触发弹簧布料物理拉合与实时日光/拉帘光照图过渡；点击墙钟或底栏时钟图标打开原神风 `TimeDial` 星盘（固定尺寸卡片、双时针、多日 `+ N日` 预留槽位、拖拽冻结主题、确认后平滑扫过昼夜与房间灯光）；点击望远镜分两段慢速飞入黄铜目镜（可摇镜看 3D 银河，夜晚可前往 `/door/`，白天置灰提示）；五格书柜 1:1 陈列文章精装书与可点击铭牌，展开 3D 纸质阅读册；电视机播放鹈鹕骑车开场选角画面。
-- **性能与移动端**：关闭角落点光源 6 面立方体投影与百余本内嵌书本实时投影；阴影按太阳角变化节流刷新；移动端 DPR 封顶 `1.25`、阴影减半且仅留主日光与台灯两路，并支持拖拽期动态降档兜底（统一在 `render()` 前 `setSize()` 防止清空缓冲黑闪）。
+- **性能与移动端**：关闭角落点光源 6 面立方体投影与百余本内嵌书本实时投影；阴影按太阳角变化节流刷新；窄屏按实物与铭牌范围取景。`static-culling.ts` 对大型静态网格按可见分区重排三角形索引，阴影和拾取保留完整模型。移动端 DPR 封顶 `1.25`、阴影减半且仅留主日光与台灯两路，并支持拖拽期动态降档兜底（统一在 `render()` 前 `setSize()` 防止清空缓冲黑闪）。
 
 ---
 
 ## 6. 门户页（`/door/`）与斯隆长城连续深空
 
-- **单场景多尺度融合**：基地黑洞（人马座 A*）与斯隆长城 5 系星图（`base` / `gallery` / `tags` / `about` / `game`，共享于 `src/shared/cosmos/starmap.ts`）位于同一 WebGL 深空场景，经右侧连续对数尺度滑尺（`6 Rs -> 1.4 Gly`）无停顿过渡。移动端滑尺热区 `>= 48px`、`touch-action: none` + `stopPropagation()` 防画布穿透、靠近游标原地免跳变抓取、`1:1` 触控杠杆与拖拽期实时刻度浮标。
-- **全程序黑洞与光学**：`src/shared/cosmos/shaders/hole.frag.glsl` 采用全屏光线步进，尾段使用 C¹ 连续 Schwarzschild 积分消除高碰撞参数外环接缝；`sky()` 保持单一调用点无分支混色；空间站/探测器/小行星经 `warp.ts` 顶点透镜对齐，灯光须启用 `layers.enable(IMAGE_LAYER)`；自适应像素比升档门槛 `>= 18ms` 且统一于下一帧 `render()` 前调整画布尺寸防闪黑；终端数据在构建期直写 HTML（禁 iframe）。
+- **单场景多尺度融合**：基地黑洞（人马座 A*）与斯隆长城 5 系星图（`base` / `gallery` / `tags` / `about` / `game`，节点定义位于 `src/shared/cosmos/nodes.ts`，星图渲染位于 `src/shared/cosmos/starmap.ts`，微缩图在 `src/features/door/mini-map.ts`）位于同一 WebGL 深空场景，经右侧连续对数尺度滑尺（`6 Rs -> 1.4 Gly`）无停顿过渡。移动端滑尺热区 `>= 48px`、`touch-action: none` + `stopPropagation()` 防画布穿透、靠近游标原地免跳变抓取、`1:1` 触控杠杆与拖拽期实时刻度浮标。
+- **全程序黑洞与光学**：`src/shared/cosmos/shaders/hole.frag.glsl` 采用全屏光线步进，尾段使用 C¹ 连续 Schwarzschild 积分消除高碰撞参数外环接缝；`sky()` 保持单一调用点无分支混色；空间站/探测器/小行星经 `warp.ts` 顶点透镜对齐，灯光须启用 `layers.enable(IMAGE_LAYER)`；与书房共用 `src/shared/utils/render-scale.ts`，连续两个 30 帧窗口平均帧间隔低于 18.5ms 且无拖动时逐步恢复清晰度，统一于下一帧 `render()` 前调整画布尺寸防闪黑；终端数据在构建期直写 HTML（禁 iframe）。
 
 ---
 

@@ -1,7 +1,11 @@
+import { resolveHotspotId } from '@features/study-room/hotspots';
+import { applyLightmap } from '@features/study-room/lightmap';
+import { loadRoomAssets } from '@features/study-room/load-assets';
+import curtainVertex from '@features/study-room/shaders/curtain.glsl?raw';
+import { createRoomCulling } from '@features/study-room/static-culling';
+import { RenderScale } from '@shared/utils/render-scale';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {
   getAtmosphereState,
   getLampIntensity,
@@ -17,7 +21,6 @@ import shaftVert from '../features/study-room/shaders/shaft.vert.glsl';
 import skylightFrag from '../features/study-room/shaders/skylight.frag.glsl';
 import windowSkyFrag from '../features/study-room/shaders/window-sky.frag.glsl';
 import windowSkyVert from '../features/study-room/shaders/window-sky.vert.glsl';
-import roomAssets from './assets.json';
 import { buildBookshelfBooks } from './books';
 import {
   type CameraPreset,
@@ -27,8 +30,9 @@ import {
   computeYawPitchFromTo,
   DEFAULT_FOV,
   DESK_BOOK_PRESET,
-  easeInOutCubic,
   EYE_POS,
+  easeInOutCubic,
+  fitShelf,
   HOTSPOT_PRESETS,
   MAX_FOV,
   MAX_PITCH,
@@ -134,52 +138,6 @@ function createGlowHaloTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-function resolveHotspotId(obj: THREE.Object3D, stopAt: THREE.Object3D | null): HotspotId | null {
-  let curr: THREE.Object3D | null = obj;
-  while (curr && curr !== stopAt) {
-    const n = curr.name || '';
-    if (n.startsWith('Hotspot_Shelf_Project') || n === 'Plate_Shelf_0') return 'shelf-project';
-    if (n.startsWith('Hotspot_Shelf_Tool') || n === 'Plate_Shelf_1') return 'shelf-tool';
-    if (n.startsWith('Hotspot_Shelf_Explore') || n === 'Plate_Shelf_2') return 'shelf-explore';
-    if (n.startsWith('Hotspot_Shelf_Daily') || n === 'Plate_Shelf_3') return 'shelf-daily';
-    if (n.startsWith('Hotspot_Shelf_Xiaomeng') || n === 'Plate_Shelf_4') return 'shelf-xiaomeng';
-    if (n.startsWith('Hotspot_TV_Game') || n.startsWith('Hotspot_Arcade') || n.startsWith('Screen_CRT')) {
-      return 'tv-game';
-    }
-    if (
-      n.startsWith('Hotspot_Cal_Notice') ||
-      n.startsWith('Hotspot_Calendar_Notice') ||
-      n.startsWith('Face_Calendar')
-    ) {
-      return 'calendar-notice';
-    }
-    if (
-      n.startsWith('Hotspot_Gallery_Wall') ||
-      n.startsWith('Hotspot_Gallery') ||
-      n.startsWith('Art_Gallery_') ||
-      n.startsWith('Mesh_GalleryFrame_')
-    ) {
-      return 'gallery-wall';
-    }
-    if (n.startsWith('Hotspot_Board_Tags') || n.startsWith('Hotspot_Ledger_Tags') || n.startsWith('Face_Cork')) {
-      return 'board-tags';
-    }
-    if (n.startsWith('Hotspot_Desk_About') || n.startsWith('Screen_Monitor')) return 'desk-about';
-    if (
-      n.startsWith('Hotspot_Scope') ||
-      n.startsWith('Hotspot_Telescope') ||
-      n.startsWith('Scope_ObjLens') ||
-      n === 'Mesh_SkylightGlass'
-    ) {
-      return 'scope-door';
-    }
-    if (n.startsWith('Hotspot_Clock') || n.startsWith('Wall_Clock_')) return 'clock-time';
-    if (n.startsWith('Hotspot_Lamp')) return 'lamp-toggle';
-    curr = curr.parent;
-  }
-  return null;
-}
-
 export function createStandaloneStudyRoom(
   options: StandaloneStudyRoomOptions,
 ): StandaloneStudyRoomController {
@@ -216,123 +174,27 @@ export function createStandaloneStudyRoom(
     isNightHour(hour) ? 'dark' : 'light',
   );
 
-  const OSS_ROOM_PREFIX = 'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_other/room/';
-  const resolveRoomAssetUrl = (url: string | undefined): string | undefined => {
-    if (!url) return url;
-    // In local `astro dev`, serve room GLB/lightmaps from local Blender output so LAN phone previews never hit OSS Referer/CORS rules
-    if (import.meta.env.DEV && url.startsWith(OSS_ROOM_PREFIX)) {
-      return `/__room_dev/${url.slice(OSS_ROOM_PREFIX.length)}`;
-    }
-    return url;
-  };
-
-  const isMobile =
-    window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768;
+  const isMobile = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768;
   canvas.style.touchAction = 'none';
 
   // ---- 前置网络与解码管线：与主线程 PMREM / Canvas / 书本初始化并行执行 ----
   let disposed = false;
-  const disposableTextures: THREE.Texture[] = [];
-  const manifest = roomAssets as Record<string, string>;
-  const texLoader = new THREE.TextureLoader();
-  texLoader.setCrossOrigin('anonymous');
-
-  const loadTex = (rawUrl: string | undefined, srgb: boolean): Promise<THREE.Texture | null> => {
-    const url = resolveRoomAssetUrl(rawUrl);
-    if (!url) return Promise.resolve(null);
-    return new Promise((resolve) => {
-      texLoader.load(
-        url,
-        (tex) => {
-          if (disposed) {
-            tex.dispose();
-            resolve(null);
-            return;
-          }
-          tex.flipY = false;
-          tex.channel = 1;
-          tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-          tex.needsUpdate = true;
-          disposableTextures.push(tex);
-          resolve(tex);
-        },
-        undefined,
-        () => resolve(null),
-      );
-    });
-  };
-
-  const loadLocalColorTex = (
-    url: string,
-    repeatX: number,
-    repeatY: number,
-  ): Promise<THREE.Texture | null> =>
-    new Promise((resolve) => {
-      texLoader.load(
-        url,
-        (tex) => {
-          if (disposed) {
-            tex.dispose();
-            resolve(null);
-            return;
-          }
-          tex.flipY = true;
-          tex.channel = 0;
-          tex.colorSpace = THREE.SRGBColorSpace;
-          tex.wrapS = THREE.RepeatWrapping;
-          tex.wrapT = THREE.RepeatWrapping;
-          tex.repeat.set(repeatX, repeatY);
-          tex.anisotropy = isMobile ? 2 : 4;
-          tex.needsUpdate = true;
-          disposableTextures.push(tex);
-          resolve(tex);
-        },
-        undefined,
-        () => resolve(null),
-      );
-    });
-
-  const LIGHTMAP_MANIFEST_KEYS: Record<LightmapKey, string> = {
-    dawn: 'room_dawn_lm',
-    noon: 'room_noon_lm',
-    dusk: 'room_dusk_lm',
-    night: 'room_night_lm',
-  };
-
-  const dracoLoader = new DRACOLoader();
-  dracoLoader.setDecoderPath('/room/draco/');
-  dracoLoader.preload();
-  const gltfLoader = new GLTFLoader();
-  gltfLoader.setDRACOLoader(dracoLoader);
-  gltfLoader.setCrossOrigin('anonymous');
-
-  const initialBlend = getLightmapBlend(hour);
-  const initialLmKeys = Array.from(new Set<LightmapKey>([initialBlend.primary, initialBlend.secondary]));
-  const glbUrl = resolveRoomAssetUrl(manifest.study_room || manifest.study_room_v2);
-
-  onProgress?.(0.1, '建立资源通道 · 预热 Draco 解码器');
-
-  const glbPromise = glbUrl
-    ? gltfLoader.loadAsync(glbUrl, (evt) => {
-        if (disposed) return;
-        if (evt.lengthComputable && evt.total > 0) {
-          const pct = Math.min(1, evt.loaded / evt.total);
-          onProgress?.(0.28 + pct * 0.42, '加载 3D 书房几何结构');
-        } else {
-          onProgress?.(0.45, '加载 3D 书房几何结构');
-        }
-      })
-    : null;
-  const aoPromise = loadTex(manifest.room_ao, false);
-  const initialLmPromises = initialLmKeys.map((k) =>
-    loadTex(manifest[LIGHTMAP_MANIFEST_KEYS[k]], true).then((tex) => [k, tex] as const),
-  );
-  const goboPromise = loadTex(manifest.window_gobo, false);
-  const plasterWebpPromise = loadLocalColorTex('/room/tex/plaster.webp', 2.5, 2.5);
-  const oakWebpPromise = loadLocalColorTex('/room/tex/oak.webp', 3.0, 3.0);
-  const curtainWebpPromise = loadLocalColorTex('/room/tex/curtain.webp', 2.0, 2.0);
-  const stoneWebpPromise = loadLocalColorTex('/room/tex/stone.webp', 2.0, 2.0);
-
+  const {
+    disposableTextures,
+    manifest,
+    loadTex,
+    LIGHTMAP_MANIFEST_KEYS,
+    dracoLoader,
+    glbPromise,
+    aoPromise,
+    initialBlend,
+    initialLmPromises,
+    goboPromise,
+    plasterWebpPromise,
+    oakWebpPromise,
+    curtainWebpPromise,
+    stoneWebpPromise,
+  } = loadRoomAssets(hour, isMobile, () => disposed, onProgress);
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: true,
@@ -374,7 +236,10 @@ export function createStandaloneStudyRoom(
   applyCameraPose();
 
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.06).texture;
+  const environment = new RoomEnvironment();
+  const envTarget = pmrem.fromScene(environment, 0.06);
+  environment.dispose();
+  const envTex = envTarget.texture;
   scene.environment = envTex;
   scene.environmentIntensity = isNightHour(hour) ? 0.02 : 0.12;
 
@@ -437,6 +302,7 @@ export function createStandaloneStudyRoom(
   floorLampLight.shadow.radius = 4;
   scene.add(floorLampLight, floorLampLight.target);
 
+  const daylightTint = new THREE.Color(0xffeed4);
   const shelfBounceLight = new THREE.PointLight('#ffbc6e', 0, 3.2, 2.0);
   shelfBounceLight.position.set(-2.35, 1.55, -0.9);
   scene.add(shelfBounceLight);
@@ -499,7 +365,7 @@ export function createStandaloneStudyRoom(
   const shaftGeo = new THREE.PlaneGeometry(1.75, 4.4);
   const shaftGroup = new THREE.Group();
   shaftGroup.visible = false;
-  shaftGroup.position.set(-1.65, 2.60, -3.48);
+  shaftGroup.position.set(-1.65, 2.6, -3.48);
   const shaftSpecs: Array<{ x: number; y: number; rotY: number; scaleX: number }> = [
     { x: -0.42, y: 0.08, rotY: -0.16, scaleX: 0.76 },
     { x: 0.0, y: 0.18, rotY: 0.0, scaleX: 0.96 },
@@ -708,9 +574,10 @@ export function createStandaloneStudyRoom(
   };
 
   const namedMats = new Map<string, THREE.MeshStandardMaterial[]>();
-  const bakedMats: THREE.MeshStandardMaterial[] = [];
-  const lampShadeMats: THREE.MeshStandardMaterial[] = [];
+  const bakedMats = new Set<THREE.MeshStandardMaterial>();
+  const lampShadeMats = new Set<THREE.MeshStandardMaterial>();
   let glbRoot: THREE.Object3D | null = null;
+  let updateCulling: ReturnType<typeof createRoomCulling> | undefined;
   let glbReady = false;
   let modalOpen = false;
   let enteringScope = false;
@@ -781,13 +648,15 @@ export function createStandaloneStudyRoom(
     const lampPower = getLampIntensity(hour, lampOverride);
     const baseLampNorm = Math.min(1, lampPower / 2.4);
     const lampNorm =
-      lampOverride === 'auto'
-        ? Math.max(baseLampNorm, curtainClosed * 0.38)
-        : baseLampNorm;
+      lampOverride === 'auto' ? Math.max(baseLampNorm, curtainClosed * 0.38) : baseLampNorm;
     deskLampLight.intensity = lampNorm * 6.8;
     deskLampFillLight.intensity = lampNorm * 1.4;
     floorLampLight.intensity = lampNorm * 7.6;
-    shelfBounceLight.intensity = lampNorm * 1.6;
+    // The dynamic book spines have no baked lightmap. Reuse the existing bounce
+    // light for diffuse daylight, leaving the night lamp and curtain in control.
+    const daylight = atmo.dayFactor * curtainWindowPass;
+    shelfBounceLight.color.set('#ffbc6e').lerp(daylightTint, daylight);
+    shelfBounceLight.intensity = lampNorm * 1.6 + daylight * 0.82;
     sconceEastLight.intensity = lampNorm * 1.75;
     sconceSouthLight.intensity = lampNorm * 1.75;
     lanternLight.intensity = lampNorm * 1.45;
@@ -813,7 +682,7 @@ export function createStandaloneStudyRoom(
 
     for (const bm of bakedMats) {
       bm.lightMapIntensity = atmo.lightMapIntensity;
-      bm.aoMapIntensity = 0.85;
+      bm.aoMapIntensity = 0.72;
     }
 
     // Only re-render shadow maps when sun angle shifts meaningfully or forced (never 60Hz during curtain swing)
@@ -939,25 +808,17 @@ export function createStandaloneStudyRoom(
     }
 
     try {
-      const [
-        gltf,
-        aoTex,
-        initialLms,
-        goboTex,
-        plasterWebp,
-        oakWebp,
-        curtainWebp,
-        stoneWebp,
-      ] = await Promise.all([
-        glbPromise,
-        aoPromise,
-        Promise.all(initialLmPromises),
-        goboPromise,
-        plasterWebpPromise,
-        oakWebpPromise,
-        curtainWebpPromise,
-        stoneWebpPromise,
-      ]);
+      const [gltf, aoTex, initialLms, goboTex, plasterWebp, oakWebp, curtainWebp, stoneWebp] =
+        await Promise.all([
+          glbPromise,
+          aoPromise,
+          Promise.all(initialLmPromises),
+          goboPromise,
+          plasterWebpPromise,
+          oakWebpPromise,
+          curtainWebpPromise,
+          stoneWebpPromise,
+        ]);
 
       if (disposed) {
         [
@@ -968,7 +829,9 @@ export function createStandaloneStudyRoom(
           oakWebp,
           curtainWebp,
           stoneWebp,
-        ].forEach((t) => t?.dispose());
+        ].forEach((t) => {
+          t?.dispose();
+        });
         gltf.scene.traverse((obj) => {
           if ((obj as THREE.Mesh).isMesh) {
             const m = obj as THREE.Mesh;
@@ -1026,6 +889,7 @@ export function createStandaloneStudyRoom(
       extraMats.push(windowSkyMat, skylightMat);
 
       glbRoot = gltf.scene;
+      if (isMobile) updateCulling = createRoomCulling(glbRoot);
       glbRoot.traverse((obj) => {
         if (!(obj as THREE.Mesh).isMesh) return;
         const mesh = obj as THREE.Mesh;
@@ -1075,8 +939,12 @@ export function createStandaloneStudyRoom(
             mat.envMapIntensity = 0.09;
           }
 
-          if (mesh.name === 'Mesh_LampShade' || mesh.name === 'FL_Shade' || name === 'Mat_LampShade') {
-            lampShadeMats.push(mat);
+          if (
+            mesh.name === 'Mesh_LampShade' ||
+            mesh.name === 'FL_Shade' ||
+            name === 'Mat_LampShade'
+          ) {
+            lampShadeMats.add(mat);
             mat.emissive.set('#ffcf87');
           }
 
@@ -1110,17 +978,7 @@ export function createStandaloneStudyRoom(
                 shader.uniforms.uCurtainPhase = uCurtainPhase;
                 shader.vertexShader =
                   'uniform float uCurtainVel;\nuniform float uCurtainSway;\nuniform float uCurtainScaleX;\nuniform float uCurtainClosed;\nuniform float uCurtainPhase;\n' +
-                  shader.vertexShader.replace(
-                    '#include <begin_vertex>',
-                    `#include <begin_vertex>
-                    float drop = clamp(-position.y / 2.22, 0.0, 1.0);
-                    float lead = clamp(abs(position.x) / 0.42, 0.0, 1.0);
-                    float dir = position.x >= 0.0 ? 1.0 : -1.0;
-                    transformed.x += -dir * (uCurtainVel * 0.095 + uCurtainSway * 0.055) * pow(drop, 1.35) * lead / max(uCurtainScaleX, 1.0);
-                    float motionAmp = clamp(abs(uCurtainVel) * 0.45 + abs(uCurtainSway) * 0.65, 0.0, 1.0);
-                    transformed.z *= mix(1.0, 0.68, uCurtainClosed * 0.85);
-                    transformed.z += sin(lead * 9.5 - drop * 4.2 + uCurtainPhase) * 0.028 * motionAmp * sin(drop * 3.14159) * (0.25 + 0.75 * lead);`,
-                  );
+                  shader.vertexShader.replace('#include <begin_vertex>', curtainVertex);
               };
               mat.customProgramCacheKey = () => 'study-curtain-cloth-v1';
             }
@@ -1128,7 +986,10 @@ export function createStandaloneStudyRoom(
             mat.color.set('#ffffff');
             mat.map = wallClockDialTex.texture;
             mat.roughness = 0.78;
-          } else if ((name === 'Mat_Stone' || name === 'Mat_ArchStone' || name === 'Mat_WallStone') && stoneWebp) {
+          } else if (
+            (name === 'Mat_Stone' || name === 'Mat_ArchStone' || name === 'Mat_WallStone') &&
+            stoneWebp
+          ) {
             mat.color.set('#ffffff');
             mat.map = stoneWebp;
           } else if (name === 'Mat_Rug') {
@@ -1182,26 +1043,11 @@ export function createStandaloneStudyRoom(
                 shader.uniforms.uLightmapMix = uLightmapMix;
                 shader.uniforms.uCurtainCloseMix = uCurtainCloseMix;
                 shader.uniforms.uCurtainDim = uCurtainDim;
-                shader.fragmentShader =
-                  'uniform sampler2D uLightmapA;\nuniform sampler2D uLightmapB;\nuniform sampler2D uCurtainClosedLm;\nuniform float uLightmapMix;\nuniform float uCurtainCloseMix;\nuniform float uCurtainDim;\n' +
-                  shader.fragmentShader.replace(
-                    '#include <lights_fragment_maps>',
-                    THREE.ShaderChunk.lights_fragment_maps.replace(
-                      'vec4 lightMapTexel = texture2D( lightMap, vLightMapUv );',
-                      `vec3 lmOpen = mix(
-                        texture2D( uLightmapA, vLightMapUv ).rgb,
-                        texture2D( uLightmapB, vLightMapUv ).rgb,
-                        uLightmapMix
-                      );
-                      vec3 lmClosed = texture2D( uCurtainClosedLm, vLightMapUv ).rgb;
-                      vec3 lmRgb = mix(lmOpen, lmClosed, uCurtainCloseMix);
-                      vec4 lightMapTexel = vec4(lmRgb * uCurtainDim, 1.0);`,
-                    ),
-                  );
+                shader.fragmentShader = applyLightmap(shader.fragmentShader);
               };
               mat.customProgramCacheKey = () => 'study-dual-lightmap-v4';
             }
-            bakedMats.push(mat);
+            bakedMats.add(mat);
           }
 
           mat.needsUpdate = true;
@@ -1209,7 +1055,8 @@ export function createStandaloneStudyRoom(
         });
         mesh.material = Array.isArray(mesh.material) ? nextMats : nextMats[0];
 
-        const firstMatName = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material)?.name || '';
+        const firstMatName =
+          (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material)?.name || '';
         const isGlassOrGlow =
           firstMatName === 'Mat_Glass' ||
           firstMatName === 'Mat_WarmGlow' ||
@@ -1241,7 +1088,7 @@ export function createStandaloneStudyRoom(
         if (mesh.name === 'Wall_Clock_MinuteHand') {
           mesh.geometry.computeBoundingBox();
           const box = mesh.geometry.boundingBox;
-          if (box && Math.abs(box.min.y + box.max.y) < 0.01) mesh.geometry.translate(0, 0.050, 0);
+          if (box && Math.abs(box.min.y + box.max.y) < 0.01) mesh.geometry.translate(0, 0.05, 0);
           wallClockMinuteHand = mesh;
           mesh.userData.hotspotId = 'clock-time' satisfies HotspotId;
           hotspotPickMeshes.push(mesh);
@@ -1373,8 +1220,7 @@ export function createStandaloneStudyRoom(
     const deltaPitch = goalPitch - pitch;
     const posDist = camera.position.distanceTo(endPos);
     const duration =
-      overrideDuration ??
-      computeTransitionDuration(deltaYaw, deltaPitch, posDist, reducedMotion);
+      overrideDuration ?? computeTransitionDuration(deltaYaw, deltaPitch, posDist, reducedMotion);
     onTransitionDone = onDone ?? null;
     transition = {
       startPos: camera.position.clone(),
@@ -1392,11 +1238,7 @@ export function createStandaloneStudyRoom(
     scheduleFrame();
   };
 
-  const glideToPreset = (
-    preset: CameraPreset,
-    overrideDuration?: number,
-    onDone?: () => void,
-  ) => {
+  const glideToPreset = (preset: CameraPreset, overrideDuration?: number, onDone?: () => void) => {
     const endPos = new THREE.Vector3(...preset.pos);
     const pose = computeYawPitchFromTo(endPos, new THREE.Vector3(...preset.target));
     glideToPose(endPos, pose.yaw, pose.pitch, preset.fov, overrideDuration, false, onDone);
@@ -1412,7 +1254,7 @@ export function createStandaloneStudyRoom(
     // Stage 1: turn smoothly toward the dormer window along the telescope sightline
     // Stage 2: slowly zoom & glide right up into the dormer pane, then reveal the eyepiece
     const approachPreset: CameraPreset = {
-      pos: [1.10, 1.88, 2.05],
+      pos: [1.1, 1.88, 2.05],
       target: [2.875, 4.38, 1.65],
       fov: 52,
     };
@@ -1441,7 +1283,7 @@ export function createStandaloneStudyRoom(
     currentFocus = 'overview';
     onFocusChange?.('overview', null);
     const retreatPreset: CameraPreset = {
-      pos: [1.10, 1.88, 2.05],
+      pos: [1.1, 1.88, 2.05],
       target: [2.875, 4.38, 1.65],
       fov: 52,
     };
@@ -1464,17 +1306,10 @@ export function createStandaloneStudyRoom(
     clearHover();
     const endPos = new THREE.Vector3(2.76, 4.44, 1.65);
     const pose = computeYawPitchFromTo(endPos, new THREE.Vector3(2.875, 4.44, 1.65));
-    glideToPose(
-      endPos,
-      pose.yaw,
-      pose.pitch,
-      16,
-      reducedMotion ? 160 : 700,
-      true,
-      onDone,
-    );
+    glideToPose(endPos, pose.yaw, pose.pitch, 16, reducedMotion ? 160 : 700, true, onDone);
   };
 
+  let autoFrameShelf = false;
   const focusTarget = (target: FocusTarget) => {
     if (books.getActiveBook()) {
       books.closeBook(reducedMotion);
@@ -1504,9 +1339,14 @@ export function createStandaloneStudyRoom(
     onFocusChange?.(target, STUDY_HOTSPOTS[target]);
     const presetForViewport =
       camera.aspect < 0.85
-        ? { ...entry.preset, fov: Math.min(getMaxFov(), entry.preset.fov + (0.85 - camera.aspect) * 18) }
+        ? {
+            ...entry.preset,
+            fov: Math.min(getMaxFov(), entry.preset.fov + (0.85 - camera.aspect) * 18),
+          }
         : entry.preset;
-    glideToPreset(presetForViewport);
+    const bounds = books.shelfFrames.get(target);
+    autoFrameShelf = Boolean(bounds);
+    glideToPreset(bounds ? fitShelf(entry.preset, bounds, camera.aspect) : presetForViewport);
   };
 
   const activePointers = new Map<number, { x: number; y: number }>();
@@ -1524,6 +1364,7 @@ export function createStandaloneStudyRoom(
     if (enteringScope || modalOpen) return;
     transition = null;
     onTransitionDone = null;
+    autoFrameShelf = false;
     activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     try {
       canvas.setPointerCapture(e.pointerId);
@@ -1681,7 +1522,8 @@ export function createStandaloneStudyRoom(
     const wasPinch = pinchConsumed;
     pinchConsumed = false;
     const tapSlop = e.pointerType === 'touch' ? 12 : 6;
-    if (!wasDragging || wasPinch || movedPx >= tapSlop || modalOpen || inScope || enteringScope) return;
+    if (!wasDragging || wasPinch || movedPx >= tapSlop || modalOpen || inScope || enteringScope)
+      return;
 
     const hit = pickAt(e.clientX, e.clientY);
     if (hit.isCurtain) {
@@ -1729,6 +1571,7 @@ export function createStandaloneStudyRoom(
   };
 
   const onWheel = (e: WheelEvent) => {
+    autoFrameShelf = false;
     if (modalOpen || inScope || enteringScope) return;
     e.preventDefault();
     const nextFov = THREE.MathUtils.clamp(targetFov + e.deltaY * 0.03, MIN_FOV, getMaxFov());
@@ -1765,8 +1608,28 @@ export function createStandaloneStudyRoom(
     activeDpr = Math.min(activeDpr, cap);
     renderer.setPixelRatio(activeDpr);
     renderer.setSize(w, h, false);
+    const oldAspect = camera.aspect;
     camera.aspect = w / h;
-    if (currentFocus === 'overview' && !transition && !inScope && !enteringScope && activePointers.size < 2) {
+    const bounds = books.shelfFrames.get(currentFocus);
+    if (
+      autoFrameShelf &&
+      bounds &&
+      currentFocus !== 'overview' &&
+      !books.getActiveBook() &&
+      Math.abs(oldAspect - camera.aspect) > 0.001
+    ) {
+      glideToPreset(
+        fitShelf(HOTSPOT_PRESETS[currentFocus].preset, bounds, camera.aspect),
+        reducedMotion ? 16 : 180,
+      );
+    }
+    if (
+      currentFocus === 'overview' &&
+      !transition &&
+      !inScope &&
+      !enteringScope &&
+      activePointers.size < 2
+    ) {
       const ovFov = getOverviewFov();
       camera.fov = ovFov;
       targetFov = ovFov;
@@ -1777,9 +1640,7 @@ export function createStandaloneStudyRoom(
   const resizeObserver = new ResizeObserver(handleResize);
   resizeObserver.observe(container);
 
-  let perfFrames = 0;
-  let perfSpent = 0;
-  let perfLongFrame = false;
+  const quality = new RenderScale();
   let pendingDpr: number | null = null;
 
   function tick(now: number) {
@@ -1922,25 +1783,15 @@ export function createStandaloneStudyRoom(
       renderer.setSize(container.clientWidth, container.clientHeight, false);
     }
 
+    updateCulling?.(camera);
     renderer.render(scene, camera);
 
-    // Lightweight adaptive DPR during active motion on mobile (queued before next render to prevent buffer clear flash)
-    if (isMobile && (pointerDown || transition || curtainMoving)) {
-      if (frameElapsed > 100) perfLongFrame = true;
-      perfSpent += frameElapsed;
-      if (++perfFrames >= 24) {
-        const avg = perfSpent / perfFrames;
-        if (!perfLongFrame && avg > 24 && activeDpr > 0.85) {
-          pendingDpr = Math.max(0.85, activeDpr - 0.12);
-        }
-        perfFrames = 0;
-        perfSpent = 0;
-        perfLongFrame = false;
-      }
-    } else {
-      perfFrames = 0;
-      perfSpent = 0;
-      perfLongFrame = false;
+    if (isMobile) {
+      const moving = Boolean(pointerDown || transition || curtainMoving);
+      pendingDpr = quality.sample('room', frameElapsed, activeDpr, 0.85, baseMaxDpr, moving);
+      // Idle frames are sparse; restore once the motion settles, without starting a render loop.
+      if (!needsMore && !moving && activeDpr < baseMaxDpr) pendingDpr = baseMaxDpr;
+      if (pendingDpr !== null && !needsMore && !modalOpen && !document.hidden) scheduleFrame();
     }
 
     if (!firstFrameSent && glbReady) {
@@ -2027,12 +1878,15 @@ export function createStandaloneStudyRoom(
             const m = obj as THREE.Mesh;
             m.geometry.dispose();
             const mats = Array.isArray(m.material) ? m.material : [m.material];
-            mats.forEach((mm) => mm.dispose());
+            for (const mm of mats) mm.dispose();
           }
         });
       }
       dracoLoader.dispose();
-      envTex.dispose();
+      windowSunDirLight.shadow.dispose();
+      deskLampLight.shadow.dispose();
+      floorLampLight.shadow.dispose();
+      envTarget.dispose();
       pmrem.dispose();
       renderer.dispose();
     },

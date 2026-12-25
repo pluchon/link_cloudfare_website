@@ -1,7 +1,4 @@
-import {
-  type PortalLoaderUI,
-  startPortalTransition,
-} from '@shared/transition/portal-loader';
+import { type PortalLoaderUI, startPortalTransition } from '@shared/transition/portal-loader';
 
 export type LoaderUI = PortalLoaderUI;
 

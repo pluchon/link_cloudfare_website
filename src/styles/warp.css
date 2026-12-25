@@ -9,20 +9,28 @@
 
 .warp__base,
 html[data-arrive]::after {
-  content: '';
+  content: "";
   position: fixed;
   inset: 0;
   pointer-events: none;
   background:
     /* 四角 1px 线框：每个角一横一竖 */
-    linear-gradient(rgba(233, 230, 240, 0.4), rgba(233, 230, 240, 0.4)) left 1.25rem top 1.25rem / 1.4rem 1px no-repeat,
-    linear-gradient(rgba(233, 230, 240, 0.4), rgba(233, 230, 240, 0.4)) left 1.25rem top 1.25rem / 1px 1.4rem no-repeat,
-    linear-gradient(rgba(233, 230, 240, 0.4), rgba(233, 230, 240, 0.4)) right 1.25rem top 1.25rem / 1.4rem 1px no-repeat,
-    linear-gradient(rgba(233, 230, 240, 0.4), rgba(233, 230, 240, 0.4)) right 1.25rem top 1.25rem / 1px 1.4rem no-repeat,
-    linear-gradient(rgba(233, 230, 240, 0.4), rgba(233, 230, 240, 0.4)) left 1.25rem bottom 1.25rem / 1.4rem 1px no-repeat,
-    linear-gradient(rgba(233, 230, 240, 0.4), rgba(233, 230, 240, 0.4)) left 1.25rem bottom 1.25rem / 1px 1.4rem no-repeat,
-    linear-gradient(rgba(233, 230, 240, 0.4), rgba(233, 230, 240, 0.4)) right 1.25rem bottom 1.25rem / 1.4rem 1px no-repeat,
-    linear-gradient(rgba(233, 230, 240, 0.4), rgba(233, 230, 240, 0.4)) right 1.25rem bottom 1.25rem / 1px 1.4rem no-repeat,
+    linear-gradient(rgba(233, 230, 240, 0.4), rgba(233, 230, 240, 0.4)) left 1.25rem top 1.25rem /
+    1.4rem 1px no-repeat,
+    linear-gradient(rgba(233, 230, 240, 0.4), rgba(233, 230, 240, 0.4)) left 1.25rem top 1.25rem /
+    1px 1.4rem no-repeat,
+    linear-gradient(rgba(233, 230, 240, 0.4), rgba(233, 230, 240, 0.4)) right 1.25rem top 1.25rem /
+    1.4rem 1px no-repeat,
+    linear-gradient(rgba(233, 230, 240, 0.4), rgba(233, 230, 240, 0.4)) right 1.25rem top 1.25rem /
+    1px 1.4rem no-repeat,
+    linear-gradient(rgba(233, 230, 240, 0.4), rgba(233, 230, 240, 0.4)) left 1.25rem bottom 1.25rem
+    / 1.4rem 1px no-repeat,
+    linear-gradient(rgba(233, 230, 240, 0.4), rgba(233, 230, 240, 0.4)) left 1.25rem bottom 1.25rem
+    / 1px 1.4rem no-repeat,
+    linear-gradient(rgba(233, 230, 240, 0.4), rgba(233, 230, 240, 0.4)) right 1.25rem bottom 1.25rem
+    / 1.4rem 1px no-repeat,
+    linear-gradient(rgba(233, 230, 240, 0.4), rgba(233, 230, 240, 0.4)) right 1.25rem bottom 1.25rem
+    / 1px 1.4rem no-repeat,
     /* 与门户 3D 场景呼应的深空银道星云静态渐变（零额外纹理/重绘开销） */
     radial-gradient(66% 52% at 24% 26%, rgba(40, 86, 148, 0.18), transparent 68%),
     radial-gradient(58% 42% at 44% 52%, rgba(168, 92, 62, 0.15), transparent 66%),
@@ -42,11 +50,13 @@ html[data-arrive]::after {
 /* 居中 1px 水平导轨底线：与 .warp__track 像素级对齐，切页后渐隐 */
 .warp__floor,
 html[data-arrive]::before {
-  content: '';
+  content: "";
   position: fixed;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(to right, rgba(143, 212, 255, 0.72), rgba(255, 217, 160, 0.72)) center / min(24rem, 72vw) 1px no-repeat;
+  background:
+    linear-gradient(to right, rgba(143, 212, 255, 0.72), rgba(255, 217, 160, 0.72)) center /
+    min(24rem, 72vw) 1px no-repeat;
 }
 
 .warp__floor {
@@ -58,8 +68,8 @@ html[data-arrive]::before {
 }
 
 /* 目标页：先盖着，页面就绪后整张画面渐隐 */
-html[data-arrive='out']::before,
-html[data-arrive='out']::after {
+html[data-arrive="out"]::before,
+html[data-arrive="out"]::after {
   opacity: 0;
   transition: opacity calc(var(--dur-3, 520ms) * 1.6) ease;
 }

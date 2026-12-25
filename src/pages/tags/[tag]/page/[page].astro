@@ -1,8 +1,14 @@
 ---
 import type { GetStaticPaths } from 'astro';
-import ListLayout from '../../../../layouts/ListLayout.astro';
 import { pageBackdrops } from '../../../../config/site';
-import { getAllPublished, tagCounts, paginateEntries, type ContentKind, type AnyEntry } from '../../../../lib/content';
+import ListLayout from '../../../../layouts/ListLayout.astro';
+import {
+  type AnyEntry,
+  type ContentKind,
+  getAllPublished,
+  paginateEntries,
+  tagCounts,
+} from '../../../../lib/content';
 
 // 单个标签超过一页（5 篇）时的第 2 页起
 export const getStaticPaths: GetStaticPaths = async () => {

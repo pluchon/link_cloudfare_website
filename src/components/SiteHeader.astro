@@ -1,7 +1,7 @@
 ---
-import { site, nav, palettes } from '../config/site';
-import KindIcon from './KindIcon.astro';
+import { nav, palettes, site } from '../config/site';
 import { getLatestNotice } from '../lib/content';
+import KindIcon from './KindIcon.astro';
 
 const path = Astro.url.pathname;
 const latestNotice = await getLatestNotice();

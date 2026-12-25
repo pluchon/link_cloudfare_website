@@ -328,7 +328,6 @@ export function buildRocks(lite: boolean, startDir: THREE.Vector3): Rocks {
   const q = new THREE.Quaternion();
   const p = new THREE.Vector3();
   const s = new THREE.Vector3();
-  const zero = new THREE.Matrix4().makeScale(0, 0, 0);
 
   function update(simTime: number, _hidden: (p: THREE.Vector3, radius: number) => boolean) {
     for (const rock of rocks) {

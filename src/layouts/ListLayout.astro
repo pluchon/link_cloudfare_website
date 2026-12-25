@@ -1,15 +1,16 @@
 ---
-import BaseLayout from './BaseLayout.astro';
-import EntryRow from '../components/EntryRow.astro';
-import EmptyState from '../components/EmptyState.astro';
-import PixelBackdrop from '../components/PixelBackdrop.astro';
-import PageBackdrop from '../components/PageBackdrop.astro';
-import KindIcon, { type IconName } from '../components/KindIcon.astro';
-import { pageBackdrops, type PageBackdrop as BackdropArt } from '../config/site';
-import type { AnyEntry, ContentKind } from '../lib/content';
-import { getPublished, entryHref, formatDate, bodyPreview, entryCover } from '../lib/content';
-import { encodePinyin } from '../lib/search-index';
 import CategorySearch from '@features/search/CategorySearch';
+import EmptyState from '../components/EmptyState.astro';
+import EntryRow from '../components/EntryRow.astro';
+import type { IconName } from '../components/icon-name';
+import KindIcon from '../components/KindIcon.astro';
+import PageBackdrop from '../components/PageBackdrop.astro';
+import PixelBackdrop from '../components/PixelBackdrop.astro';
+import { type PageBackdrop as BackdropArt, pageBackdrops } from '../config/site';
+import type { AnyEntry, ContentKind } from '../lib/content';
+import { bodyPreview, entryCover, entryHref, formatDate, getPublished } from '../lib/content';
+import { encodePinyin } from '../lib/search-index';
+import BaseLayout from './BaseLayout.astro';
 
 type Item = { kind: ContentKind; entry: AnyEntry };
 
@@ -54,7 +55,8 @@ const {
 const rows: Item[] = items ?? (kind ? entries.map((entry) => ({ kind, entry })) : []);
 
 // 检索索引覆盖全部条目，不只是当前这一页
-const all: Item[] = allItems ?? (kind ? (await getPublished(kind)).map((entry) => ({ kind, entry })) : []);
+const all: Item[] =
+  allItems ?? (kind ? (await getPublished(kind)).map((entry) => ({ kind, entry })) : []);
 const index = all.map(({ kind: itemKind, entry }) => {
   const q = bodyPreview(entry);
   return {
@@ -382,4 +384,3 @@ const nextUrl = page < totalPages ? pageHref(page + 1) : undefined;
     }
   }
 </style>
-

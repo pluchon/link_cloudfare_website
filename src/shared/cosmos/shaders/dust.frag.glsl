@@ -13,7 +13,7 @@
     vec2 c = gl_PointCoord - 0.5;
     float d = length(c);
     if (d > 0.5) discard;
-    float core = smoothstep(0.5, 0.0, d);
+    float core = (1.0 - smoothstep(0.0, 0.5, d));
     float t0 = 1.0 - step(0.5, uHoleTheme);
     float t1 = step(0.5, uHoleTheme) * (1.0 - step(1.5, uHoleTheme));
     float t2 = step(1.5, uHoleTheme) * (1.0 - step(2.5, uHoleTheme));

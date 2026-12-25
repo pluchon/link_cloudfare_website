@@ -1,13 +1,13 @@
 ---
 import '../styles/prose.css';
 import '../styles/notice.css';
-import BaseLayout from './BaseLayout.astro';
 import KindIcon from '../components/KindIcon.astro';
 import PageBackdrop from '../components/PageBackdrop.astro';
 import PixelBackdrop from '../components/PixelBackdrop.astro';
 import { pageBackdrops } from '../config/site';
-import { formatDate, isPinned, noticeHref, noticeType, type NoticeEntry } from '../lib/content';
+import { formatDate, isPinned, type NoticeEntry, noticeHref, noticeType } from '../lib/content';
 import { resolveEmbeds } from '../lib/embeds';
+import BaseLayout from './BaseLayout.astro';
 
 interface Props {
   notices: NoticeEntry[];
@@ -23,7 +23,11 @@ const pageTitle = view === 'detail' && current ? current.data.title : '公告栏
 const description = current?.data.summary ?? '诺萌贴在这里的站内公告';
 
 // 右侧索引只到二级：这条公告的标题算一级，正文里的 # 和 ## 跟在后面
-const headings = (current?.rendered?.metadata?.headings ?? []) as { depth: number; slug: string; text: string }[];
+const headings = (current?.rendered?.metadata?.headings ?? []) as {
+  depth: number;
+  slug: string;
+  text: string;
+}[];
 const toc = current
   ? [
       { depth: 1, slug: 'notice-title', text: current.data.title },

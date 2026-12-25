@@ -1,8 +1,14 @@
 ---
 import type { GetStaticPaths } from 'astro';
-import ListLayout from '../../layouts/ListLayout.astro';
 import { pageBackdrops } from '../../config/site';
-import { getAllPublished, tagCounts, paginateEntries, type ContentKind, type AnyEntry } from '../../lib/content';
+import ListLayout from '../../layouts/ListLayout.astro';
+import {
+  type AnyEntry,
+  type ContentKind,
+  getAllPublished,
+  paginateEntries,
+  tagCounts,
+} from '../../lib/content';
 
 // 单个标签的聚合页：和分类页同一套布局（标题行、搜索框、列表、翻页），只是条目跨分类、没有封面位
 export const getStaticPaths: GetStaticPaths = async () => {

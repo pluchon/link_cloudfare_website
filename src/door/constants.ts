@@ -1,18 +1,7 @@
 import * as THREE from 'three';
 import type { Orbit } from './orbits';
 
-// 五条探测器轨道都在盘面里（共面），半长轴 13 到 37 Rs，都在吸积盘（外径 10）外面；
-// 偏心率和近心点方向各不相同，俯视时是五个错开的椭圆
-export const PROBE_ORBITS: Orbit[] = [
-  { a: 13, e: 0.12, inc: 0, node: 0, peri: 40, m0: 0.5 },
-  { a: 18, e: 0.08, inc: 0, node: 0, peri: 120, m0: 2.0 },
-  { a: 24, e: 0.16, inc: 0, node: 0, peri: 200, m0: 3.6 },
-  { a: 30, e: 0.1, inc: 0, node: 0, peri: 300, m0: 5.0 },
-  { a: 37, e: 0.18, inc: 0, node: 0, peri: 60, m0: 1.2 },
-];
-
-// 五个探测器的信标灯颜色：项目琥珀、工具青、探究紫、日常绿、小萌粉
-export const PROBE_BEACONS = [0xffc070, 0x8fd4ff, 0xc8a0ff, 0x9fe6b0, 0xffa6c9];
+export { PROBE_BEACONS, PROBE_ORBITS } from './probes';
 
 // 空间站：45 Rs 的圆轨道，和盘面只差 3°，所以甲板上看到的几乎是侧视的经典造型
 export const STATION_ORBIT: Orbit = { a: 45, e: 0, inc: -3, node: 0, peri: 0, m0: -Math.PI / 2 };

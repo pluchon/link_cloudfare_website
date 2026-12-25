@@ -176,3 +176,20 @@ export const HOTSPOT_PRESETS: Record<
     preset: { pos: [-2.05, 1.3, -1.95], target: [-2.5, 1.08, -2.78], fov: 38 },
   },
 };
+
+/** Fit both the occupied spines and the category plate above the navigation. */
+export function fitShelf(
+  preset: CameraPreset,
+  bounds: { left: number; right: number; floor: number },
+  aspect: number,
+): CameraPreset {
+  const left = Math.min(bounds.left, preset.target[2] - 0.16);
+  const right = Math.max(bounds.right, preset.target[2] + 0.16);
+  const z = (left + right) / 2;
+  const y = bounds.floor + 0.19;
+  const halfWidth = (right - left) / 2 + 0.055;
+  const halfHeight = Math.max(0.54, halfWidth / Math.max(0.2, aspect));
+  const distance = Math.max(1.5, halfHeight / Math.tan(THREE.MathUtils.degToRad(MAX_FOV / 2)));
+  const fov = Math.max(preset.fov, THREE.MathUtils.radToDeg(2 * Math.atan(halfHeight / distance)));
+  return { pos: [-2.97 + distance, y + 0.06, z], target: [-2.97, y, z], fov };
+}

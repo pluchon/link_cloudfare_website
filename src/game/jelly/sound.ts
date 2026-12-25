@@ -14,7 +14,9 @@ export function createDing() {
 
   function ensure() {
     if (ctx) return ctx;
-    const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    const Ctor =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctor) return null;
     ctx = new Ctor();
     master = ctx.createGain();
@@ -23,7 +25,14 @@ export function createDing() {
     return ctx;
   }
 
-  function voice(type: OscillatorType, freq: number, gain: number, start: number, length: number, cutoff: number) {
+  function voice(
+    type: OscillatorType,
+    freq: number,
+    gain: number,
+    start: number,
+    length: number,
+    cutoff: number,
+  ) {
     if (!ctx || !master) return;
     const osc = ctx.createOscillator();
     const filter = ctx.createBiquadFilter();

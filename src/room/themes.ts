@@ -247,9 +247,7 @@ export function readDomTheme(): { mode: ThemeMode; palette: PaletteKey } {
   const root = document.documentElement;
   const rawPalette = root.dataset.palette;
   const palette: PaletteKey =
-    rawPalette === 'moss' || rawPalette === 'wood' || rawPalette === 'mist'
-      ? rawPalette
-      : 'ink';
+    rawPalette === 'moss' || rawPalette === 'wood' || rawPalette === 'mist' ? rawPalette : 'ink';
   const mode: ThemeMode = root.dataset.theme === 'light' ? 'light' : 'dark';
   return { mode, palette };
 }

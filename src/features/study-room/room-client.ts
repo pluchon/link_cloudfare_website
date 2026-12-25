@@ -37,6 +37,14 @@ export function initStudyRoomPage(): () => void {
   let loaderDone = false;
   let loaderFinished = false;
   let loaderRafId = 0;
+  const scopeTimers = new Set<number>();
+  function afterScopeChange(action: () => void, delay: number) {
+    const timer = window.setTimeout(() => {
+      scopeTimers.delete(timer);
+      action();
+    }, delay);
+    scopeTimers.add(timer);
+  }
   let loaderTimer1 = 0;
   let loaderTimer2 = 0;
   let loaderLastAt = performance.now();
@@ -321,7 +329,7 @@ export function initStudyRoomPage(): () => void {
     onExitScope: () => {
       if (scopeHud) {
         scopeHud.classList.remove('is-open');
-        window.setTimeout(() => {
+        afterScopeChange(() => {
           if (!scopeHud.classList.contains('is-open')) scopeHud.hidden = true;
         }, 240);
       }
@@ -378,11 +386,11 @@ export function initStudyRoomPage(): () => void {
     if (divingToPortal) return;
     if (scopeHud) {
       scopeHud.classList.remove('is-open');
-      window.setTimeout(() => {
+      afterScopeChange(() => {
         if (!scopeHud.classList.contains('is-open')) scopeHud.hidden = true;
       }, 220);
     }
-    window.setTimeout(() => {
+    afterScopeChange(() => {
       if (!divingToPortal) room.exitScope();
     }, 180);
   };
@@ -394,7 +402,7 @@ export function initStudyRoomPage(): () => void {
     if (scopePortalBtn) scopePortalBtn.disabled = true;
     if (scopeExitBtn) scopeExitBtn.disabled = true;
     prefetchDoorAssets();
-    window.setTimeout(() => {
+    afterScopeChange(() => {
       scopeBlackout?.classList.add('is-active');
     }, 260);
     room.diveIntoScope(() => {
@@ -474,6 +482,7 @@ export function initStudyRoomPage(): () => void {
     if (loaderRafId) cancelAnimationFrame(loaderRafId);
     window.clearTimeout(loaderTimer1);
     window.clearTimeout(loaderTimer2);
+    for (const timer of scopeTimers) window.clearTimeout(timer);
     palObserver.disconnect();
     window.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('nn:hour-change', onHourChange);

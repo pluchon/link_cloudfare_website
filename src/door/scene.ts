@@ -1,16 +1,27 @@
-import * as THREE from 'three';
+import corefrag from '@features/door/shaders/core.frag.glsl?raw';
+import corevert from '@features/door/shaders/core.vert.glsl?raw';
+import { AZIMUTH_LABELS, DOOR_STAR_NODES, type StarNodeSpec } from '@shared/cosmos/nodes';
+import { prefetchTargetAssets } from '@shared/transition/portal-loader';
+import { RenderScale } from '@shared/utils/render-scale';
 import { supportsWebGL2 } from '@shared/utils/webgl';
+import * as THREE from 'three';
 import {
+  asymmetricCruise,
   BASE_MIN_DIST,
-  DIVE_MS,
+  bezier,
+  camDistToU,
+  clamp01,
+  computeScaleRig,
   DISK_N,
   DISK_U,
   DISK_V,
+  DIVE_MS,
   DOCK_MS,
   EYE_LOCAL,
   FOLD_MS,
   FREE_DISTANCE,
   FREE_PHI,
+  formatScaleDistance,
   GALAXY_FLY_MS,
   IMAGE_LAYER,
   LEAVE_MS,
@@ -23,29 +34,33 @@ import {
   PROBE_ORBITS,
   RETURN_MS,
   STATION_ORBIT,
+  smooth,
+  smoother,
   U_FREE,
   U_MAP_REF,
   U_STARMAP_UI,
   UNDOCK_MS,
-  asymmetricCruise,
-  bezier,
-  camDistToU,
-  clamp01,
-  computeScaleRig,
-  formatScaleDistance,
-  smooth,
-  smoother,
 } from './constants';
-import { prefetchTargetAssets } from '@shared/transition/portal-loader';
+
 export { supportsWebGL2 };
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { holeVertex, holeFragment, dustVertex, dustFragment } from '@shared/cosmos/shaders';
-import { buildStation } from '@shared/cosmos/station';
-import { buildProbe, orbitFrame, orbitPath, orbitPosition } from './orbits';
-import { travel, type LoaderUI } from './loader';
+
+import { renderMiniMap } from '@features/door/mini-map';
 import { buildRocks } from '@shared/cosmos/rocks';
-import { warpBeta, warpCenter, warpImage, warpMaterial, warpObject, warpScale, lensPoint } from '@shared/cosmos/warp';
-import { AZIMUTH_LABELS, DOOR_STAR_NODES, buildStarMap, renderMiniMap, type StarNodeSpec } from '@shared/cosmos/starmap';
+import { dustFragment, dustVertex, holeFragment, holeVertex } from '@shared/cosmos/shaders';
+import { buildStarMap } from '@shared/cosmos/starmap';
+import { buildStation } from '@shared/cosmos/station';
+import {
+  lensPoint,
+  warpBeta,
+  warpCenter,
+  warpImage,
+  warpMaterial,
+  warpObject,
+  warpScale,
+} from '@shared/cosmos/warp';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { type LoaderUI, travel } from './loader';
+import { buildProbe, orbitFrame, orbitPath, orbitPosition } from './orbits';
 
 // 屏幕上的一组标注：引线、端点圈、文字
 interface Tag {
@@ -131,7 +146,6 @@ type Mode =
   | 'galaxy'
   | 'leavingGalaxy';
 
-
 export function mountDoor(options: DoorOptions): DoorController {
   const { canvas, target, veil, copy, hud } = options;
 
@@ -140,7 +154,11 @@ export function mountDoor(options: DoorOptions): DoorController {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // 黑洞是逐像素光线步进，开销跟像素数成正比。开场直接落在目标清晰度附近，避免开场连续多轮升档 resize
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: true,
+    powerPreference: 'high-performance',
+  });
   const maxRatio = Math.min(devicePixelRatio, lite ? 0.95 : 1.35);
   let ratio = Math.min(maxRatio, lite ? 0.9 : 1.15);
   let pendingRatio: number | null = null;
@@ -236,9 +254,15 @@ export function mountDoor(options: DoorOptions): DoorController {
   scene.add(coronaLight);
 
   // ---- 轨迹线：甲板上看很淡，离开甲板才清楚；空间站自己的虚线轨道只在自由视角显示 ----
-  const trackMaterial = new THREE.LineBasicMaterial({ color: 0xe9e6f0, transparent: true, opacity: 0.06, depthWrite: false });
+  const trackMaterial = new THREE.LineBasicMaterial({
+    color: 0xe9e6f0,
+    transparent: true,
+    opacity: 0.06,
+    depthWrite: false,
+  });
   warpMaterial(trackMaterial);
-  for (const orbit of PROBE_ORBITS) baseRig.add(new THREE.LineLoop(orbitPath(orbit), trackMaterial));
+  for (const orbit of PROBE_ORBITS)
+    baseRig.add(new THREE.LineLoop(orbitPath(orbit), trackMaterial));
   const stationTrackMaterial = new THREE.LineDashedMaterial({
     color: 0xe9e6f0,
     transparent: true,
@@ -258,7 +282,15 @@ export function mountDoor(options: DoorOptions): DoorController {
     const { group, beacon } = buildProbe(PROBE_BEACONS[i]);
     warpObject(group, false);
     baseRig.add(group);
-    return { ...spec, orbit: PROBE_ORBITS[i], frame: orbitFrame(PROBE_ORBITS[i]), group, beacon, tint, phase: i * 1.3 };
+    return {
+      ...spec,
+      orbit: PROBE_ORBITS[i],
+      frame: orbitFrame(PROBE_ORBITS[i]),
+      group,
+      beacon,
+      tint,
+      phase: i * 1.3,
+    };
   });
   type Probe = (typeof probes)[number];
 
@@ -270,7 +302,7 @@ export function mountDoor(options: DoorOptions): DoorController {
   const seed = new Float32Array(count);
   for (let i = 0; i < count; i++) {
     const thin = i % 6 !== 0;
-    radius[i] = 3 + Math.pow(Math.random(), 1.3) * (thin ? 9 : 14);
+    radius[i] = 3 + Math.random() ** 1.3 * (thin ? 9 : 14);
     angle[i] = Math.random() * Math.PI * 2;
     lift[i] = (Math.random() - 0.5) * (thin ? radius[i] * 0.05 : radius[i] * 0.6);
     seed[i] = Math.random();
@@ -319,28 +351,8 @@ export function mountDoor(options: DoorOptions): DoorController {
   };
   const baseCoreMat = new THREE.ShaderMaterial({
     uniforms: baseCoreUniforms,
-    vertexShader: /* glsl */ `
-      uniform float uSize;
-      void main() {
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        gl_PointSize = uSize;
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      precision highp float;
-      uniform float uOpacity;
-      void main() {
-        if (uOpacity <= 0.004) discard;
-        vec2 uv = gl_PointCoord - 0.5;
-        float r2 = dot(uv, uv);
-        if (r2 > 0.25) discard;
-        float core = exp(-r2 * 44.0);
-        float halo = exp(-r2 * 12.0) * 0.28;
-        vec3 col = mix(vec3(1.0, 0.78, 0.47), vec3(1.0, 0.96, 0.88), core);
-        float a = clamp((core + halo) * uOpacity, 0.0, 1.0);
-        gl_FragColor = vec4(col * a, a);
-      }
-    `,
+    vertexShader: corevert,
+    fragmentShader: corefrag,
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -351,7 +363,7 @@ export function mountDoor(options: DoorOptions): DoorController {
   scene.add(baseCore);
 
   // ---- Stratum 1: 深空星图与斯隆长城（锚定在 ORIGIN） ----
-  const starMap = buildStarMap(lite, true);
+  const starMap = buildStarMap(lite);
   scene.add(starMap.group);
 
   // ---- 速度线：挂在相机上，只在俯冲和跃迁时出现，从前方迎面掠过 ----
@@ -360,7 +372,7 @@ export function mountDoor(options: DoorOptions): DoorController {
   for (let i = 0; i < streakCount; i++) {
     const a = Math.random() * Math.PI * 2;
     // 内圈留空，速度线不压在正前方
-    const r = 1.6 + Math.pow(Math.random(), 0.7) * 5;
+    const r = 1.6 + Math.random() ** 0.7 * 5;
     streakSeed[i * 3] = Math.cos(a) * r;
     streakSeed[i * 3 + 1] = Math.sin(a) * r;
     streakSeed[i * 3 + 2] = -Math.random() * 60;
@@ -435,7 +447,9 @@ export function mountDoor(options: DoorOptions): DoorController {
       orbitPosition(p.orbit, p.frame, simTime, p.group.position);
       // 天线（局部 -z）始终对准空间站，像真的探测器对着地球通讯
       p.group.lookAt(offsetTmp.copy(p.group.position).multiplyScalar(2).sub(stationPos));
-      p.beacon.color.copy(p.tint).multiplyScalar(0.4 + 0.6 * Math.max(0, Math.sin(simTime * 3 + p.phase)));
+      p.beacon.color
+        .copy(p.tint)
+        .multiplyScalar(0.4 + 0.6 * Math.max(0, Math.sin(simTime * 3 + p.phase)));
     }
   }
   placeStation();
@@ -450,7 +464,8 @@ export function mountDoor(options: DoorOptions): DoorController {
   }
 
   // 甲板上的默认朝向：正对黑洞
-  const deckLook = (out = new THREE.Vector3()) => out.copy(eye).add(offsetTmp.copy(ORIGIN).sub(eye).setLength(0.05));
+  const deckLook = (out = new THREE.Vector3()) =>
+    out.copy(eye).add(offsetTmp.copy(ORIGIN).sub(eye).setLength(0.05));
   camera.position.copy(eye);
   controls.target.copy(deckLook());
   controls.update();
@@ -462,7 +477,13 @@ export function mountDoor(options: DoorOptions): DoorController {
   let activeGalaxy: StarNodeSpec | null = null;
   let savedMapCam: { pos: THREE.Vector3; target: THREE.Vector3; scaleU: number } | null = null;
   let selectedStar: StarNodeSpec | null = null;
-  let mapFocus: { fromTarget: THREE.Vector3; toTarget: THREE.Vector3; fromPos: THREE.Vector3; toPos: THREE.Vector3; startAt: number } | null = null;
+  let mapFocus: {
+    fromTarget: THREE.Vector3;
+    toTarget: THREE.Vector3;
+    fromPos: THREE.Vector3;
+    toPos: THREE.Vector3;
+    startAt: number;
+  } | null = null;
   let scaleFly: {
     fromU: number;
     toU: number;
@@ -473,13 +494,22 @@ export function mountDoor(options: DoorOptions): DoorController {
     startAt: number;
     duration: number;
   } | null = null;
-  const from = { pos: new THREE.Vector3(), target: new THREE.Vector3(), fov: 41, holeAlpha: 1, holeScale: 1, mapOpacity: 0, scaleU: camDistToU(STATION_ORBIT.a) };
+  const from = {
+    pos: new THREE.Vector3(),
+    target: new THREE.Vector3(),
+    fov: 41,
+    holeAlpha: 1,
+    holeScale: 1,
+    mapOpacity: 0,
+    scaleU: camDistToU(STATION_ORBIT.a),
+  };
   let scaleU = camDistToU(STATION_ORBIT.a);
   let lastUiMode: 'free' | 'starmap' = 'free';
   const offset = new THREE.Vector3();
   const spherical = new THREE.Spherical();
   const sm = options.starmap;
-  const holeTextEl = options.hole.label.querySelector<HTMLElement>('[data-tag-text]') ?? options.hole.label;
+  const holeTextEl =
+    options.hole.label.querySelector<HTMLElement>('[data-tag-text]') ?? options.hole.label;
   const baseHoleText = holeTextEl.textContent ?? '';
   const starNodeMap = new Map(DOOR_STAR_NODES.map((n) => [n.id, n]));
   const starPosVec = new Map(DOOR_STAR_NODES.map((n) => [n.id, new THREE.Vector3(...n.position)]));
@@ -723,12 +753,7 @@ export function mountDoor(options: DoorOptions): DoorController {
 
   // 镜头被脚本接管、用户不能拖的模式
   function scripted() {
-    return (
-      mode !== 'deck' &&
-      mode !== 'free' &&
-      mode !== 'leaving' &&
-      mode !== 'galaxy'
-    );
+    return mode !== 'deck' && mode !== 'free' && mode !== 'leaving' && mode !== 'galaxy';
   }
 
   // 俯冲进黑洞：基地黑洞去首页，探测器去对应分类，画廊/游戏星系中心黑洞去画廊或游戏大厅
@@ -767,7 +792,12 @@ export function mountDoor(options: DoorOptions): DoorController {
   const galaxyGoalPos = new THREE.Vector3();
   const galaxyGoalTarget = new THREE.Vector3();
 
-  function flyScaleTo(toU: number, toTarget = ORIGIN, toDir: THREE.Vector3 | null = null, duration = MAP_ENTER_MS) {
+  function flyScaleTo(
+    toU: number,
+    toTarget = ORIGIN,
+    toDir: THREE.Vector3 | null = null,
+    duration = MAP_ENTER_MS,
+  ) {
     if (!sm || mode === 'diving' || mode === 'warping') return;
     closeTerminal();
     docked = null;
@@ -950,7 +980,8 @@ export function mountDoor(options: DoorOptions): DoorController {
     const baseSide = narrow ? 0.25 : 1.55;
 
     // 缓慢柔和的零重力伴飞漂移 + 鼠标微视差，保持探测器稳居左侧且呈现真实空间跟随纵深
-    const driftOut = (Math.sin(dockPhase * 0.43) * 0.36 + Math.cos(dockPhase * 0.19) * 0.16) * followWeight;
+    const driftOut =
+      (Math.sin(dockPhase * 0.43) * 0.36 + Math.cos(dockPhase * 0.19) * 0.16) * followWeight;
     const driftUp = (Math.sin(dockPhase * 0.61 + 1.1) * 0.24 - dockLookY * 0.32) * followWeight;
     const driftSide = (Math.cos(dockPhase * 0.37 + 0.5) * 0.52 + dockLookX * 0.58) * followWeight;
 
@@ -1042,7 +1073,13 @@ export function mountDoor(options: DoorOptions): DoorController {
       closeStarMap();
       return;
     }
-    if (mode === 'free' || mode === 'leaving' || mode === 'docked' || mode === 'docking' || mode === 'undocking') {
+    if (
+      mode === 'free' ||
+      mode === 'leaving' ||
+      mode === 'docked' ||
+      mode === 'docking' ||
+      mode === 'undocking'
+    ) {
       closeTerminal();
       scaleFly = null;
       settleControls();
@@ -1300,7 +1337,8 @@ export function mountDoor(options: DoorOptions): DoorController {
     scaleFly = null;
     mapFocus = null;
     const baseU = targetScaleU ?? scaleU;
-    const modeMul = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? Math.max(canvas.clientHeight, 400) : 1;
+    const modeMul =
+      e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? Math.max(canvas.clientHeight, 400) : 1;
     const dy = e.deltaY * modeMul;
     const step = Math.sign(dy) * Math.min(Math.abs(dy), 180) * 0.00016;
     targetScaleU = clamp01(baseU + step);
@@ -1381,16 +1419,19 @@ export function mountDoor(options: DoorOptions): DoorController {
 
   // 引线：从端点斜着出去一段，再水平拉到文字下面。右边放不下翻到左边；
   // 两边都放不下（窄屏）就竖直往上引
+  const tagPosTmp = new THREE.Vector3();
+  let holeLabelTop = Number.NEGATIVE_INFINITY;
   function drawTag(tag: Tag, ax: number, ay: number, rise: number) {
     const w = canvas.clientWidth;
     const labelW = labelWidth.get(tag.label) ?? 120;
     const run = labelW + 8;
     const margin = 16;
+    const right = w - (sm && mode === 'free' && w < 600 ? 52 : margin);
     let points: string;
     let lx: number;
     let ly: number;
-    if (ax + rise + run < w - margin || ax - rise - run > margin) {
-      const sx = ax + rise + run < w - margin ? 1 : -1;
+    if (ax + rise + run < right || ax - rise - run > margin) {
+      const sx = ax + rise + run < right ? 1 : -1;
       const bx = ax + sx * rise;
       const by = ay - rise;
       const ex = bx + sx * run;
@@ -1403,7 +1444,12 @@ export function mountDoor(options: DoorOptions): DoorController {
       lx = ax - labelW / 2;
       ly = by - 28;
     }
-    lx = Math.min(Math.max(lx, margin), w - labelW - margin);
+    lx = Math.max(margin, Math.min(lx, right - labelW));
+    if (tag === options.hole) holeLabelTop = ly;
+    else if (w < 600 && Math.abs(ly - holeLabelTop) < 28) {
+      ly = holeLabelTop - 30;
+      points = `${ax},${ay} ${ax},${ly + 24} ${lx + labelW / 2},${ly + 24}`;
+    }
     tag.line.setAttribute('points', points);
     tag.dot.setAttribute('cx', String(ax));
     tag.dot.setAttribute('cy', String(ay));
@@ -1424,16 +1470,23 @@ export function mountDoor(options: DoorOptions): DoorController {
     }
     if (on) {
       right.setFromMatrixColumn(camera.matrixWorld, 0);
-      rim.copy(holeCenter).addScaledVector(right, 2.9 * holeScale).project(camera);
+      rim
+        .copy(holeCenter)
+        .addScaledVector(right, 2.9 * holeScale)
+        .project(camera);
       const radiusPx = Math.abs((rim.x * 0.5 + 0.5) * canvas.clientWidth - s.x);
       if (mode === 'galaxy') {
         if (activeGalaxy?.id === 'base') {
           const dotX = THREE.MathUtils.clamp(s.x - radiusPx * 0.36, 64, canvas.clientWidth - 260);
-          const dotY = THREE.MathUtils.clamp(s.y + radiusPx * 0.44, canvas.clientHeight * 0.46, canvas.clientHeight - 175);
+          const dotY = THREE.MathUtils.clamp(
+            s.y + radiusPx * 0.44,
+            canvas.clientHeight * 0.46,
+            canvas.clientHeight - 175,
+          );
           drawTag(options.hole, dotX, dotY, 22);
         } else {
-          const dotX = THREE.MathUtils.clamp(s.x + radiusPx * 0.16, 56, canvas.clientWidth * 0.30);
-          const dotY = THREE.MathUtils.clamp(s.y - radiusPx * 0.08, 200, canvas.clientHeight * 0.50);
+          const dotX = THREE.MathUtils.clamp(s.x + radiusPx * 0.16, 56, canvas.clientWidth * 0.3);
+          const dotY = THREE.MathUtils.clamp(s.y - radiusPx * 0.08, 200, canvas.clientHeight * 0.5);
           drawTag(options.hole, dotX, dotY, 24);
         }
       } else {
@@ -1468,11 +1521,7 @@ export function mountDoor(options: DoorOptions): DoorController {
   let last = startAt;
   let hover = 0;
   // 自适应分辨率：连续几十帧算平均帧时间，掉帧就降像素比，宽裕了再慢慢升回去
-  let frames = 0;
-  let spent = 0;
-  let longFrame = false;
-  let frameStart = 0;
-  let ceiling = maxRatio;
+  const quality = new RenderScale();
   let raf = 0;
   const lookNow = new THREE.Vector3();
   const lookDir = new THREE.Vector3();
@@ -1539,8 +1588,7 @@ export function mountDoor(options: DoorOptions): DoorController {
     raf = requestAnimationFrame(frame);
     const now = performance.now();
     const dt = Math.min((now - last) / 1000, 0.05);
-    spent += now - last;
-    frameStart = last;
+    const frameMs = now - last;
     last = now;
     const t = now - modeAt;
 
@@ -1694,8 +1742,13 @@ export function mountDoor(options: DoorOptions): DoorController {
         const e = smoother(k);
         const out = offsetTmp.copy(docked.group.position).normalize();
         const tangent = sideTmp.crossVectors(DISK_N, out).normalize();
-        c1.copy(from.pos).lerp(dockPos, 0.34).addScaledVector(DISK_N, Math.min(from.pos.distanceTo(dockPos) * 0.14, 7));
-        c2.copy(dockPos).addScaledVector(out, 4.0).addScaledVector(DISK_N, 1.3).addScaledVector(tangent, -3.2);
+        c1.copy(from.pos)
+          .lerp(dockPos, 0.34)
+          .addScaledVector(DISK_N, Math.min(from.pos.distanceTo(dockPos) * 0.14, 7));
+        c2.copy(dockPos)
+          .addScaledVector(out, 4.0)
+          .addScaledVector(DISK_N, 1.3)
+          .addScaledVector(tangent, -3.2);
         bezier(from.pos, c1, c2, dockPos, e, camera.position);
         controls.target.lerpVectors(from.target, dockLook, smoother(clamp01(k / 0.85)));
         if (k >= 1) {
@@ -1716,7 +1769,8 @@ export function mountDoor(options: DoorOptions): DoorController {
         placeDock(docked, smooth(dockBlend));
         camera.position.copy(dockPos);
         controls.target.copy(dockLook);
-        if (mode === 'warping' && t >= FOLD_MS) startDive(docked.href, `正在穿越视界 · 前往「${docked.label}」`);
+        if (mode === 'warping' && t >= FOLD_MS)
+          startDive(docked.href, `正在穿越视界 · 前往「${docked.label}」`);
       }
     } else if (mode === 'flyingGalaxy' && activeGalaxy) {
       // 符合天体物理尺度的四阶段跨尺度航行：
@@ -1729,7 +1783,7 @@ export function mountDoor(options: DoorOptions): DoorController {
       const aimEase = smoother(clamp01(k / 0.45));
       const targetScale = activeGalaxy.holeScale ?? 1.85;
       const targetFov = camera.aspect < 1 ? 66 : 58;
-      const warpPulse = Math.pow(Math.sin(Math.PI * k), 1.6) * 2.4;
+      const warpPulse = Math.sin(Math.PI * k) ** 1.6 * 2.4;
       galaxyViewPos(activeGalaxy, galaxyGoalPos);
       galaxyViewTarget(activeGalaxy, galaxyGoalTarget);
       camera.position.lerpVectors(from.pos, galaxyGoalPos, posEase);
@@ -1739,10 +1793,14 @@ export function mountDoor(options: DoorOptions): DoorController {
 
       mapOpacity = from.mapOpacity * (1 - smoother(clamp01((k - 0.16) / 0.42)));
       cosmosMix = 1 - smooth(clamp01((k - 0.22) / 0.42));
-      holeAlpha = smooth(clamp01((k - 0.56) / 0.30));
-      holeScale = THREE.MathUtils.lerp(targetScale * 0.34, targetScale, smoother(clamp01((k - 0.54) / 0.40)));
-      dustAlpha = smooth(clamp01((k - 0.40) / 0.44));
-      beta = 0.10 * Math.pow(Math.sin(clamp01((k - 0.22) / 0.50) * Math.PI), 1.5);
+      holeAlpha = smooth(clamp01((k - 0.56) / 0.3));
+      holeScale = THREE.MathUtils.lerp(
+        targetScale * 0.34,
+        targetScale,
+        smoother(clamp01((k - 0.54) / 0.4)),
+      );
+      dustAlpha = smooth(clamp01((k - 0.4) / 0.44));
+      beta = 0.1 * Math.sin(clamp01((k - 0.22) / 0.5) * Math.PI) ** 1.5;
 
       if (k >= 1) {
         holeScale = targetScale;
@@ -1785,10 +1843,18 @@ export function mountDoor(options: DoorOptions): DoorController {
 
       holeAlpha = from.holeAlpha * (1 - smooth(clamp01(k / 0.48)));
       dustAlpha = from.holeAlpha * (1 - smooth(clamp01(k / 0.42)));
-      holeScale = THREE.MathUtils.lerp(from.holeScale, from.holeScale * 0.28, smoother(clamp01(k / 0.52)));
-      mapOpacity = THREE.MathUtils.lerp(from.mapOpacity, targetRig.mapOpacity, smooth(clamp01((k - 0.22) / 0.56)));
+      holeScale = THREE.MathUtils.lerp(
+        from.holeScale,
+        from.holeScale * 0.28,
+        smoother(clamp01(k / 0.52)),
+      );
+      mapOpacity = THREE.MathUtils.lerp(
+        from.mapOpacity,
+        targetRig.mapOpacity,
+        smooth(clamp01((k - 0.22) / 0.56)),
+      );
       cosmosMix = smooth(clamp01((k - 0.18) / 0.54));
-      beta = 0.06 * Math.pow(Math.sin(clamp01((k - 0.12) / 0.55) * Math.PI), 1.5);
+      beta = 0.06 * Math.sin(clamp01((k - 0.12) / 0.55) * Math.PI) ** 1.5;
 
       if (k >= 1) {
         activeGalaxy = null;
@@ -1817,8 +1883,12 @@ export function mountDoor(options: DoorOptions): DoorController {
       const turn = smoother(clamp01(k / 0.36));
       const rush = clamp01((k - 0.15) / 0.8);
       diveRush = rush;
-      const e = Math.pow(rush, 2.2);
-      goalPos.copy(from.pos).sub(holeCenter).setLength(1.05 * holeScale).add(holeCenter);
+      const e = rush ** 2.2;
+      goalPos
+        .copy(from.pos)
+        .sub(holeCenter)
+        .setLength(1.05 * holeScale)
+        .add(holeCenter);
       camera.position.lerpVectors(from.pos, goalPos, e);
       lookNow.lerpVectors(from.target, holeCenter, turn);
       controls.target.copy(lookNow);
@@ -1826,7 +1896,7 @@ export function mountDoor(options: DoorOptions): DoorController {
       camera.updateProjectionMatrix();
       // 速度在中段最快、接近视界时收下来：光行差会把正前方的东西压小，
       // 一直全速的话冲到最后黑洞只剩画面中间一个点，胀满全屏的那一下就没了
-      beta = 0.82 * Math.pow(Math.sin(Math.PI * clamp01((rush - 0.08) / 0.86)), 1.3);
+      beta = 0.82 * Math.sin(Math.PI * clamp01((rush - 0.08) / 0.86)) ** 1.3;
       holeUniforms.uDive.value = rush;
       dustUniforms.uDive.value = rush;
       mapOpacity = from.mapOpacity * (1 - smooth(clamp01(k / 0.35)));
@@ -1835,7 +1905,10 @@ export function mountDoor(options: DoorOptions): DoorController {
       const diveVeil = String(smooth(clamp01((k - 0.88) / 0.12)));
       lastVeilOpacity = diveVeil;
       veil.style.opacity = diveVeil;
-      const r = Math.max(camera.position.distanceTo(holeCenter) / Math.max(holeScale, 1e-4), 1.0001);
+      const r = Math.max(
+        camera.position.distanceTo(holeCenter) / Math.max(holeScale, 1e-4),
+        1.0001,
+      );
       hud.distance.textContent = `距视界 ${(r - 1).toFixed(2)} Rs · 时间流速 ×${Math.sqrt(1 - 1 / r).toFixed(2)}`;
       if (k >= 1) {
         // 场景不用再画了，把显卡和主线程都让给加载
@@ -1966,19 +2039,30 @@ export function mountDoor(options: DoorOptions): DoorController {
     holeUniforms.uHover.value = hover;
     holeUniforms.uCamPos.value.copy(camera.position);
     holeUniforms.uInvProj.value.copy(camera.projectionMatrixInverse);
-    holeUniforms.uProjZ.value.set(camera.projectionMatrix.elements[10], camera.projectionMatrix.elements[14]);
+    holeUniforms.uProjZ.value.set(
+      camera.projectionMatrix.elements[10],
+      camera.projectionMatrix.elements[14],
+    );
     holeUniforms.uCamWorld.value.copy(camera.matrixWorld);
 
     // 标注：基地（甲板/自由）、星系核心巨型黑洞、深空星图各管各的标注
     const baseTagsOn = mode === 'deck' || mode === 'leaving' || (mode === 'free' && scaleU < 0.15);
     const galaxyTagsOn = mode === 'galaxy';
+    holeLabelTop = Number.NEGATIVE_INFINITY;
     const holeOn = placeHoleTag(baseTagsOn || galaxyTagsOn);
     // 横向光晕只属于侧视：越接近俯视越淡，正上方往下看时它就是一道莫名其妙的横线
-    const edgeOn = 1 - Math.abs(offset.copy(camera.position).sub(holeCenter).normalize().dot(diskN));
+    const edgeOn =
+      1 - Math.abs(offset.copy(camera.position).sub(holeCenter).normalize().dot(diskN));
     holeUniforms.uStreak.value = holeOn ? edgeOn * edgeOn : 0;
-    const tagPosTmp = new THREE.Vector3();
+
     const baseScaleNow = baseRig.scale.x;
-    for (const p of probes) placeTag(p.tag, tagPosTmp.copy(p.group.position).multiplyScalar(baseScaleNow), baseTagsOn, 1.8 * baseScaleNow);
+    for (const p of probes)
+      placeTag(
+        p.tag,
+        tagPosTmp.copy(p.group.position).multiplyScalar(baseScaleNow),
+        baseTagsOn,
+        1.8 * baseScaleNow,
+      );
     placeTag(options.base, tagPosTmp.copy(stationPos).multiplyScalar(baseScaleNow), away === 1, 0);
 
     // 深空星图节点标注 + 极坐标方位刻度 + 右侧缩放尺游标
@@ -1997,7 +2081,9 @@ export function mountDoor(options: DoorOptions): DoorController {
       }
       for (let i = 0; i < sm.azimuthLabels.length; i++) {
         const el = sm.azimuthLabels[i];
-        const s = mapTagsOn ? projectWorld(offsetTmp.copy(AZIMUTH_LABELS[i].position).multiplyScalar(smScale)) : null;
+        const s = mapTagsOn
+          ? projectWorld(offsetTmp.copy(AZIMUTH_LABELS[i].position).multiplyScalar(smScale))
+          : null;
         if (!s) {
           el.style.opacity = '0';
         } else {
@@ -2037,11 +2123,17 @@ export function mountDoor(options: DoorOptions): DoorController {
           const pc = THREE.MathUtils.lerp(80, 0.8, clamp01((k - 0.58) / 0.24));
           distText = `逼近星系核球 · ${pc.toFixed(1)} pc`;
         } else {
-          const rs = Math.max(camera.position.distanceTo(holeCenter) / Math.max(holeScale, 1e-4) - 1, 0.1);
+          const rs = Math.max(
+            camera.position.distanceTo(holeCenter) / Math.max(holeScale, 1e-4) - 1,
+            0.1,
+          );
           distText = `引力制动 · 视界 ${rs.toFixed(1)} Rs`;
         }
       } else if (mode === 'galaxy') {
-        const rs = Math.max(camera.position.distanceTo(holeCenter) / Math.max(holeScale, 1e-4) - 1, 0.1);
+        const rs = Math.max(
+          camera.position.distanceTo(holeCenter) / Math.max(holeScale, 1e-4) - 1,
+          0.1,
+        );
         distText = `距「${activeGalaxy?.targetLabel ?? '星系'}」视界 ${rs.toFixed(1)} Rs`;
       } else {
         distText = `距视界 ${(camera.position.length() - 1).toFixed(1)} Rs`;
@@ -2072,7 +2164,7 @@ export function mountDoor(options: DoorOptions): DoorController {
     ) {
       miniAt = now;
       const pinId =
-        mode === 'galaxy' || mode === 'flyingGalaxy' ? activeGalaxy?.id ?? null : null;
+        mode === 'galaxy' || mode === 'flyingGalaxy' ? (activeGalaxy?.id ?? null) : null;
       renderMiniMap(sm.miniCanvas, starMap.miniPoints, simTime, pinId, undefined, DOOR_STAR_NODES);
     }
 
@@ -2088,41 +2180,19 @@ export function mountDoor(options: DoorOptions): DoorController {
     renderer.render(scene, camera);
     renderSecondaryImages(inCosmos);
 
-    // 自适应分辨率。几个坑：
-    // - 60Hz 屏幕上帧间隔最快就是 16.7ms，升档门槛不能低于它，否则永远升不上去，只降不升，越待越糊
-    // - 切走标签页再回来，那一帧间隔是好几秒；这种窗口整段作废，不能拿来降档
-    // - 在哪一档掉过帧就记住，之后最多升到它下面一点，免得在两档之间来回抖
-    // - 变更分辨率只记入 pendingRatio，等下一帧 render 前再 setSize，绝不清空当前帧画面
-    if (now - frameStart > 100) longFrame = true;
-    if (++frames === 30) {
-      const avg = spent / frames;
-      const interacting = Boolean(down || draggingScale);
-      if (!longFrame && (!interacting || avg > 38)) {
-        const minRatio = lite ? 0.5 : 0.6;
-        let next = ratio;
-        if (avg > 23) {
-          ceiling = Math.max(minRatio, ratio - 0.06);
-          next = ratio - 0.16;
-        } else if (avg < 18.5) {
-          next = Math.min(ratio + 0.08, ceiling);
-        }
-        const clamped = Math.min(Math.max(next, minRatio), maxRatio);
-        if (Math.abs(clamped - ratio) > 0.01) {
-          pendingRatio = clamped;
-        }
-      }
-      frames = 0;
-      spent = 0;
-      longFrame = false;
-    }
+    pendingRatio = quality.sample(
+      inCosmos ? 'map' : 'local',
+      frameMs,
+      ratio,
+      lite ? 0.62 : 0.65,
+      maxRatio,
+      Boolean(down || draggingScale),
+    );
   }
 
-  // 页面重新可见时清掉统计，隐藏期间那一大段间隔不算数
   const onVisible = () => {
     if (document.visibilityState !== 'visible') return;
-    frames = 0;
-    spent = 0;
-    longFrame = false;
+    quality.reset();
     last = performance.now();
     if (!disposed && !navigating && !raf) {
       raf = requestAnimationFrame(frame);
@@ -2205,10 +2275,33 @@ export function mountDoor(options: DoorOptions): DoorController {
         sm.scaleRoot.removeEventListener('pointermove', onScaleMove);
         sm.scaleRoot.removeEventListener('pointerup', onScaleUp);
         sm.scaleRoot.removeEventListener('pointercancel', onScaleUp);
-        starTagHandlers.forEach((h) => h.el.removeEventListener('click', h.fn));
+        for (const h of starTagHandlers) h.el.removeEventListener('click', h.fn);
       }
       window.removeEventListener('keydown', onKey);
       document.removeEventListener('visibilitychange', onVisible);
+      // Rocks and the star map own their own resources.
+      baseRig.remove(rocks.group);
+      const resources = new Set<THREE.Material | THREE.BufferGeometry | THREE.Texture>();
+      baseRig.traverse((object) => {
+        if (
+          !(
+            object instanceof THREE.Mesh ||
+            object instanceof THREE.Line ||
+            object instanceof THREE.Points
+          )
+        )
+          return;
+        resources.add(object.geometry);
+        for (const mat of Array.isArray(object.material) ? object.material : [object.material]) {
+          resources.add(mat);
+          if (mat.map) resources.add(mat.map);
+        }
+      });
+      for (const resource of resources) resource.dispose();
+      dustGeometry.dispose();
+      dust.material.dispose();
+      streakGeometry.dispose();
+      streakMaterial.dispose();
       mainHoleMat.dispose();
       hole.geometry.dispose();
       baseCoreGeo.dispose();

@@ -3,10 +3,15 @@
 // 注意：不要在浏览器端脚本导入本文件，以保持运行期零大字典依赖。
 import { pinyin } from 'pinyin-pro';
 
-export const RE_ZH = /^[\u3400-\u4dbf\u4e00-\u9fff]$/;
+import { RE_ZH } from './search-alphabet';
+
+export { RE_ZH };
 
 function normalizePy(rawPy: string): string {
-  return rawPy.toLowerCase().replace(/u:|ü/g, 'v').replace(/[^a-z]/g, '');
+  return rawPy
+    .toLowerCase()
+    .replace(/u:|ü/g, 'v')
+    .replace(/[^a-z]/g, '');
 }
 
 function countZh(text: string): number {
@@ -39,9 +44,7 @@ export function encodePinyin(raw: string, includePolyphones = false): string {
       if (!RE_ZH.test(ch)) continue;
 
       const primary = j === 0 || orig.length === 1 ? normalizePy(item.pinyin || '') : '';
-      const fallback =
-        primary ||
-        normalizePy(pinyin(ch, { toneType: 'none', v: true }) || '');
+      const fallback = primary || normalizePy(pinyin(ch, { toneType: 'none', v: true }) || '');
 
       if (!includePolyphones) {
         tokens.push(fallback || '-');

@@ -1,10 +1,10 @@
 ---
-import BaseLayout from '../layouts/BaseLayout.astro';
-import PaletteDecor from '../components/PaletteDecor.astro';
 import PageBackdrop from '../components/PageBackdrop.astro';
+import PaletteDecor from '../components/PaletteDecor.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
 import '../styles/prose.css';
 import { getCollection, render } from 'astro:content';
-import { site, profile, pageBackdrops } from '../config/site';
+import { pageBackdrops, profile, site } from '../config/site';
 
 // 正文与仓库同步：内容来自 src/content/profile/，改完推送即上线
 const docs = await getCollection('profile');

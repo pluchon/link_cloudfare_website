@@ -5,7 +5,9 @@ export { escapeHtml };
 // 纯客户端零依赖中英拼音/注音/模糊/容错检索引擎。
 // 与构建期 src/lib/search-index.ts 使用相同的 RE_ZH 与 UTF-16 下标规则，确保 <mark> 高亮零错位。
 
-export const RE_ZH = /^[\u3400-\u4dbf\u4e00-\u9fff]$/;
+import { RE_ZH } from './search-alphabet';
+
+export { RE_ZH };
 
 import { Converter } from 'opencc-js/t2cn';
 
@@ -640,8 +642,7 @@ function matchTypo(field: PreparedField, q: string, hasZhuyin: boolean): FieldMa
 
   // A) 检查英文/数字词 token（包括去连字符/点形态，如 Three.js -> threejs）
   const wordRe = /[a-z0-9][a-z0-9._-]*/g;
-  let wm = wordRe.exec(field.folded);
-  while (wm !== null) {
+  for (const wm of field.folded.matchAll(wordRe)) {
     const rawWord = wm[0];
     const cleanWord = rawWord.replace(/[._-]+/g, '');
     for (const candidate of cleanWord !== rawWord ? [rawWord, cleanWord] : [rawWord]) {

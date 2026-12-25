@@ -20,7 +20,7 @@ export interface Orbit {
 
 const REF_A = 13;
 const REF_PERIOD = 60;
-const GM = Math.pow((2 * Math.PI) / REF_PERIOD, 2) * Math.pow(REF_A, 3);
+const GM = ((2 * Math.PI) / REF_PERIOD) ** 2 * REF_A ** 3;
 
 const Y = new THREE.Vector3(0, 1, 0);
 const X = new THREE.Vector3(1, 0, 0);
@@ -41,8 +41,13 @@ function place(o: Orbit, frame: THREE.Quaternion, E: number, out: THREE.Vector3)
 }
 
 // 由时间解开普勒方程 M = E - e·sinE（牛顿迭代，偏心率不大，几步就收敛）
-export function orbitPosition(o: Orbit, frame: THREE.Quaternion, t: number, out: THREE.Vector3): THREE.Vector3 {
-  const n = Math.sqrt(GM / Math.pow(o.a, 3));
+export function orbitPosition(
+  o: Orbit,
+  frame: THREE.Quaternion,
+  t: number,
+  out: THREE.Vector3,
+): THREE.Vector3 {
+  const n = Math.sqrt(GM / o.a ** 3);
   const M = o.m0 + n * t;
   let E = M;
   for (let i = 0; i < 6; i++) E -= (E - o.e * Math.sin(E) - M) / (1 - o.e * Math.cos(E));
@@ -53,7 +58,8 @@ export function orbitPosition(o: Orbit, frame: THREE.Quaternion, t: number, out:
 export function orbitPath(o: Orbit, segments = 2048): THREE.BufferGeometry {
   const frame = orbitFrame(o);
   const points: THREE.Vector3[] = [];
-  for (let i = 0; i < segments; i++) points.push(place(o, frame, (i / segments) * Math.PI * 2, new THREE.Vector3()));
+  for (let i = 0; i < segments; i++)
+    points.push(place(o, frame, (i / segments) * Math.PI * 2, new THREE.Vector3()));
   return new THREE.BufferGeometry().setFromPoints(points);
 }
 
@@ -74,8 +80,8 @@ function foilTexture(): THREE.CanvasTexture {
   for (let i = 0; i < 64; i++) {
     const light = i % 2 === 0;
     g.fillStyle = light ? 'rgba(255, 232, 168, 0.22)' : 'rgba(92, 56, 12, 0.20)';
-    const x = ((i * 47) % 256);
-    const y = ((i * 29) % 128);
+    const x = (i * 47) % 256;
+    const y = (i * 29) % 128;
     g.beginPath();
     g.moveTo(x, y);
     g.lineTo(x + 14 + (i % 18), y + ((i % 7) - 3) * 3);
@@ -107,7 +113,12 @@ function foilTexture(): THREE.CanvasTexture {
 
 // 五个探测器共用的材质，只建一次。
 // 只有吸积盘那一盏平行光，背光面会黑成一团剪影；都给一点自发光，暗面也看得出轮廓
-let shared: { hull: THREE.Material; foil: THREE.Material; dark: THREE.Material; glass: THREE.Material } | null = null;
+let shared: {
+  hull: THREE.Material;
+  foil: THREE.Material;
+  dark: THREE.Material;
+  glass: THREE.Material;
+} | null = null;
 function materials() {
   if (shared) return shared;
   shared = {
@@ -118,9 +129,24 @@ function materials() {
       roughness: 0.32,
       side: THREE.DoubleSide,
     }),
-    foil: new THREE.MeshStandardMaterial({ map: foilTexture(), emissive: 0x3a2a12, metalness: 0.85, roughness: 0.42 }),
-    dark: new THREE.MeshStandardMaterial({ color: 0x3a3f4a, emissive: 0x1a1d24, metalness: 0.6, roughness: 0.5 }),
-    glass: new THREE.MeshStandardMaterial({ color: 0x1b2433, emissive: 0x0b1626, metalness: 0.9, roughness: 0.15 }),
+    foil: new THREE.MeshStandardMaterial({
+      map: foilTexture(),
+      emissive: 0x3a2a12,
+      metalness: 0.85,
+      roughness: 0.42,
+    }),
+    dark: new THREE.MeshStandardMaterial({
+      color: 0x3a3f4a,
+      emissive: 0x1a1d24,
+      metalness: 0.6,
+      roughness: 0.5,
+    }),
+    glass: new THREE.MeshStandardMaterial({
+      color: 0x1b2433,
+      emissive: 0x0b1626,
+      metalness: 0.9,
+      roughness: 0.15,
+    }),
   };
   return shared;
 }
@@ -227,7 +253,9 @@ function probeGeometries(mats: ReturnType<typeof materials>) {
   hullList.push(sub);
   for (let k = 0; k < 3; k++) {
     const a = (k / 3) * Math.PI * 2 + Math.PI / 2;
-    darkList.push(rod(v(Math.cos(a) * R * 0.95, Math.sin(a) * R * 0.95, rimZ), v(0, 0, focusZ), 0.004, dark));
+    darkList.push(
+      rod(v(Math.cos(a) * R * 0.95, Math.sin(a) * R * 0.95, rimZ), v(0, 0, focusZ), 0.004, dark),
+    );
   }
 
   // 同位素电池桁架：上下两根主杆加斜撑，末端两节电池
@@ -238,7 +266,9 @@ function probeGeometries(mats: ReturnType<typeof materials>) {
   for (let i = 0; i < 4; i++) {
     const x0 = root + ((tip - root) / 4) * i;
     const x1 = x0 + (tip - root) / 4;
-    darkList.push(rod(v(x0, i % 2 ? 0.04 : -0.04, 0.08), v(x1, i % 2 ? -0.04 : 0.04, 0.08), 0.003, dark));
+    darkList.push(
+      rod(v(x0, i % 2 ? 0.04 : -0.04, 0.08), v(x1, i % 2 ? -0.04 : 0.04, 0.08), 0.003, dark),
+    );
   }
   for (const x of [0.86, 1.0]) {
     const rtg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.11, 12), dark);
@@ -273,7 +303,8 @@ function probeGeometries(mats: ReturnType<typeof materials>) {
   // 磁强计杆：又细又长，往斜上方伸
   darkList.push(rod(v(-0.12, 0.15, 0.06), v(-0.9, 1.15, 0.0), 0.004, dark));
   // 等离子波天线：机身下方一对 V 形细杆
-  for (const side of [-1, 1]) darkList.push(rod(v(0, -0.18, 0.12), v(side * 0.45, -0.95, 0.2), 0.003, dark));
+  for (const side of [-1, 1])
+    darkList.push(rod(v(0, -0.18, 0.12), v(side * 0.45, -0.95, 0.2), 0.003, dark));
 
   const beaconMesh = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8));
   beaconMesh.position.set(0, 0.22, 0.1);
@@ -294,7 +325,10 @@ function probeGeometries(mats: ReturnType<typeof materials>) {
 // - +x 一侧：三角桁架挑出去的两节同位素电池，带散热鳍片
 // - -x 一侧：科学仪器杆，末端是扫描平台和两个相机镜筒（朝 +z，也就是黑洞那边）
 // - 斜上方一根很长的磁强计杆，下方一对 V 形等离子波天线，机身顶上一盏信标灯
-export function buildProbe(beaconColor = 0xffd2a0): { group: THREE.Group; beacon: THREE.MeshBasicMaterial } {
+export function buildProbe(beaconColor = 0xffd2a0): {
+  group: THREE.Group;
+  beacon: THREE.MeshBasicMaterial;
+} {
   const mats = materials();
   const geos = probeGeometries(mats);
   const beacon = new THREE.MeshBasicMaterial({ color: beaconColor });

@@ -1,19 +1,19 @@
 ---
 import '../../styles/prose.css';
 import '../../styles/notice.css';
-import BaseLayout from '../../layouts/BaseLayout.astro';
+import KindIcon from '../../components/KindIcon.astro';
 import PageBackdrop from '../../components/PageBackdrop.astro';
 import PixelBackdrop from '../../components/PixelBackdrop.astro';
-import KindIcon from '../../components/KindIcon.astro';
 import TargetCursor from '../../components/TargetCursor.astro';
 import {
-  gameAlbums,
   games as fallbackGames,
+  gameAlbums,
   jelly2048Art,
   pageBackdrops,
   pelicanRideArt,
   site,
 } from '../../config/site';
+import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getGames } from '../../lib/content';
 import { resolveEmbeds } from '../../lib/embeds';
 
@@ -44,9 +44,7 @@ const items =
             cover: themedCover?.light ?? entry.data.cover ?? '',
             coverDark: themedCover?.dark ?? '',
             href,
-            rulesHtml: entry.body?.trim()
-              ? await resolveEmbeds(entry.rendered?.html ?? '')
-              : '',
+            rulesHtml: entry.body?.trim() ? await resolveEmbeds(entry.rendered?.html ?? '') : '',
             album,
           };
         }),
@@ -264,34 +262,7 @@ const items =
 </BaseLayout>
 
 <script>
-  function wireGameModals() {
-    document.querySelectorAll<HTMLButtonElement>('[data-open-rules], [data-open-album]').forEach((btn) => {
-      if (btn.dataset.wired) return;
-      btn.dataset.wired = '1';
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const id = btn.dataset.openRules || btn.dataset.openAlbum;
-        const dialog = id ? (document.getElementById(id) as HTMLDialogElement | null) : null;
-        dialog?.showModal();
-      });
-    });
-
-    document.querySelectorAll<HTMLDialogElement>('.game-rules-modal, .game-album-modal').forEach((dialog) => {
-      if (dialog.dataset.wired) return;
-      dialog.dataset.wired = '1';
-      dialog.addEventListener('click', (e) => {
-        if (
-          e.target === dialog ||
-          (e.target as HTMLElement).closest('[data-close-rules], [data-close-album]')
-        ) {
-          dialog.close();
-        }
-      });
-    });
-  }
-
-  wireGameModals();
-  document.addEventListener('astro:page-load', wireGameModals);
+  import '@features/game-lobby/client';
 </script>
 
 <style>

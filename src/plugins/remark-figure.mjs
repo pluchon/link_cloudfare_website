@@ -18,9 +18,7 @@ function escapeHtml(text) {
 // 只有独占一段的图片才套图版：`![](x) 后面还有字` 这种保持原样
 function loneImage(node) {
   if (!Array.isArray(node.children)) return null;
-  const kids = node.children.filter(
-    (child) => !(child.type === 'text' && !child.value.trim()),
-  );
+  const kids = node.children.filter((child) => !(child.type === 'text' && !child.value.trim()));
   return kids.length === 1 && kids[0].type === 'image' ? kids[0] : null;
 }
 

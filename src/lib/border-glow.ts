@@ -2,7 +2,10 @@
 // 零全局常驻循环、零逐帧强制回流，只在指针移动时更新单组 CSS 变量。
 
 export function bindBorderGlow(el: HTMLElement): () => void {
-  if (typeof window === 'undefined' || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+  if (
+    typeof window === 'undefined' ||
+    !window.matchMedia('(hover: hover) and (pointer: fine)').matches
+  ) {
     return () => {};
   }
 

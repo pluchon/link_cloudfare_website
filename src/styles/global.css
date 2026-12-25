@@ -1,4 +1,4 @@
-@import './warp.css';
+@import "./warp.css";
 
 /* ============================================================
    设计基底：细线骨架 + 大留白 + 克制排版
@@ -8,8 +8,12 @@
 :root {
   /* 字体栈：全部系统字体，零外部请求，无 FOUT */
   --font-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
-  --font-sans: "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, "SF Mono", Consolas, "Liberation Mono", monospace;
+  --font-sans:
+    "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system,
+    "Segoe UI", sans-serif;
+  --font-mono:
+    "JetBrains Mono", ui-monospace, SFMono-Regular, "SF Mono", Consolas, "Liberation Mono",
+    monospace;
 
   /* 尺度 */
   --page-max: 76rem;
@@ -38,7 +42,7 @@
   --accent-wash: rgba(198, 70, 47, 0.07);
   --search-glow-core: #df543a;
   --search-glow-mid: #f28a6c;
-  --search-glow-halo-1: rgba(215, 76, 52, 0.30);
+  --search-glow-halo-1: rgba(215, 76, 52, 0.3);
   --search-glow-halo-2: rgba(235, 114, 86, 0.17);
   --search-glow-halo-3: rgba(235, 114, 86, 0.07);
   --search-glow-border-op: 0.92;
@@ -221,7 +225,11 @@
   --glow-3: #22d3ee;
 }
 
-*, *::before, *::after { box-sizing: border-box; }
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
 
 html {
   -webkit-text-size-adjust: 100%;
@@ -233,10 +241,15 @@ html {
   -ms-overflow-style: none;
 }
 
-html::-webkit-scrollbar { width: 0; height: 0; }
+html::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
 
 @media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
+  html {
+    scroll-behavior: auto;
+  }
 }
 
 body {
@@ -253,14 +266,26 @@ body {
   min-height: 100vh;
 }
 
-a { color: inherit; text-decoration: none; }
+a {
+  color: inherit;
+  text-decoration: none;
+}
 
 /* 作者样式里的 display 会盖过 UA 的 [hidden]，这里补回来 */
-[hidden] { display: none !important; }
+[hidden] {
+  display: none !important;
+}
 
-img { max-width: 100%; height: auto; display: block; }
+img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
 
-::selection { background: var(--accent); color: #fff; }
+::selection {
+  background: var(--accent);
+  color: #fff;
+}
 
 :focus-visible {
   outline: 2px solid var(--accent);
@@ -285,14 +310,30 @@ img { max-width: 100%; height: auto; display: block; }
 }
 
 /* 列表逐条延迟；第 9 条之后不再累加，避免长列表末尾等太久 */
-.js .entry-list .entry:nth-child(1) { --reveal-i: 0; }
-.js .entry-list .entry:nth-child(2) { --reveal-i: 1; }
-.js .entry-list .entry:nth-child(3) { --reveal-i: 2; }
-.js .entry-list .entry:nth-child(4) { --reveal-i: 3; }
-.js .entry-list .entry:nth-child(5) { --reveal-i: 4; }
-.js .entry-list .entry:nth-child(6) { --reveal-i: 5; }
-.js .entry-list .entry:nth-child(7) { --reveal-i: 6; }
-.js .entry-list .entry:nth-child(n + 8) { --reveal-i: 7; }
+.js .entry-list .entry:nth-child(1) {
+  --reveal-i: 0;
+}
+.js .entry-list .entry:nth-child(2) {
+  --reveal-i: 1;
+}
+.js .entry-list .entry:nth-child(3) {
+  --reveal-i: 2;
+}
+.js .entry-list .entry:nth-child(4) {
+  --reveal-i: 3;
+}
+.js .entry-list .entry:nth-child(5) {
+  --reveal-i: 4;
+}
+.js .entry-list .entry:nth-child(6) {
+  --reveal-i: 5;
+}
+.js .entry-list .entry:nth-child(7) {
+  --reveal-i: 6;
+}
+.js .entry-list .entry:nth-child(n + 8) {
+  --reveal-i: 7;
+}
 
 @media (prefers-reduced-motion: reduce) {
   /* 不关掉动效，只把它压到几乎察觉不到——位移全去掉，只留极短的淡入 */
@@ -361,8 +402,12 @@ body.is-stage > main {
 }
 
 /* 竖细线：分区之间的骨架 */
-.ruled-top { border-top: var(--hair) solid var(--line); }
-.ruled-bottom { border-bottom: var(--hair) solid var(--line); }
+.ruled-top {
+  border-top: var(--hair) solid var(--line);
+}
+.ruled-bottom {
+  border-bottom: var(--hair) solid var(--line);
+}
 
 /* ---------- 小标签：等宽、字距拉开 ---------- */
 
@@ -415,7 +460,9 @@ body.is-stage > main {
   transition: transform var(--dur-2) var(--ease-out);
 }
 
-.brand:hover .brand__mark { transform: scale(1.08) rotate(-4deg); }
+.brand:hover .brand__mark {
+  transform: scale(1.08) rotate(-4deg);
+}
 
 .site-nav {
   margin-left: auto;
@@ -465,12 +512,20 @@ body.is-stage > main {
   transition: transform var(--dur-2) var(--ease-out);
 }
 
-.site-nav a:hover .site-nav__icon { transform: rotate(-8deg) scale(1.08); }
+.site-nav a:hover .site-nav__icon {
+  transform: rotate(-8deg) scale(1.08);
+}
 
-.site-nav a:hover { color: var(--fg); }
+.site-nav a:hover {
+  color: var(--fg);
+}
 .site-nav a:hover::after,
-.site-nav a[aria-current="page"]::after { transform: scaleX(1); }
-.site-nav a[aria-current="page"] { color: var(--fg); }
+.site-nav a[aria-current="page"]::after {
+  transform: scaleX(1);
+}
+.site-nav a[aria-current="page"] {
+  color: var(--fg);
+}
 
 /* 深浅切换和主题色是一组工具，和左边的导航拉开距离，中间一道发丝线隔开 */
 .tools {
@@ -500,10 +555,14 @@ body.is-stage > main {
   background: transparent;
   color: var(--fg-muted);
   cursor: pointer;
-  transition: color var(--dur-1) var(--ease-out), transform var(--dur-2) var(--ease-out);
+  transition:
+    color var(--dur-1) var(--ease-out),
+    transform var(--dur-2) var(--ease-out);
 }
 
-.icon-btn:hover { color: var(--accent); }
+.icon-btn:hover {
+  color: var(--accent);
+}
 
 .icon-btn svg {
   width: 1.0625rem;
@@ -511,12 +570,18 @@ body.is-stage > main {
   transition: transform 780ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.icon-btn:hover svg { transform: rotate(15deg); }
+.icon-btn:hover svg {
+  transform: rotate(15deg);
+}
 /* 空间/导图切换属于几何图标，悬浮轻轻放大即可，不歪斜 */
-.icon-btn--view:hover svg { transform: scale(1.08); }
+.icon-btn--view:hover svg {
+  transform: scale(1.08);
+}
 
 /* 点击那一下图标转半圈再回来 */
-.icon-btn[data-spin='1'] svg { transform: rotate(180deg) scale(0.82); }
+.icon-btn[data-spin="1"] svg {
+  transform: rotate(180deg) scale(0.82);
+}
 
 /* 公告铃铛：KindIcon 按 1em 定大小，这里把 1em 调成和其他工具图标一样大 */
 .bell {
@@ -524,7 +589,9 @@ body.is-stage > main {
   font-size: 1.0625rem;
 }
 
-.bell[aria-current='page'] { color: var(--accent); }
+.bell[aria-current="page"] {
+  color: var(--accent);
+}
 
 /* 红点固定用红色，不跟主题色走：淡雅绿下强调色是绿的，那就不是红点了 */
 .bell__dot {
@@ -537,8 +604,12 @@ body.is-stage > main {
   background: #e5484d;
 }
 
-:root[data-theme="dark"] .icon-sun { display: none; }
-:root:not([data-theme="dark"]) .icon-moon { display: none; }
+:root[data-theme="dark"] .icon-sun {
+  display: none;
+}
+:root:not([data-theme="dark"]) .icon-moon {
+  display: none;
+}
 
 /* ---------- 主题色菜单 ---------- */
 
@@ -577,8 +648,14 @@ body.is-stage > main {
 }
 
 @keyframes nn-palette-in {
-  from { opacity: 0; transform: translateY(-4px); }
-  to { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .palette__item {
@@ -594,15 +671,24 @@ body.is-stage > main {
   font-size: 0.8125rem;
   text-align: left;
   cursor: pointer;
-  transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+  transition:
+    background var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out);
 }
 
-.palette__item:hover { background: var(--bg-sunken); color: var(--fg); }
+.palette__item:hover {
+  background: var(--bg-sunken);
+  color: var(--fg);
+}
 
-.palette__item[aria-checked='true'] { color: var(--accent); }
+.palette__item[aria-checked="true"] {
+  color: var(--accent);
+}
 
 /* 选中的那一行最右侧打一个勾 */
-.palette__name { flex: 1; }
+.palette__name {
+  flex: 1;
+}
 
 .palette__tick {
   width: 0.85rem;
@@ -611,7 +697,9 @@ body.is-stage > main {
   opacity: 0;
 }
 
-.palette__item[aria-checked='true'] .palette__tick { opacity: 1; }
+.palette__item[aria-checked="true"] .palette__tick {
+  opacity: 1;
+}
 
 .palette__dot {
   width: 0.7rem;
@@ -623,15 +711,30 @@ body.is-stage > main {
 
 /* 中屏（<= 72rem）：右侧工具栏增加主页切换图标后，全称站名与七项导航同处一行会超宽，
    先切换成短站名并收紧导航间距，保持单行不溢出 */
-.brand__short { display: none; }
+.brand__short {
+  display: none;
+}
 
 @media (max-width: 72rem) {
-  .site-header__inner { gap: 0.75rem; }
-  .brand__full { display: none; }
-  .brand__short { display: inline; }
-  .site-nav { gap: 0.1rem; }
-  .site-nav a { padding: 0.4rem 0.5rem; }
-  .tools { margin-left: 0.5rem; padding-left: 0.5rem; }
+  .site-header__inner {
+    gap: 0.75rem;
+  }
+  .brand__full {
+    display: none;
+  }
+  .brand__short {
+    display: inline;
+  }
+  .site-nav {
+    gap: 0.1rem;
+  }
+  .site-nav a {
+    padding: 0.4rem 0.5rem;
+  }
+  .tools {
+    margin-left: 0.5rem;
+    padding-left: 0.5rem;
+  }
 }
 
 /* 短站名、七个导航项和七个工具图标放不进一行时，导航换到第二行 */
@@ -643,7 +746,9 @@ body.is-stage > main {
     padding-block: 0.45rem 0.2rem;
   }
 
-  .brand { font-size: 0.9375rem; }
+  .brand {
+    font-size: 0.9375rem;
+  }
 
   .tools {
     margin-left: auto;
@@ -662,32 +767,75 @@ body.is-stage > main {
   }
 
   /* 七项加一道竖线，375 宽要挤得下：内边距、图标和字距都收一点 */
-  .site-nav a { gap: 0.15rem; padding: 0.45rem 0.12rem; font-size: 0.78125rem; }
-  .site-nav__icon { font-size: 1em; }
-  .site-nav__sep { margin-inline: 0.1rem; }
+  .site-nav a {
+    gap: 0.15rem;
+    padding: 0.45rem 0.12rem;
+    font-size: 0.78125rem;
+  }
+  .site-nav__icon {
+    font-size: 1em;
+  }
+  .site-nav__sep {
+    margin-inline: 0.1rem;
+  }
   /* 下划线要跟着改后的内边距收，否则会伸到文字外面 */
-  .site-nav a::after { left: 0.12rem; right: 0.12rem; }
+  .site-nav a::after {
+    left: 0.12rem;
+    right: 0.12rem;
+  }
 }
 
 /* 375 档：工具栏有七枚图标与两道分隔线，略收窄单格宽度保右缘留白 */
 @media (max-width: 26rem) {
-  .tools { gap: 0; }
-  .tools__sep { margin-inline: 0.15rem; }
-  .icon-btn { width: 2.05rem; }
+  .tools {
+    gap: 0;
+  }
+  .tools__sep {
+    margin-inline: 0.15rem;
+  }
+  .icon-btn {
+    width: 2.05rem;
+  }
 }
 
 /* 再窄（320 一档）连导航图标也放不下了，只留文字，同时收紧工具按钮保单行不溢出 */
 @media (max-width: 22.5rem) {
-  .brand { gap: 0.35rem; font-size: 0.875rem; }
-  .brand__mark { width: 1.35rem; height: 1.35rem; }
-  .site-nav__icon { display: none; }
-  .site-nav a { padding: 0.45rem 0.2rem; }
-  .site-nav a::after { left: 0.2rem; right: 0.2rem; }
-  .tools__sep { margin-inline: 0.1rem; }
-  .icon-btn { width: 1.72rem; height: 2rem; }
-  .icon-btn svg { width: 0.95rem; height: 0.95rem; }
-  .bell { font-size: 0.95rem; }
-  .bell__dot { top: 0.35rem; right: 0.28rem; }
+  .brand {
+    gap: 0.35rem;
+    font-size: 0.875rem;
+  }
+  .brand__mark {
+    width: 1.35rem;
+    height: 1.35rem;
+  }
+  .site-nav__icon {
+    display: none;
+  }
+  .site-nav a {
+    padding: 0.45rem 0.2rem;
+  }
+  .site-nav a::after {
+    left: 0.2rem;
+    right: 0.2rem;
+  }
+  .tools__sep {
+    margin-inline: 0.1rem;
+  }
+  .icon-btn {
+    width: 1.72rem;
+    height: 2rem;
+  }
+  .icon-btn svg {
+    width: 0.95rem;
+    height: 0.95rem;
+  }
+  .bell {
+    font-size: 0.95rem;
+  }
+  .bell__dot {
+    top: 0.35rem;
+    right: 0.28rem;
+  }
 }
 
 /* ---------- 页脚 ---------- */
@@ -707,17 +855,15 @@ body.is-stage > main {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background-image: repeating-linear-gradient(
-    45deg,
-    var(--line) 0 1px,
-    transparent 1px 7px
-  );
+  background-image: repeating-linear-gradient(45deg, var(--line) 0 1px, transparent 1px 7px);
   opacity: 0.45;
   mask-image: linear-gradient(to bottom, transparent, #000 55%, #000);
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 55%, #000);
 }
 
-.site-footer__inner { position: relative; }
+.site-footer__inner {
+  position: relative;
+}
 
 .site-footer__inner {
   display: flex;
@@ -727,10 +873,16 @@ body.is-stage > main {
   justify-content: space-between;
 }
 
-.site-footer a { color: var(--fg-muted); }
-.site-footer a:hover { color: var(--accent); }
+.site-footer a {
+  color: var(--fg-muted);
+}
+.site-footer a:hover {
+  color: var(--accent);
+}
 
-.footer-note { color: var(--fg-muted); }
+.footer-note {
+  color: var(--fg-muted);
+}
 
 /* ---------- 深浅切换：幕布上的一幅线条画 ----------
    幕布先淡入盖满，完全不透明之后才切主题，画播完，幕布淡出露出新主题。
@@ -771,7 +923,7 @@ body.is-stage > main {
   transition: opacity 240ms cubic-bezier(0.33, 1, 0.68, 1);
 }
 
-.theme-scene[data-mode='night'] {
+.theme-scene[data-mode="night"] {
   --scene-bg: #fff;
   --scene-ink: #1c1c1e;
 }
@@ -781,13 +933,13 @@ body.is-stage > main {
    自定义属性得注册成 <color> 才能插值，浏览器不支持 @property 时退化成中途跳一次色。
    380ms 结束，比最早起笔的那根草（300ms）稍晚一点，不会出现底色和线条撞成一片灰的帧 */
 @property --scene-bg {
-  syntax: '<color>';
+  syntax: "<color>";
   inherits: true;
   initial-value: #000;
 }
 
 @property --scene-ink {
-  syntax: '<color>';
+  syntax: "<color>";
   inherits: true;
   initial-value: #ececec;
 }
@@ -796,23 +948,37 @@ body.is-stage > main {
   animation: nn-tint-day 380ms cubic-bezier(0.33, 1, 0.68, 1) both;
 }
 
-.theme-scene[data-mode='night'] {
+.theme-scene[data-mode="night"] {
   animation-name: nn-tint-night;
 }
 
 @keyframes nn-tint-day {
-  from { --scene-bg: #000; --scene-ink: #ececec; }
-  to { --scene-bg: #fff; --scene-ink: #1c1c1e; }
+  from {
+    --scene-bg: #000;
+    --scene-ink: #ececec;
+  }
+  to {
+    --scene-bg: #fff;
+    --scene-ink: #1c1c1e;
+  }
 }
 
 @keyframes nn-tint-night {
-  from { --scene-bg: #fff; --scene-ink: #1c1c1e; }
-  to { --scene-bg: #000; --scene-ink: #ececec; }
+  from {
+    --scene-bg: #fff;
+    --scene-ink: #1c1c1e;
+  }
+  to {
+    --scene-bg: #000;
+    --scene-ink: #ececec;
+  }
 }
 
-.theme-scene[data-open='1'] { opacity: 1; }
+.theme-scene[data-open="1"] {
+  opacity: 1;
+}
 
-.theme-scene[data-leaving='1'] {
+.theme-scene[data-leaving="1"] {
   opacity: 0;
   transition-duration: 460ms;
   transition-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
@@ -838,16 +1004,26 @@ body.is-stage > main {
 }
 
 /* 夜里月亮抬高一点，别压在湖的水平线上 */
-.theme-scene[data-mode='night'] .theme-scene__icon { top: 42%; }
+.theme-scene[data-mode="night"] .theme-scene__icon {
+  top: 42%;
+}
 
 @keyframes nn-rise {
-  from { transform: translate(-50%, calc(-50% + var(--rise-y, 240px))) scale(0.94); }
-  to { transform: translate(-50%, -50%) scale(0.94); }
+  from {
+    transform: translate(-50%, calc(-50% + var(--rise-y, 240px))) scale(0.94);
+  }
+  to {
+    transform: translate(-50%, -50%) scale(0.94);
+  }
 }
 
 @keyframes nn-icon-breathe {
-  from { transform: translate(-50%, -50%) scale(0.94); }
-  to { transform: translate(-50%, -50%) scale(1.03); }
+  from {
+    transform: translate(-50%, -50%) scale(0.94);
+  }
+  to {
+    transform: translate(-50%, -50%) scale(1.03);
+  }
 }
 
 /* 日月本体不画线，它是升上来的整个形状。
@@ -859,13 +1035,15 @@ body.is-stage > main {
   stroke-linejoin: round;
 }
 
-.theme-scene[data-retract='1'] .theme-scene__orb,
-.theme-scene[data-retract='1'] .theme-scene__star {
+.theme-scene[data-retract="1"] .theme-scene__orb,
+.theme-scene[data-retract="1"] .theme-scene__star {
   animation: nn-fade-out 460ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
 }
 
 @keyframes nn-fade-out {
-  to { opacity: 0; }
+  to {
+    opacity: 0;
+  }
 }
 
 /* ---------- 画线 ----------
@@ -885,19 +1063,35 @@ body.is-stage > main {
 }
 
 @keyframes nn-draw {
-  0% { stroke-dashoffset: 1.04; opacity: 0; }
-  12% { opacity: 1; }
-  100% { stroke-dashoffset: 0; opacity: 1; }
+  0% {
+    stroke-dashoffset: 1.04;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
 }
 
-.theme-scene[data-retract='1'] .theme-scene__icon .draw {
+.theme-scene[data-retract="1"] .theme-scene__icon .draw {
   animation: nn-undraw 480ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
 }
 
 @keyframes nn-undraw {
-  0% { stroke-dashoffset: 0; opacity: 1; }
-  85% { opacity: 1; }
-  100% { stroke-dashoffset: 1.04; opacity: 0; }
+  0% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 1.04;
+    opacity: 0;
+  }
 }
 
 /* ---------- 白天 ---------- */
@@ -913,7 +1107,9 @@ body.is-stage > main {
 }
 
 @keyframes nn-ray-in {
-  to { opacity: 1; }
+  to {
+    opacity: 1;
+  }
 }
 
 /* 光线一开始很短（光弱），随着太阳升起慢慢变长（光强），到位之后才开始转 */
@@ -926,13 +1122,21 @@ body.is-stage > main {
 }
 
 @keyframes nn-rays-grow {
-  from { transform: scale(0.72); }
-  to { transform: scale(1); }
+  from {
+    transform: scale(0.72);
+  }
+  to {
+    transform: scale(1);
+  }
 }
 
 @keyframes nn-rays-turn {
-  from { transform: scale(1) rotate(-8deg); }
-  to { transform: scale(1) rotate(32deg); }
+  from {
+    transform: scale(1) rotate(-8deg);
+  }
+  to {
+    transform: scale(1) rotate(32deg);
+  }
 }
 
 /* 云：画完之后由灰转白，再慢慢飘。
@@ -947,13 +1151,21 @@ body.is-stage > main {
 }
 
 @keyframes nn-cloud-drift {
-  from { transform: translateX(0); }
-  to { transform: translateX(var(--drift, 8px)); }
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(var(--drift, 8px));
+  }
 }
 
 @keyframes nn-cloud-bright {
-  from { stroke-opacity: 0.35; }
-  to { stroke-opacity: 1; }
+  from {
+    stroke-opacity: 0.35;
+  }
+  to {
+    stroke-opacity: 1;
+  }
 }
 
 /* 一行大雁往右上方飞远，越飞越小 */
@@ -962,8 +1174,12 @@ body.is-stage > main {
 }
 
 @keyframes nn-flock-away {
-  from { transform: translate(0, 0) scale(1); }
-  to { transform: translate(70px, -46px) scale(0.5); }
+  from {
+    transform: translate(0, 0) scale(1);
+  }
+  to {
+    transform: translate(70px, -46px) scale(0.5);
+  }
 }
 
 .theme-scene__bird {
@@ -981,12 +1197,18 @@ body.is-stage > main {
 }
 
 @keyframes nn-bird-in {
-  to { opacity: 0.85; }
+  to {
+    opacity: 0.85;
+  }
 }
 
 @keyframes nn-bird-flap {
-  from { transform: scaleY(1); }
-  to { transform: scaleY(0.4); }
+  from {
+    transform: scaleY(1);
+  }
+  to {
+    transform: scaleY(0.4);
+  }
 }
 
 /* ---------- 夜里 ---------- */
@@ -1003,13 +1225,24 @@ body.is-stage > main {
 }
 
 @keyframes nn-star-in {
-  from { opacity: 0; transform: scale(0.2) rotate(-45deg); }
-  to { opacity: 1; transform: scale(1) rotate(0deg); }
+  from {
+    opacity: 0;
+    transform: scale(0.2) rotate(-45deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
 }
 
 @keyframes nn-star-twinkle {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.4; }
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
 }
 
 /* 流星：从左下往右上缓缓划过。尾巴的渐变由 #nn-meteor-trail 提供；
@@ -1023,10 +1256,20 @@ body.is-stage > main {
 }
 
 @keyframes nn-meteor {
-  0% { opacity: 0; transform: translate(0, 0); }
-  25% { opacity: 1; }
-  70% { opacity: 1; }
-  100% { opacity: 0; transform: translate(var(--run, 46px), calc(-1 * var(--run, 46px))); }
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  25% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--run, 46px), calc(-1 * var(--run, 46px)));
+  }
 }
 
 /* 银河：一条斜挂的星带，靠几百个小点堆出来。
@@ -1038,7 +1281,9 @@ body.is-stage > main {
 }
 
 @keyframes nn-dust-in {
-  to { opacity: var(--o, 0.6); }
+  to {
+    opacity: var(--o, 0.6);
+  }
 }
 
 /* 荷叶：一个填了底色的椭圆，淡入；缺口那一笔由旁边的 .draw 画 */
@@ -1050,7 +1295,9 @@ body.is-stage > main {
 }
 
 @keyframes nn-pad-in {
-  to { opacity: 1; }
+  to {
+    opacity: 1;
+  }
 }
 
 /* ---------- 天空层与中景层 ---------- */
@@ -1091,9 +1338,17 @@ body.is-stage > main {
 }
 
 @keyframes nn-draw-solid {
-  0% { stroke-dashoffset: 1.04; stroke-opacity: 0; }
-  12% { stroke-opacity: var(--ink, 1); }
-  100% { stroke-dashoffset: 0; stroke-opacity: var(--ink, 1); }
+  0% {
+    stroke-dashoffset: 1.04;
+    stroke-opacity: 0;
+  }
+  12% {
+    stroke-opacity: var(--ink, 1);
+  }
+  100% {
+    stroke-dashoffset: 0;
+    stroke-opacity: var(--ink, 1);
+  }
 }
 
 /* 只有没被缩放过的元素才用 non-scaling-stroke：
@@ -1141,13 +1396,18 @@ body.is-stage > main {
 }
 
 @keyframes nn-sway {
-  from { transform: rotate(-3deg); }
-  to { transform: rotate(3deg); }
+  from {
+    transform: rotate(-3deg);
+  }
+  to {
+    transform: rotate(3deg);
+  }
 }
 
 /* 草里的小花：花茎自己画线，花瓣等茎画完再张开，整朵跟着草一起摇 */
 .theme-scene__flower {
-  animation: nn-sway var(--sway, 3200ms) cubic-bezier(0.37, 0, 0.63, 1) var(--delay, 0ms) infinite alternate;
+  animation: nn-sway var(--sway, 3200ms) cubic-bezier(0.37, 0, 0.63, 1) var(--delay, 0ms) infinite
+    alternate;
 }
 
 .theme-scene__petals {
@@ -1161,8 +1421,14 @@ body.is-stage > main {
 }
 
 @keyframes nn-petals-in {
-  from { opacity: 0; transform: scale(0.2); }
-  to { opacity: 0.9; transform: scale(1); }
+  from {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  to {
+    opacity: 0.9;
+    transform: scale(1);
+  }
 }
 
 /* 萤火虫：草叶上方的小光点，慢慢漂，忽明忽暗 */
@@ -1171,22 +1437,34 @@ body.is-stage > main {
   opacity: 0;
   animation:
     nn-firefly-in 600ms ease-out var(--delay, 0ms) forwards,
-    nn-firefly-float var(--float, 2600ms) cubic-bezier(0.37, 0, 0.63, 1) var(--delay, 0ms) infinite alternate,
-    nn-firefly-glow var(--glow, 1400ms) ease-in-out calc(var(--delay, 0ms) + 600ms) infinite alternate;
+    nn-firefly-float var(--float, 2600ms) cubic-bezier(0.37, 0, 0.63, 1) var(--delay, 0ms) infinite
+    alternate,
+    nn-firefly-glow var(--glow, 1400ms) ease-in-out calc(var(--delay, 0ms) + 600ms) infinite
+    alternate;
 }
 
 @keyframes nn-firefly-in {
-  to { opacity: 0.9; }
+  to {
+    opacity: 0.9;
+  }
 }
 
 @keyframes nn-firefly-float {
-  from { transform: translate(0, 0); }
-  to { transform: translate(var(--dx, 6px), var(--dy, -10px)); }
+  from {
+    transform: translate(0, 0);
+  }
+  to {
+    transform: translate(var(--dx, 6px), var(--dy, -10px));
+  }
 }
 
 @keyframes nn-firefly-glow {
-  from { opacity: 0.9; }
-  to { opacity: 0.2; }
+  from {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 0.2;
+  }
 }
 
 /* 白天草上的小飞虫：和萤火虫同一套飘动，但它是两笔小翅膀 */
@@ -1200,7 +1478,9 @@ body.is-stage > main {
 /* ---------- 连线上的流动光点 ---------- */
 
 @keyframes nn-wire-flow {
-  to { stroke-dashoffset: calc(-1 * var(--wire-len, 100px)); }
+  to {
+    stroke-dashoffset: calc(-1 * var(--wire-len, 100px));
+  }
 }
 
 /* ---------- 封面占位：还没填 OSS 图时用它，不放破图 ---------- */
@@ -1215,7 +1495,9 @@ body.is-stage > main {
 
 /* ---------- 条目列表：左封面右内容 ---------- */
 
-.entry-list { border-top: var(--hair) solid var(--line); }
+.entry-list {
+  border-top: var(--hair) solid var(--line);
+}
 
 .entry {
   display: grid;
@@ -1268,7 +1550,9 @@ body.is-stage > main {
   pointer-events: none;
 }
 
-.entry:hover .entry__cover-wrap::after { left: 125%; }
+.entry:hover .entry__cover-wrap::after {
+  left: 125%;
+}
 
 /* 悬停时左侧朱红竖线自上而下长出来 */
 .entry::before {
@@ -1284,15 +1568,21 @@ body.is-stage > main {
   transition: transform var(--dur-2) var(--ease-line);
 }
 
-.entry:hover { background: var(--accent-wash); }
-.entry:hover::before { transform: scaleY(1); }
+.entry:hover {
+  background: var(--accent-wash);
+}
+.entry:hover::before {
+  transform: scaleY(1);
+}
 
 /* 内容整体右移用 transform，避免 padding 动画每帧触发重排 */
 .entry > *:not(.entry__hit) {
   transition: transform var(--dur-2) var(--ease-out);
 }
 
-.entry:hover > *:not(.entry__hit) { transform: translateX(0.75rem); }
+.entry:hover > *:not(.entry__hit) {
+  transform: translateX(0.75rem);
+}
 
 .entry__date {
   display: flex;
@@ -1312,7 +1602,9 @@ body.is-stage > main {
   margin: 0.5rem 0 0;
 }
 
-.entry:hover .entry__title { color: var(--accent); }
+.entry:hover .entry__title {
+  color: var(--accent);
+}
 
 .entry__summary {
   margin: 0.4rem 0 0;
@@ -1331,7 +1623,9 @@ body.is-stage > main {
     gap: 0 1.25rem;
   }
 
-  .entry__cover-wrap { width: 10rem; }
+  .entry__cover-wrap {
+    width: 10rem;
+  }
 }
 
 @media (max-width: 40rem) {
@@ -1341,7 +1635,9 @@ body.is-stage > main {
     padding-block: 1.25rem;
   }
 
-  .entry__cover-wrap { width: 100%; }
+  .entry__cover-wrap {
+    width: 100%;
+  }
 }
 
 /* ---------- 标签 ---------- */
@@ -1354,12 +1650,21 @@ body.is-stage > main {
   font-size: 0.6875rem;
   letter-spacing: 0.05em;
   color: var(--fg-muted);
-  transition: border-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+  transition:
+    border-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out);
 }
 
-a.tag:hover { border-color: var(--accent); color: var(--accent); }
+a.tag:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
 
-.tag-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
 
 /* 点开看大图。正文里的图和 mermaid 图都限了高，缩小之后靠这层看细节 */
 .lightbox {
@@ -1375,18 +1680,25 @@ a.tag:hover { border-color: var(--accent); color: var(--accent); }
   transition: opacity var(--dur-2) var(--ease-out);
 }
 
-.lightbox[data-open='1'] { opacity: 1; }
+.lightbox[data-open="1"] {
+  opacity: 1;
+}
 
 /* 尺寸只能按视口算：栅格单元的高度是内容撑出来的，
    写 max-height: 100% 等于没限制，大图会从屏幕上下溢出去 */
 .lightbox img {
   max-width: calc(100vw - 4rem);
   max-height: calc(100vh - 5.5rem);
-  max-height: calc(100dvh - 5.5rem);
+
   width: auto;
   height: auto;
   border: var(--hair) solid var(--line);
   background: var(--bg-sunken);
+}
+@supports (height: 100dvh) {
+  .lightbox img {
+    max-height: calc(100dvh - 5.5rem);
+  }
 }
 
 /* mermaid 的 SVG 是矢量的，放大不会糊，所以按视口尽量放大。
@@ -1433,10 +1745,15 @@ a.tag:hover { border-color: var(--accent); color: var(--accent); }
   color: var(--fg-muted);
   border-bottom: var(--hair) solid var(--line-strong);
   padding-bottom: 0.15rem;
-  transition: color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out);
+  transition:
+    color var(--dur-1) var(--ease-out),
+    border-color var(--dur-1) var(--ease-out);
 }
 
-.text-link:hover { color: var(--accent); border-color: var(--accent); }
+.text-link:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
 
 /* ---------- 搜索 / 筛选框沿边主题色辉光（仅桌面端指针悬浮按需激活，零常驻耗电） ---------- */
 

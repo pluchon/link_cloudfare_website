@@ -11,6 +11,24 @@ import {
 import { encodePinyin } from './search-index';
 
 describe('search-engine', () => {
+  it('finishes unmatched Latin prefixes and checks words beyond the first token', () => {
+    const raw = 'Cloudflare GitHub';
+    const field = prepareField(raw);
+    const search = (input: string) =>
+      matchField(field, parseQuery(input).terms[0], { allowTypo: true });
+    expect(search('meng')).toBeNull();
+    const match = search('githbu');
+    expect(match?.tier).toBe(5);
+    expect(highlightRanges(raw, match?.ranges ?? [])).toBe('Cloudflare <mark>GitHub</mark>');
+  });
+
+  it('highlights mixed pinyin and Chinese in the original title', () => {
+    const raw = '项目介绍 萌部落社区 AI';
+    const field = prepareField(raw, encodePinyin(raw, true));
+    const match = matchField(field, parseQuery('meng部落').terms[0], { allowTypo: true });
+    expect(highlightRanges(raw, match?.ranges ?? [])).toBe('项目介绍 <mark>萌部落</mark>社区 AI');
+  });
+
   it('folds traditional Chinese to simplified preserving UTF-16 length', () => {
     const trad = '斯隆長城與星海漫遊';
     const folded = fold(trad);

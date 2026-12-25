@@ -1,17 +1,17 @@
+import { createDealer, TRAY_CAP } from './dealer';
 import {
+  type Blob,
+  type Bounds,
   containsPoint,
   createWorld,
   hopInTray,
-  predictLanding,
   makeBlob,
+  predictLanding,
   radiusOf,
   setVelocity,
   step,
   topOf,
-  type Blob,
-  type Bounds,
 } from './physics';
-import { createDealer, TRAY_CAP } from './dealer';
 import { createDing } from './sound';
 
 // 逻辑坐标：高固定 600，宽在开局时按画板的宽高比定（400–1000），PC 上是一口宽井，手机上是窄井。
@@ -250,7 +250,14 @@ export function mountJelly(root: HTMLElement): () => void {
         }
       }
       ding.play(speed);
-      if (started) popups.push({ text: `+${merged.value}`, x: merged.cx, y: merged.cy - merged.targetR * 0.4, t: 0, color: colorOf(merged.level) });
+      if (started)
+        popups.push({
+          text: `+${merged.value}`,
+          x: merged.cx,
+          y: merged.cy - merged.targetR * 0.4,
+          t: 0,
+          color: colorOf(merged.level),
+        });
       if (merged.value === 2048 && !reached) {
         reached = true;
         toastT = 2.4;
@@ -260,7 +267,17 @@ export function mountJelly(root: HTMLElement): () => void {
 
   // ---------- 主题 ----------
   let dark = false;
-  let theme = { fg: '#000', muted: '#666', faint: '#999', line: '#ddd', strong: '#ccc', accent: '#c6462f', pink: '#f3a3bd', mono: 'monospace', serif: 'serif' };
+  let theme = {
+    fg: '#000',
+    muted: '#666',
+    faint: '#999',
+    line: '#ddd',
+    strong: '#ccc',
+    accent: '#c6462f',
+    pink: '#f3a3bd',
+    mono: 'monospace',
+    serif: 'serif',
+  };
   // 每一级的颜色每帧都要用好几次，拼好的字符串缓存起来，主题变了再清掉
   const colorCache = new Map<number, string>();
   function readTheme() {
@@ -298,7 +315,10 @@ export function mountJelly(root: HTMLElement): () => void {
     renderLadder();
     if (!running) draw();
   });
-  themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-palette'] });
+  themeWatch.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme', 'data-palette'],
+  });
 
   // ---------- 画布尺寸：按逻辑宽高比装进画板，多出来的留白居中 ----------
   let scale = 1;
@@ -511,7 +531,14 @@ export function mountJelly(root: HTMLElement): () => void {
     ctx.closePath();
   }
 
-  function label(text: string, x: number, y: number, align: CanvasTextAlign, color = theme.faint, c = ctx) {
+  function label(
+    text: string,
+    x: number,
+    y: number,
+    align: CanvasTextAlign,
+    color = theme.faint,
+    c = ctx,
+  ) {
     c.fillStyle = color;
     c.font = `9px ${theme.mono}`;
     c.textAlign = align;
@@ -617,7 +644,15 @@ export function mountJelly(root: HTMLElement): () => void {
     if (!pull) return;
     const len = Math.hypot(pull.ox, pull.oy) || 1;
     const speed = pull.down ? LAUNCH : HOP_LAUNCH;
-    const landed = predictLanding(world, blob, pull.ox * speed, pull.oy * speed, pull.down, STEP, aimPath);
+    const landed = predictLanding(
+      world,
+      blob,
+      pull.ox * speed,
+      pull.oy * speed,
+      pull.down,
+      STEP,
+      aimPath,
+    );
     const n = aimPath.length;
     const reach2 = (blob.bound + 6 + len * 0.9) ** 2;
     let from = -1;
@@ -749,7 +784,11 @@ export function mountJelly(root: HTMLElement): () => void {
       ctx.font = `600 11px ${theme.mono}`;
       ctx.textAlign = 'right';
       ctx.textBaseline = 'bottom';
-      ctx.fillText(`${Math.max(0, DANGER_LIMIT - dangerT).toFixed(1)}s`, bounds.wellR - 4, DANGER_Y - 4);
+      ctx.fillText(
+        `${Math.max(0, DANGER_LIMIT - dangerT).toFixed(1)}s`,
+        bounds.wellR - 4,
+        DANGER_Y - 4,
+      );
     }
 
     if (grabbed && world.grab) drawGuide(grabbed, px);
@@ -784,11 +823,18 @@ export function mountJelly(root: HTMLElement): () => void {
   function syncHud(force = false) {
     const best = Math.max(store.best, score);
     const t = formatTime(time);
-    if (force || shown.score !== score) scoreEl.textContent = String((shown.score = score));
-    if (force || shown.best !== best) bestEl.textContent = String((shown.best = best));
+    if (force || shown.score !== score) {
+      shown.score = score;
+      scoreEl.textContent = String(score);
+    }
+    if (force || shown.best !== best) {
+      shown.best = best;
+      bestEl.textContent = String(best);
+    }
     if (force || shown.time !== t) timeEl.textContent = shown.time = t;
     if (force || shown.tile !== tile) {
-      tileEl.textContent = String((shown.tile = tile));
+      shown.tile = tile;
+      tileEl.textContent = String(tile);
       renderLadder();
     }
   }
@@ -828,7 +874,13 @@ export function mountJelly(root: HTMLElement): () => void {
     recordsEl.replaceChildren(
       ...store.records.map((r, i) => {
         const tr = document.createElement('tr');
-        tr.append(cell(String(i + 1)), cell(String(r.score)), cell(String(r.tile)), cell(formatTime(r.time)), cell(r.at.slice(5)));
+        tr.append(
+          cell(String(i + 1)),
+          cell(String(r.score)),
+          cell(String(r.tile)),
+          cell(formatTime(r.time)),
+          cell(r.at.slice(5)),
+        );
         return tr;
       }),
     );
@@ -839,13 +891,19 @@ export function mountJelly(root: HTMLElement): () => void {
   // 面板剩下多高就显示几行，放不下的整行藏掉；手机上记录在画板下面，固定显示前 5 行
   function fitRecords() {
     const rows = Array.from(recordsEl.children) as HTMLElement[];
-    rows.forEach((row) => (row.hidden = false));
+    rows.forEach((row) => {
+      row.hidden = false;
+    });
     if (narrow.matches) {
-      rows.forEach((row, i) => (row.hidden = i >= 5));
+      rows.forEach((row, i) => {
+        row.hidden = i >= 5;
+      });
       return;
     }
     const bottom = recordsBox.getBoundingClientRect().bottom;
-    rows.forEach((row) => (row.hidden = row.getBoundingClientRect().bottom > bottom + 0.5));
+    rows.forEach((row) => {
+      row.hidden = row.getBoundingClientRect().bottom > bottom + 0.5;
+    });
   }
 
   function showOverlay(title: string, text: string, action: string) {
@@ -1040,7 +1098,8 @@ export function mountJelly(root: HTMLElement): () => void {
     else {
       // 点到框外的遮罩上等于取消
       const r = confirmBox.getBoundingClientRect();
-      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) answer(false);
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+        answer(false);
     }
   }
 
@@ -1075,11 +1134,25 @@ export function mountJelly(root: HTMLElement): () => void {
 
   // 一局进行中点了会离开这一页的链接：先问，确定就结算再走。新标签页打开、只改锚点的不管
   async function onLinkClick(e: MouseEvent) {
-    if (!playing() || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (
+      !playing() ||
+      e.defaultPrevented ||
+      e.button !== 0 ||
+      e.metaKey ||
+      e.ctrlKey ||
+      e.shiftKey ||
+      e.altKey
+    )
+      return;
     const link = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
     if (!link || (link.target && link.target !== '_self') || link.hasAttribute('download')) return;
     const url = new URL(link.href, location.href);
-    if (url.origin === location.origin && url.pathname === location.pathname && url.search === location.search) return;
+    if (
+      url.origin === location.origin &&
+      url.pathname === location.pathname &&
+      url.search === location.search
+    )
+      return;
     // 在捕获阶段抢在站内路由之前拦下，不然它已经开始换页了
     e.preventDefault();
     e.stopImmediatePropagation();

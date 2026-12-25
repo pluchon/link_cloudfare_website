@@ -1,4 +1,4 @@
-import studyAssets from '@/room/assets.json';
+import { roomAssets as studyAssets } from '@shared/assets/room';
 
 export interface PortalLoaderUI {
   root: HTMLElement;
@@ -49,11 +49,6 @@ const STUDY_TEX_URLS = [
 const STUDY_ASSET_URLS = [
   studyAssets.study_room,
   studyAssets.room_ao,
-  studyAssets.room_dawn_lm,
-  studyAssets.room_noon_lm,
-  studyAssets.room_noon_closed_lm,
-  studyAssets.room_dusk_lm,
-  studyAssets.room_night_lm,
   studyAssets.window_gobo,
   studyAssets.first_frame,
   ...STUDY_TEX_URLS,
@@ -85,6 +80,7 @@ function loadAsset(url: string, image: boolean): Promise<void> {
   if (image) {
     return new Promise((resolve) => {
       const img = new Image();
+      if (STUDY_ASSET_URLS.includes(url)) img.crossOrigin = 'anonymous';
       img.decoding = 'async';
       img.onload = img.onerror = () => resolve();
       img.src = url;
@@ -214,7 +210,7 @@ function runPrefetch(
 export function prefetchStudyAssets(onProgress?: (p: PrefetchProgress) => void): PrefetchHandle {
   const extra = STUDY_ASSET_URLS.map((url) => ({
     url,
-    image: url.endsWith('.webp'),
+    image: url.split('?')[0].endsWith('.webp'),
   }));
   return runPrefetch('/', '/', extra, onProgress);
 }

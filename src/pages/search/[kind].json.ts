@@ -1,6 +1,6 @@
 import type { APIRoute, GetStaticPaths } from 'astro';
 import { branches } from '../../config/site';
-import { getPublished, entryHref, plainText, type ContentKind } from '../../lib/content';
+import { type ContentKind, entryHref, getPublished, plainText } from '../../lib/content';
 import { encodePinyin } from '../../lib/search-index';
 
 // 列表页搜索框用的全文索引：每个分类一份，包含链接、正文纯文本及上下文拼音序列；

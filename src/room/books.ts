@@ -38,6 +38,7 @@ interface BookInstance {
 type BookAnimPhase = 'idle' | 'flyingToDesk' | 'openOnDesk' | 'returningToShelf';
 
 export interface BooksManager {
+  shelfFrames: Map<string, { left: number; right: number; floor: number }>;
   group: THREE.Group;
   hitMeshes: THREE.Object3D[];
   getBookById(id: string): RoomBook | undefined;
@@ -60,6 +61,7 @@ function hashSeed(str: string): number {
 
 export function buildBookshelfBooks(branches: RoomBranch[]): BooksManager {
   const root = new THREE.Group();
+  const shelfFrames: BooksManager['shelfFrames'] = new Map();
   const hitMeshes: THREE.Object3D[] = [];
   const bookMap = new Map<string, BookInstance>();
   const instances: BookInstance[] = [];
@@ -175,7 +177,7 @@ export function buildBookshelfBooks(branches: RoomBranch[]): BooksManager {
       const book = branch.books[i];
       const rnd = hashSeed(book.id);
       const thickness = Math.min(maxSlot - 0.006, 0.032 + rnd * 0.016);
-      const height = 0.255 + (hashSeed(book.title) * 0.065);
+      const height = 0.255 + hashSeed(book.title) * 0.065;
       const depth = 0.205 + rnd * 0.032; // 书宽（沿 X 纵深）
 
       const bookGroup = new THREE.Group();
@@ -225,11 +227,7 @@ export function buildBookshelfBooks(branches: RoomBranch[]): BooksManager {
 
       // 3. 奶油纸页内芯
       const pageMesh = new THREE.Mesh(unitBoxGeo, pageMat);
-      pageMesh.scale.set(
-        depth - 0.012,
-        height - 0.014,
-        Math.max(0.01, thickness - boardT * 2.2),
-      );
+      pageMesh.scale.set(depth - 0.012, height - 0.014, Math.max(0.01, thickness - boardT * 2.2));
       pageMesh.position.set(-0.004, 0, 0);
       bookGroup.add(pageMesh);
 
@@ -274,7 +272,7 @@ export function buildBookshelfBooks(branches: RoomBranch[]): BooksManager {
         }),
       );
       const shadowMesh = new THREE.Mesh(unitShadowPlaneGeo, shadowMat);
-      shadowMesh.scale.set(depth + 0.036, 1, thickness + 0.030);
+      shadowMesh.scale.set(depth + 0.036, 1, thickness + 0.03);
       shadowMesh.position.set(homePos.x, bay.shelfY + 0.0015, zCenter);
       shadowMesh.renderOrder = 1;
       root.add(shadowMesh);
@@ -298,6 +296,7 @@ export function buildBookshelfBooks(branches: RoomBranch[]): BooksManager {
     }
 
     // 书排右端放置精巧黄铜 L 型书立 + 底部接触投影，让 2 本 / 4 本书排立得优雅稳当
+    shelfFrames.set('shelf-' + branch.key, { left: bay.zStart, right: cursorZ, floor: bay.shelfY });
     const bookendZ = Math.min(bay.zEnd, cursorZ + 0.018);
     const beVert = new THREE.Mesh(unitBoxGeo, brassMat);
     beVert.scale.set(0.14, 0.16, 0.008);
@@ -324,11 +323,11 @@ export function buildBookshelfBooks(branches: RoomBranch[]): BooksManager {
   const startPos = new THREE.Vector3();
   const startQuat = new THREE.Quaternion();
 
-  const easeInOutCubic = (x: number) =>
-    x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  const easeInOutCubic = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
 
   return {
     group: root,
+    shelfFrames,
     hitMeshes,
     getBookById(id) {
       return bookMap.get(id)?.book;

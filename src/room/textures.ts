@@ -36,7 +36,11 @@ function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingCo
   return [canvas, ctx];
 }
 
-function configureColorTex(tex: THREE.CanvasTexture, repeatX = 1, repeatY = 1): THREE.CanvasTexture {
+function configureColorTex(
+  tex: THREE.CanvasTexture,
+  repeatX = 1,
+  repeatY = 1,
+): THREE.CanvasTexture {
   // glTF 2.0 导出的 UV 坐标系以左上角为原点，动态 CanvasTexture 须关闭 flipY 才能正立显示
   tex.flipY = false;
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -216,7 +220,8 @@ export function createPlasterTexture(initialTheme: RoomThemeConfig): UpdatableTe
       tex.needsUpdate = true;
     },
   };
-}export function createRugTexture(initialTheme: RoomThemeConfig): UpdatableTexture {
+}
+export function createRugTexture(initialTheme: RoomThemeConfig): UpdatableTexture {
   const [canvas, ctx] = makeCanvas(512, 512);
 
   const draw = (theme: RoomThemeConfig) => {
@@ -303,7 +308,8 @@ export function createPlasterTexture(initialTheme: RoomThemeConfig): UpdatableTe
       tex.needsUpdate = true;
     },
   };
-}export function createShelfPlateTexture(
+}
+export function createShelfPlateTexture(
   code: string,
   label: string,
   total: number,
@@ -343,7 +349,8 @@ export function createPlasterTexture(initialTheme: RoomThemeConfig): UpdatableTe
       tex.needsUpdate = true;
     },
   };
-}export function createCalendarTexture(
+}
+export function createCalendarTexture(
   payload: RoomPayload,
   initialTheme: RoomThemeConfig,
 ): UpdatableTexture {
@@ -458,7 +465,7 @@ export function createPlasterTexture(initialTheme: RoomThemeConfig): UpdatableTe
       tex.needsUpdate = true;
     },
   };
-}// 书桌电脑屏幕：直接渲染本站真实 /about/「关于」页面内容（导航栏 + 诺诺头像名片 + 同心圆弧 + 社交链接 + 技能标签 + 自述正文）
+} // 书桌电脑屏幕：直接渲染本站真实 /about/「关于」页面内容（导航栏 + 诺诺头像名片 + 同心圆弧 + 社交链接 + 技能标签 + 自述正文）
 export function createMonitorTexture(
   payload: RoomPayload,
   initialTheme: RoomThemeConfig,
@@ -584,7 +591,9 @@ export function createMonitorTexture(
     ctx.fillStyle = fgMuted;
     ctx.font = `400 11.5px ${FONT_SANS}`;
     const bioLines = wrapCjkLines(ctx, payload.profile.bio, cw - avW - 44, 2);
-    bioLines.forEach((l, i) => ctx.fillText(l, px, cy + 54 + i * 17));
+    bioLines.forEach((l, i) => {
+      ctx.fillText(l, px, cy + 54 + i * 17);
+    });
 
     // 社交链接小胶囊
     let lx = px;
@@ -652,7 +661,9 @@ export function createMonitorTexture(
       payload.profile.intro ||
       '我是诺诺，计算机专业本科在读，主攻 Java 后端和 AI 应用工程。这里就是我的笔记本。';
     const introLines = wrapCjkLines(ctx, introText, cw - 32, 3);
-    introLines.forEach((l, i) => ctx.fillText(l, cx + 16, ay + 41 + i * 17));
+    introLines.forEach((l, i) => {
+      ctx.fillText(l, cx + 16, ay + 41 + i * 17);
+    });
   };
 
   draw(initialTheme);
@@ -676,7 +687,8 @@ export function createMonitorTexture(
       tex.needsUpdate = true;
     },
   };
-}export function createCorkBoardTexture(
+}
+export function createCorkBoardTexture(
   payload: RoomPayload,
   initialTheme: RoomThemeConfig,
 ): UpdatableTexture {
@@ -756,7 +768,7 @@ export function createMonitorTexture(
       tex.needsUpdate = true;
     },
   };
-}// 复古电视 CRT 屏幕：展示《鹈鹕骑车》开局 / 选角色界面（对应 pelican-ride.astro 与 rider.ts）
+} // 复古电视 CRT 屏幕：展示《鹈鹕骑车》开局 / 选角色界面（对应 pelican-ride.astro 与 rider.ts）
 const PELICAN_CARDS: ReadonlyArray<{ name: string; swatch: readonly [string, string, string] }> = [
   { name: '白鹈鹕', swatch: ['#fbfaf6', '#f2a23a', '#3d3f49'] },
   { name: '褐鹈鹕', swatch: ['#8a8478', '#6a3f2c', '#f2e2a8'] },
@@ -779,7 +791,9 @@ export function createTvScreenController(
     const accent = theme.accent || '#c6462f';
     let bestScore = 1280;
     try {
-      const saved = Number(localStorage.getItem('pelican_best') || localStorage.getItem('pelican-best') || '0');
+      const saved = Number(
+        localStorage.getItem('pelican_best') || localStorage.getItem('pelican-best') || '0',
+      );
       if (Number.isFinite(saved) && saved > 0) bestScore = Math.round(saved);
     } catch {
       // ignore storage errors

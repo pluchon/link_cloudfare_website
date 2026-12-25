@@ -105,7 +105,6 @@ const {
       var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       var selector = el.getAttribute('data-targets');
       var spinSec = parseFloat(el.getAttribute('data-spin')) || 3;
-      var dot = el.querySelector('.tcursor__dot');
       var corners = Array.prototype.slice.call(el.querySelectorAll('.tcursor__corner'));
       var S = 11;
       // 平时四个角围着中心点：左上、右上、右下、左下（顺时针，和 DOM 顺序一致）

@@ -1,11 +1,11 @@
 ---
-import BaseLayout from '../layouts/BaseLayout.astro';
-import PageBackdrop from './PageBackdrop.astro';
-import PixelBackdrop from './PixelBackdrop.astro';
-import KindIcon from './KindIcon.astro';
 import { pageBackdrops, site } from '../config/site';
 import galleryItems from '../content/gallery.json';
+import BaseLayout from '../layouts/BaseLayout.astro';
 import { thumbUrl } from '../lib/content';
+import KindIcon from './KindIcon.astro';
+import PageBackdrop from './PageBackdrop.astro';
+import PixelBackdrop from './PixelBackdrop.astro';
 
 interface GalleryItem {
   id: string;
@@ -18,13 +18,29 @@ interface GalleryItem {
 }
 
 const categories = [
-  { label: '全部', iconId: 'gallery-cat-all', icon: 'M3 3h3v3H3zM10 3h3v3h-3zM3 10h3v3H3zM10 10h3v3h-3z' },
+  {
+    label: '全部',
+    iconId: 'gallery-cat-all',
+    icon: 'M3 3h3v3H3zM10 3h3v3h-3zM3 10h3v3H3zM10 10h3v3h-3z',
+  },
   { label: '插画', iconId: 'gallery-cat-illus', icon: 'M2 12.5h12L9.5 6l-2 3-2-2.5-3.5 6Z' },
   { label: '漫画', iconId: 'gallery-cat-comic', icon: 'M2.5 3h11v7.5h-6l-3 2.5v-2.5h-2zM5 6.5h6' },
   { label: '海报', iconId: 'gallery-cat-poster', icon: 'M4 2h8v12H4zM6 5h4M6 8h4M6 11h2.5' },
-  { label: '角色立绘', iconId: 'gallery-cat-char', icon: 'M8 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM3 13c0-2.5 2-3.5 5-3.5s5 1 5 3.5' },
-  { label: '常服设定', iconId: 'gallery-cat-outfit', icon: 'M6 3 2 5l2 3 1.5-.8V13h5V7.2L12 8l2-3-4-2a2 2 0 0 1-4 0Z' },
-  { label: '头像特写', iconId: 'gallery-cat-avatar', icon: 'M2.5 6V2.5H6m4 0h3.5V6m0 4v3.5H10m-4 0H2.5V10M6 7h.01M10 7h.01M6.5 9.5c.8 1 2.2 1 3 0' },
+  {
+    label: '角色立绘',
+    iconId: 'gallery-cat-char',
+    icon: 'M8 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM3 13c0-2.5 2-3.5 5-3.5s5 1 5 3.5',
+  },
+  {
+    label: '常服设定',
+    iconId: 'gallery-cat-outfit',
+    icon: 'M6 3 2 5l2 3 1.5-.8V13h5V7.2L12 8l2-3-4-2a2 2 0 0 1-4 0Z',
+  },
+  {
+    label: '头像特写',
+    iconId: 'gallery-cat-avatar',
+    icon: 'M2.5 6V2.5H6m4 0h3.5V6m0 4v3.5H10m-4 0H2.5V10M6 7h.01M10 7h.01M6.5 9.5c.8 1 2.2 1 3 0',
+  },
 ] as const;
 
 const categoryIconId = new Map<string, string>(categories.map((item) => [item.label, item.iconId]));
@@ -269,196 +285,7 @@ items.sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
 </BaseLayout>
 
 <script>
-  function wireGallery() {
-    const root = document.querySelector<HTMLElement>('[data-gallery-grid]');
-    if (!root || root.dataset.wired) return;
-    const section = root.closest('.gallery-body');
-    const foot = section?.querySelector<HTMLElement>('[data-gallery-foot]');
-    const more = section?.querySelector<HTMLButtonElement>('[data-gallery-more]');
-    const moreLabel = more?.querySelector<HTMLElement>('[data-gallery-more-label]');
-    const galleryEnd = section?.querySelector<HTMLElement>('[data-gallery-end]');
-    const galleryEndLabel = galleryEnd?.querySelector<HTMLElement>('[data-gallery-end-label]');
-    const empty = section?.querySelector<HTMLElement>('[data-gallery-empty]');
-    const cells = Array.from(root.querySelectorAll<HTMLElement>('[data-gallery-item]'));
-    const filterBtns = Array.from(section?.querySelectorAll<HTMLButtonElement>('[data-gallery-filter]') ?? []);
-    const dialog = document.querySelector<HTMLDialogElement>('#gallery-lightbox');
-    const media = dialog?.querySelector<HTMLElement>('[data-lb-media]');
-    const lbNo = dialog?.querySelector<HTMLElement>('[data-lb-no]');
-    const lbCategory = dialog?.querySelector<HTMLElement>('[data-lb-category]');
-    const lbCatIcon = dialog?.querySelector<SVGUseElement>('[data-lb-cat-icon]');
-    const lbCutout = dialog?.querySelector<HTMLElement>('[data-lb-cutout]');
-    const lbDate = dialog?.querySelector<HTMLTimeElement>('[data-lb-date]');
-    const lbTitle = dialog?.querySelector<HTMLElement>('[data-lb-title]');
-    const lbSummary = dialog?.querySelector<HTMLElement>('[data-lb-summary]');
-    const lbStatus = dialog?.querySelector<HTMLElement>('[data-lb-status]');
-    const download = dialog?.querySelector<HTMLAnchorElement>('[data-lb-download]');
-    const prevBtn = dialog?.querySelector<HTMLButtonElement>('[data-lb-prev]');
-    const nextBtn = dialog?.querySelector<HTMLButtonElement>('[data-lb-next]');
-    if (!foot || !more || !galleryEnd || !empty || !dialog || !media || !lbStatus || !download) return;
-    root.dataset.wired = '1';
-
-    const batchSize = 12;
-    let matching = cells;
-    let visibleCount = 0;
-    let activeIndex = 0;
-    let imageRequest = 0;
-    let pendingImage: HTMLImageElement | undefined;
-
-    const observer = 'IntersectionObserver' in window
-      ? new IntersectionObserver(([entry]) => {
-          if (entry?.isIntersecting) showBatch();
-        }, { rootMargin: '0px 0px 180px 0px' })
-      : null;
-
-    const showBatch = (minVisible = 0) => {
-      observer?.disconnect();
-      const targetEnd = observer ? Math.max(visibleCount + batchSize, minVisible) : matching.length;
-      matching.slice(visibleCount, targetEnd).forEach((cell) => { cell.hidden = false; });
-      visibleCount = Math.min(targetEnd, matching.length);
-      if (matching.length === 0) {
-        foot.hidden = true;
-        more.hidden = true;
-        galleryEnd.hidden = true;
-        return;
-      }
-      foot.hidden = false;
-      if (visibleCount < matching.length) {
-        more.hidden = false;
-        galleryEnd.hidden = true;
-        if (moreLabel) {
-          moreLabel.textContent = `展开更多作品 · 已显示 ${visibleCount} / ${matching.length}`;
-        }
-        observer?.observe(more);
-      } else {
-        more.hidden = true;
-        galleryEnd.hidden = false;
-        if (galleryEndLabel) {
-          galleryEndLabel.textContent = `已展示全部 ${String(matching.length).padStart(2, '0')} 幅作品`;
-        }
-      }
-    };
-
-    const selectCategory = (category: string) => {
-      matching = category === '全部' ? cells : cells.filter((cell) => cell.dataset.category === category);
-      filterBtns.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.galleryFilter === category)));
-      cells.forEach((cell) => { cell.hidden = true; });
-      empty.hidden = matching.length > 0;
-      visibleCount = 0;
-      showBatch();
-    };
-
-    const openAt = (index: number, direction = 0) => {
-      const target = matching[index];
-      const src = target?.dataset.src;
-      if (!src) return;
-      if (index >= visibleCount) showBatch(index + 1);
-      activeIndex = index;
-      if (lbNo) lbNo.textContent = `NO.${target.dataset.id ?? '01'}`;
-      if (lbCategory) lbCategory.textContent = target.dataset.category ?? '';
-      if (lbCatIcon) {
-        const iconId = target.dataset.iconId;
-        if (iconId) lbCatIcon.setAttribute('href', `#${iconId}`);
-        else lbCatIcon.removeAttribute('href');
-      }
-      if (lbCutout) lbCutout.hidden = target.dataset.cutout !== '1';
-      if (lbDate) {
-        const published = target.dataset.published ?? '';
-        lbDate.textContent = published;
-        lbDate.dateTime = published;
-      }
-      if (lbTitle) lbTitle.textContent = target.dataset.title ?? '';
-      if (lbSummary) lbSummary.textContent = target.dataset.summary ?? '';
-      if (prevBtn) prevBtn.disabled = matching.length <= 1;
-      if (nextBtn) nextBtn.disabled = matching.length <= 1;
-
-      const request = ++imageRequest;
-      lbStatus.textContent = '正在加载原图…';
-      lbStatus.hidden = false;
-      download.href = src;
-      if (!dialog.open) {
-        media.replaceChildren();
-        dialog.showModal();
-      }
-
-      pendingImage?.removeAttribute('src');
-      const image = new Image();
-      pendingImage = image;
-      image.alt = target.dataset.title ?? '';
-      image.src = src;
-      void image.decode().then(() => {
-        if (request !== imageRequest || !dialog.open) return;
-        pendingImage = undefined;
-        const previous = media.lastElementChild;
-        if (previous instanceof HTMLImageElement) {
-          previous.previousElementSibling?.remove();
-          previous.setAttribute('aria-hidden', 'true');
-          previous.dataset.outgoing = '';
-          previous.style.setProperty('--gallery-image-direction', String(-direction));
-          previous.addEventListener('animationend', () => previous.remove(), { once: true });
-        }
-        image.style.setProperty('--gallery-image-direction', String(previous ? direction : 0));
-        media.append(image);
-        lbStatus.hidden = true;
-      }, () => {
-        if (request !== imageRequest || !dialog.open) return;
-        pendingImage = undefined;
-        media.replaceChildren();
-        lbStatus.textContent = '原图加载失败。';
-      });
-    };
-
-    function step(delta: number) {
-      if (matching.length > 1) openAt((activeIndex + delta + matching.length) % matching.length, delta);
-    }
-
-    filterBtns.forEach((button) => {
-      button.addEventListener('click', () => selectCategory(button.dataset.galleryFilter ?? '全部'));
-    });
-
-    more.addEventListener('click', () => showBatch());
-
-    root.addEventListener('click', (event) => {
-      const hit = (event.target as HTMLElement).closest('[data-open-gallery]');
-      const cell = hit?.closest<HTMLElement>('[data-gallery-item]');
-      if (cell) openAt(matching.indexOf(cell));
-    });
-
-    prevBtn?.addEventListener('click', () => step(-1));
-    nextBtn?.addEventListener('click', () => step(1));
-
-    dialog.addEventListener('click', (e) => {
-      if (e.target === dialog || (e.target as HTMLElement).closest('[data-lb-close]')) {
-        dialog.close();
-      }
-    });
-
-    dialog.addEventListener('close', () => {
-      if (dialog.open) return;
-      imageRequest++;
-      pendingImage?.removeAttribute('src');
-      pendingImage = undefined;
-      media.replaceChildren();
-    });
-
-    dialog.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        step(-1);
-      } else if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        step(1);
-      }
-    });
-
-    selectCategory('全部');
-    document.addEventListener('astro:before-swap', () => {
-      observer?.disconnect();
-      if (dialog.open) dialog.close();
-    }, { once: true });
-  }
-
-  wireGallery();
-  document.addEventListener('astro:page-load', wireGallery);
+  import '@features/gallery/client';
 </script>
 
 <style>

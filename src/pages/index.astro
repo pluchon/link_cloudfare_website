@@ -2,6 +2,7 @@
 import { getCollection } from 'astro:content';
 import TimeDialHost from '@features/study-room/TimeDialHost';
 import '@features/study-room/room-ui.css';
+import { roomAssets as studyAssets } from '@shared/assets/room';
 import KindIcon from '../components/KindIcon.astro';
 import { branches, games as fallbackGames, palettes, profile, site } from '../config/site';
 import galleryRaw from '../content/gallery.json';
@@ -23,7 +24,6 @@ import {
   tagCounts,
   thumbUrl,
 } from '../lib/content';
-import studyAssets from '../room/assets.json';
 import bookColorsRaw from '../room/book-colors.json';
 import type { BranchKey, HotspotId, RoomPayload } from '../room/types';
 
@@ -208,7 +208,7 @@ const featureNav: {
   <Fragment slot="head">
     <link rel="preconnect" href="https://zlhimage.oss-cn-guangzhou.aliyuncs.com" crossorigin />
     <link rel="preload" as="fetch" crossorigin href={studyAssets.study_room} />
-    <link rel="preload" as="fetch" href="/room/draco/draco_decoder.wasm" />
+    <link rel="preload" as="fetch" crossorigin href="/room/draco/draco_decoder.wasm" />
   </Fragment>
 
   <div class="fixed inset-0 overflow-hidden bg-bg">
@@ -597,21 +597,12 @@ const featureNav: {
     <TimeDialHost client:idle />
   </div>
 
-  <script type="application/json" data-room-payload set:html={JSON.stringify(roomPayload)} />
+  <script is:inline type="application/json" data-room-payload set:html={JSON.stringify(roomPayload)} />
 
   <script>
     import { initStudyRoomPage } from '@features/study-room/room-client';
 
-    let cleanup: (() => void) | null = null;
-    const boot = () => {
-      cleanup?.();
-      cleanup = initStudyRoomPage();
-    };
-
-    document.addEventListener('astro:page-load', boot);
-    document.addEventListener('astro:before-swap', () => {
-      cleanup?.();
-      cleanup = null;
-    });
+    import {onPageMount} from '@shared/utils/lifecycle';
+    onPageMount(initStudyRoomPage);
   </script>
 </BaseLayout>

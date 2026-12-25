@@ -59,7 +59,10 @@ export function createAudioCache(prefix: string, version: string): AudioCache {
         }
         progress?.(1);
         try {
-          await cache?.put(url, new Response(data.slice(0), { headers: { 'content-type': 'audio/mpeg' } }));
+          await cache?.put(
+            url,
+            new Response(data.slice(0), { headers: { 'content-type': 'audio/mpeg' } }),
+          );
         } catch {
           // 存不进去（空间不够之类）就下次再下
         }
@@ -72,7 +75,8 @@ export function createAudioCache(prefix: string, version: string): AudioCache {
     async dropOld() {
       try {
         if (!('caches' in window)) return;
-        for (const key of await caches.keys()) if (key.startsWith(prefix) && key !== name) await caches.delete(key);
+        for (const key of await caches.keys())
+          if (key.startsWith(prefix) && key !== name) await caches.delete(key);
       } catch {
         // 清不掉也不影响玩
       }

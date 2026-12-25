@@ -1,7 +1,7 @@
 ---
-import BaseLayout from '../../layouts/BaseLayout.astro';
 import PageBackdrop from '../../components/PageBackdrop.astro';
 import { jelly2048Art, pageBackdrops } from '../../config/site';
+import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getGames } from '../../lib/content';
 
 const entry = (await getGames()).find((item) => item.data.play === jelly2048Art.play);

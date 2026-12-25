@@ -65,7 +65,7 @@ float segDist(vec2 p, vec2 a, vec2 b) {
 
 float constelLine(vec2 p, vec2 a, vec2 b) {
   float d = segDist(p, a, b);
-  float line = smoothstep(0.0018, 0.0003, d);
+  float line = (1.0 - smoothstep(0.0003, 0.0018, d));
   float endFade = smoothstep(0.004, 0.014, length(p - a)) * smoothstep(0.004, 0.014, length(p - b));
   return line * endFade * 0.16;
 }
@@ -205,8 +205,8 @@ void main() {
     }
   }
 
-  float edge = smoothstep(0.0, 0.04, vUv.x) * smoothstep(1.0, 0.96, vUv.x)
-             * smoothstep(0.0, 0.04, vUv.y) * smoothstep(1.0, 0.96, vUv.y);
+  float edge = smoothstep(0.0, 0.04, vUv.x) * (1.0 - smoothstep(0.96, 1.0, vUv.x))
+             * smoothstep(0.0, 0.04, vUv.y) * (1.0 - smoothstep(0.96, 1.0, vUv.y));
   sky *= mix(0.86, 1.0, edge);
 
   gl_FragColor = vec4(sky, 1.0);

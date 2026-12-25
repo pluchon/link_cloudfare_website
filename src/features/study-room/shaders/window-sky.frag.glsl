@@ -94,8 +94,8 @@ void main() {
   }
 
   // Soft interior edge vignette where glass meets stone arch
-  float edgeX = smoothstep(0.0, 0.06, vUv.x) * smoothstep(1.0, 0.94, vUv.x);
-  float edgeY = smoothstep(0.0, 0.05, vUv.y) * smoothstep(1.0, 0.94, vUv.y);
+  float edgeX = smoothstep(0.0, 0.06, vUv.x) * (1.0 - smoothstep(0.94, 1.0, vUv.x));
+  float edgeY = smoothstep(0.0, 0.05, vUv.y) * (1.0 - smoothstep(0.94, 1.0, vUv.y));
   sky *= mix(0.88, 1.0, edgeX * edgeY);
 
   gl_FragColor = vec4(sky, 1.0);

@@ -1,11 +1,16 @@
-import { AZIMUTH_LABELS, DOOR_STAR_NODES } from '@shared/cosmos/starmap';
+import { AZIMUTH_LABELS, DOOR_STAR_NODES } from '@shared/cosmos/nodes';
+import { probeKeys } from '@/door/probes';
 import { mountDoor, supportsWebGL2 } from '@/door/scene';
 
 type Boot = { reach: (value: number, nextCap?: number) => void; done: () => void };
 const boot = (window as unknown as { __boot?: Boot }).__boot;
 boot?.reach(0.45, 0.66);
 
-const pick = <T extends Element>(selector: string) => document.querySelector<T>(selector)!;
+function pick<T extends Element>(selector: string): T {
+  const element = document.querySelector<T>(selector);
+  if (!element) throw new Error('Missing door element ' + selector);
+  return element;
+}
 const loaderUI = {
   root: pick<HTMLElement>('[data-warp]'),
   fill: pick<HTMLElement>('[data-warp-fill]'),
@@ -25,7 +30,7 @@ const starTag = (id: string) => ({
   dot: pick<SVGCircleElement>(`[data-star-dot="${id}"]`),
   label: pick<HTMLElement>(`[data-star-label="${id}"]`),
 });
-const probes = ['project', 'tool', 'explore', 'daily', 'xiaomeng'].map((key) => ({
+const probes = probeKeys.map((key) => ({
   key,
   label: pick<HTMLElement>(`[data-terminal="${key}"] .terminal__title`).textContent ?? key,
   href: `/${key}/`,
@@ -34,7 +39,7 @@ const probes = ['project', 'tool', 'explore', 'daily', 'xiaomeng'].map((key) => 
 }));
 
 if (supportsWebGL2()) {
-  mountDoor({
+  const controller = mountDoor({
     canvas: pick<HTMLCanvasElement>('[data-stage]'),
     target: '/',
     veil: pick<HTMLElement>('[data-veil]'),
@@ -67,6 +72,9 @@ if (supportsWebGL2()) {
     },
     onProgress: (floor, cap) => boot?.reach(floor, cap),
     onReady: () => boot?.done(),
+  });
+  window.addEventListener('pagehide', (event) => {
+    if (!event.persisted) controller.dispose();
   });
 } else {
   document.documentElement.classList.add('flat');

@@ -113,7 +113,7 @@
     float coreS2 = coreW * coreW;
     float haloW = min(max(size * 2.2, px * 1.35), 0.12);
     float haloS2 = haloW * haloW;
-    float cellFade = smoothstep(0.078, 0.032, d2);
+    float cellFade = (1.0 - smoothstep(0.032, 0.078, d2));
     float aaGain = pow(clamp(size / coreW, 0.36, 1.0), 0.72);
     float mag = pow(hash13(id + 3.3), 6.0);
     float core = exp(-d2 / coreS2);
@@ -177,7 +177,7 @@
     float r = sqrt(r2);
     // 中心核球 + 沿 x 轴延伸的恒星棒（半径约 0.55）
     float bulge = exp(-r2 * 14.0) * 1.85;
-    float bar = exp(-p.x * p.x * 3.2 - p.y * p.y * 38.0) * smoothstep(0.78, 0.18, abs(p.x)) * 1.25;
+    float bar = exp(-p.x * p.x * 3.2 - p.y * p.y * 38.0) * (1.0 - smoothstep(0.18, 0.78, abs(p.x))) * 1.25;
     // 旋臂从棒的两端（r ≈ 0.48, θ = 0 / π）起旋
     float theta = atan(p.y, p.x);
     float phase = 2.0 * theta - 4.4 * log(max(r, 0.44) / 0.44);
@@ -238,7 +238,7 @@
     vec3 delta = f - off * 0.30;
     float r2 = dot(delta, delta);
     if (r2 > 0.12) return vec3(0.0);
-    float spot = exp(-r2 * 26.0) * smoothstep(0.12, 0.04, r2) * smoothstep(0.93, 1.0, h);
+    float spot = exp(-r2 * 26.0) * (1.0 - smoothstep(0.04, 0.12, r2)) * smoothstep(0.93, 1.0, h);
     vec3 tint = fract(h * 19.7) > 0.45 ? vec3(0.95, 0.68, 0.48) : vec3(0.55, 0.78, 1.0);
     return tint * spot * 0.22;
   }

@@ -1,14 +1,14 @@
 ---
+import TagFilter, { type TagGroupData } from '@features/search/TagFilter';
+import EmptyState from '../components/EmptyState.astro';
+import KindIcon from '../components/KindIcon.astro';
+import PageBackdrop from '../components/PageBackdrop.astro';
+import { pageBackdrops } from '../config/site';
+import { encodePinyin } from '../lib/search-index';
 // 标签总览：做成一本按字母查的索引。左边是热度榜（最常用的几个，带一根按篇数伸缩的细线），
 // 右边按首字母分组（每组一行、单列往下排），中文按拼音首字母归进同一套 A–Z。
 // 标签一共几十个，一页放得下，所以不再分页（老的 /tags/page/N/ 由中间件 301 回来）
 import BaseLayout from './BaseLayout.astro';
-import EmptyState from '../components/EmptyState.astro';
-import PageBackdrop from '../components/PageBackdrop.astro';
-import { pageBackdrops } from '../config/site';
-import KindIcon from '../components/KindIcon.astro';
-import { encodePinyin } from '../lib/search-index';
-import TagFilter, { type TagGroupData } from '@features/search/TagFilter';
 
 interface Props {
   tags: { tag: string; count: number }[];
@@ -38,7 +38,9 @@ function initial(tag: string): string {
 const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', '#'];
 const groups = LETTERS.map((letter) => ({
   letter,
-  items: tags.filter((t) => initial(t.tag) === letter).sort((a, b) => collator.compare(a.tag, b.tag)),
+  items: tags
+    .filter((t) => initial(t.tag) === letter)
+    .sort((a, b) => collator.compare(a.tag, b.tag)),
 })).filter((group) => group.items.length > 0);
 
 // 热度榜：最常用的 10 个；细线长度按篇数占第一名的比例

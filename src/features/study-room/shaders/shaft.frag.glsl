@@ -7,7 +7,7 @@ varying vec3 vViewDir;
 
 void main() {
   // Softly feather all 4 edges so no hard geometric plane border ever slices across the window glass
-  float topFade = smoothstep(1.0, 0.56, vUv.y);
+  float topFade = (1.0 - smoothstep(0.56, 1.0, vUv.y));
   float botFade = smoothstep(0.0, 0.42, vUv.y);
   float latFade = pow(sin(clamp(vUv.x, 0.0, 1.0) * 3.14159265), 2.6);
   // Grazing-angle fade hides the flat quad silhouette when viewed from the side

@@ -5,6 +5,7 @@
       "src/**",
       "functions/**",
       "scripts/**/*.mjs",
+      "tests/**/*.mjs",
       "!dist",
       "!.astro",
       "!node_modules"
@@ -34,6 +35,10 @@
     }
   },
   "overrides": [
+    {
+      "includes": ["src/content/**/*.md"],
+      "formatter": { "enabled": false }
+    },
     {
       "includes": ["**/*.astro"],
       "linter": {
