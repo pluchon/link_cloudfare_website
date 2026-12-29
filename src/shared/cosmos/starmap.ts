@@ -1,6 +1,8 @@
 import { mulberry32 } from '@shared/utils/prng';
 import * as THREE from 'three';
 import { AZIMUTH_LABELS, STAR_NODES, type StarNodeSpec } from './nodes';
+import anchorFragment from './shaders/anchor.frag.glsl?raw';
+import anchorVertex from './shaders/anchor.vert.glsl?raw';
 import galaxyDiscFragment from './shaders/galaxyDisc.frag.glsl?raw';
 import galaxyDiscVertex from './shaders/galaxyDisc.vert.glsl?raw';
 import gridFragment from './shaders/grid.frag.glsl?raw';
@@ -39,17 +41,18 @@ export function buildStarMap(lite: boolean): StarMapHandle {
   const group = new THREE.Group();
   group.visible = false;
 
-  // 1. 清晰分层的天文水平参考盘
+  // 1. 黄金分割天球测绘盘（φ 递推环 + 黄金对数螺线 + 正五边形构造弦 + 黄金测角指针）
   const gridUniforms = {
     uOpacity: { value: 0 },
     uTime: { value: 0 },
   };
-  const gridGeo = new THREE.PlaneGeometry(348, 348, 1, 1);
+  const gridGeo = new THREE.PlaneGeometry(520, 520, 1, 1);
   gridGeo.rotateX(-Math.PI / 2);
   const gridMat = new THREE.ShaderMaterial({
     vertexShader: gridVertex,
     fragmentShader: gridFragment,
     uniforms: gridUniforms,
+    defines: lite ? { LITE: '' } : undefined,
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -109,7 +112,7 @@ export function buildStarMap(lite: boolean): StarMapHandle {
   }
 
   const veils: VeilSeg[] = [];
-  const sloanVeilCount = lite ? 36 : 72;
+  const sloanVeilCount = lite ? 26 : 72;
   for (let i = 0; i < sloanVeilCount; i++) {
     const u = (i + 0.5) / sloanVeilCount;
     const outerHalo = i % 3 === 0;
@@ -130,11 +133,11 @@ export function buildStarMap(lite: boolean): StarMapHandle {
       warm: warmPalette[i % warmPalette.length],
       cool: coolPalette[i % coolPalette.length],
       seed: i * 0.37,
-      gain: (lite ? 0.36 : 0.28) * (outerHalo ? 0.68 : 0.98) * knotBoost,
+      gain: (lite ? 0.41 : 0.28) * (outerHalo ? 0.68 : 0.98) * knotBoost,
     });
   }
 
-  const streamVeilPerBranch = lite ? 9 : 16;
+  const streamVeilPerBranch = lite ? 6 : 16;
   const streamWarm = ['#88edc4', '#e88ec4', '#f0a678', '#ffa482'];
   const streamCool = ['#6cbdff', '#8a9eff', '#5dd6ff', '#8ea0ff'];
   for (let branch = 0; branch < 4; branch++) {
@@ -155,7 +158,7 @@ export function buildStarMap(lite: boolean): StarMapHandle {
         warm: streamWarm[branch],
         cool: streamCool[branch],
         seed: 40 + branch * 17 + i * 0.41,
-        gain: (lite ? 0.28 : 0.22) * (outerHalo ? 0.68 : 0.96),
+        gain: (lite ? 0.32 : 0.22) * (outerHalo ? 0.68 : 0.96),
       });
     }
   }
@@ -181,7 +184,7 @@ export function buildStarMap(lite: boolean): StarMapHandle {
   }
 
   // 天球坐标盘之外（r = 175..265）的遥远背景宇宙网余晖云团，打破「圆盘边界感」，拉开深空大尺度纵深
-  const outerVeilCount = lite ? 6 : 12;
+  const outerVeilCount = lite ? 4 : 12;
   for (let i = 0; i < outerVeilCount; i++) {
     const ang = (i / outerVeilCount) * Math.PI * 2 + 0.2;
     const rad = 185 + rand() * 82;
@@ -230,6 +233,7 @@ export function buildStarMap(lite: boolean): StarMapHandle {
     vertexShader: veilVertex,
     fragmentShader: veilFragment,
     uniforms: veilUniforms,
+    defines: lite ? { LITE: '' } : undefined,
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -692,30 +696,56 @@ export function buildStarMap(lite: boolean): StarMapHandle {
     return { geo, mat, uniforms, lines };
   };
 
-  const mainStalk = makeStalkMesh(mainStalkPos, mainStalkTop, mainStalkCol, 0.62);
-  const bgStalk = makeStalkMesh(bgStalkPos, bgStalkTop, bgStalkCol, 0.22);
+  const mainStalk = makeStalkMesh(mainStalkPos, mainStalkTop, mainStalkCol, 0.56);
+  const bgStalk = makeStalkMesh(bgStalkPos, bgStalkTop, bgStalkCol, 0.085);
   group.add(mainStalk.lines);
   group.add(bgStalk.lines);
 
-  // 7. 基准面落点标尺环
-  const ringGeo = new THREE.RingGeometry(0.65, 0.95, 28);
-  ringGeo.rotateX(-Math.PI / 2);
-  const ringMats: { mat: THREE.MeshBasicMaterial; isMain: boolean }[] = [];
-  ringPosList.forEach(([x, , z, color, isMain]) => {
-    const mat = new THREE.MeshBasicMaterial({
-      color,
-      transparent: true,
-      opacity: 0,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    });
-    const mesh = new THREE.Mesh(ringGeo, mat);
-    mesh.position.set(x, 0.06, z);
-    if (!isMain) mesh.scale.setScalar(0.55);
-    ringMats.push({ mat, isMain });
-    group.add(mesh);
+  // 6. 基准面垂线交汇点：单次合批精密菱形准星锚（替代 18 个旧 RingGeometry，净省 17 次 Draw Call 且零锯齿）
+  const anchorCount = ringPosList.length;
+  const anchorGeo = new THREE.PlaneGeometry(1, 1);
+  anchorGeo.rotateX(-Math.PI / 2);
+  const anchorColors = new Float32Array(anchorCount * 3);
+  const anchorMains = new Float32Array(anchorCount);
+  for (let i = 0; i < anchorCount; i++) {
+    const [, , , color, isMain] = ringPosList[i];
+    tmpCol.set(color);
+    const i3 = i * 3;
+    anchorColors[i3] = tmpCol.r;
+    anchorColors[i3 + 1] = tmpCol.g;
+    anchorColors[i3 + 2] = tmpCol.b;
+    anchorMains[i] = isMain ? 1 : 0;
+  }
+  anchorGeo.setAttribute('aAnchorColor', new THREE.InstancedBufferAttribute(anchorColors, 3));
+  anchorGeo.setAttribute('aAnchorMain', new THREE.InstancedBufferAttribute(anchorMains, 1));
+
+  const anchorUniforms = {
+    uOpacity: { value: 0 },
+    uTime: { value: 0 },
+  };
+  const anchorMat = new THREE.ShaderMaterial({
+    vertexShader: anchorVertex,
+    fragmentShader: anchorFragment,
+    uniforms: anchorUniforms,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
   });
+  const anchorMesh = new THREE.InstancedMesh(anchorGeo, anchorMat, anchorCount);
+  anchorMesh.frustumCulled = false;
+  const anchorDummy = new THREE.Object3D();
+  for (let i = 0; i < anchorCount; i++) {
+    const [x, , z, , isMain] = ringPosList[i];
+    anchorDummy.position.set(x, 0.08, z);
+    // 让每个垂足本地 +X 轴严格朝向中心基地 [0, 0, 0]，使双翼卡钳自然贴合星盘极坐标方向
+    anchorDummy.rotation.set(0, Math.atan2(z, -x), 0);
+    anchorDummy.scale.setScalar(isMain ? 12.5 : 4.2);
+    anchorDummy.updateMatrix();
+    anchorMesh.setMatrixAt(i, anchorDummy.matrix);
+  }
+  anchorMesh.instanceMatrix.needsUpdate = true;
+  group.add(anchorMesh);
 
   const polarDots = AZIMUTH_LABELS.map((item) => item.position);
 
@@ -735,7 +765,8 @@ export function buildStarMap(lite: boolean): StarMapHandle {
     bgStalk.uniforms.uTime.value = time;
     instUniforms.uTime.value = time;
     instUniforms.uOpacity.value = clamped;
-    for (const r of ringMats) r.mat.opacity = clamped * (r.isMain ? 0.58 : 0.24);
+    anchorUniforms.uOpacity.value = clamped;
+    anchorUniforms.uTime.value = time;
   };
 
   const dispose = () => {
@@ -752,8 +783,8 @@ export function buildStarMap(lite: boolean): StarMapHandle {
     mainStalk.mat.dispose();
     bgStalk.geo.dispose();
     bgStalk.mat.dispose();
-    ringGeo.dispose();
-    for (const r of ringMats) r.mat.dispose();
+    anchorGeo.dispose();
+    anchorMat.dispose();
   };
 
   return { group, polarDots, miniPoints, setOpacity, dispose };

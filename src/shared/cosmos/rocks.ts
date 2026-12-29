@@ -1,6 +1,6 @@
 import { requireContext2D } from '@shared/utils/dom';
 import * as THREE from 'three';
-import { warpBeta, warpGlsl, warpImage } from './warp';
+import { warpBeta, warpCenter, warpGlsl, warpImage, warpScale } from './warp';
 
 // 外围的小天体：空间站轨道外面一圈稀疏的小行星带，再远一点两颗岩质小行星（其中一颗带一颗小卫星）。
 // 都是低面数几何体 + 平直着色，小行星用 InstancedMesh，三种外形各一次绘制，几十块石头也只多三次绘制调用
@@ -204,10 +204,111 @@ interface Planet {
   moon?: { mesh: THREE.Mesh; r: number; speed: number };
 }
 
+// 1. 柔和半透行星尘环光带（单一 RingGeometry Draw Call，纯丝绒星云色带替代粗糙灰斑点云）
+const beltRingVertex = /* glsl */ `
+  ${warpGlsl}
+  varying float vRingR;
+  varying float vRingAng;
+  void main() {
+    vRingR = length(position.xz);
+    vRingAng = atan(position.z, position.x);
+    vec4 world = modelMatrix * vec4(position, 1.0);
+    vec3 warped = spaceWarp(world.xyz);
+    gl_Position = warpClip(projectionMatrix * viewMatrix * vec4(warped, 1.0));
+  }
+`;
+
+const beltRingFragment = /* glsl */ `
+  precision highp float;
+  uniform float uWarpImage;
+  varying float vRingR;
+  varying float vRingAng;
+  varying vec3 vWarpTint;
+  varying float vWarpCull;
+  void main() {
+    if (uWarpImage > 0.5 || vWarpCull > 0.5) discard;
+    // 内外缘柔滑羽化，完全融入深空，无硬边环框
+    float env = smoothstep(35.0, 48.0, vRingR) * (1.0 - smoothstep(74.0, 96.0, vRingR));
+    if (env <= 0.002) discard;
+    // 极轻的卡西尼共振带微起伏 + 方向微明暗
+    float band = 0.76 + 0.24 * sin(vRingR * 0.36 + 0.4) * cos(vRingR * 0.14);
+    float az = 0.86 + 0.14 * sin(vRingAng * 2.0 + 0.8);
+    float warmMix = 1.0 - smoothstep(46.0, 74.0, vRingR);
+    vec3 col = mix(vec3(0.42, 0.56, 0.82), vec3(0.86, 0.58, 0.34), warmMix) * vWarpTint;
+    float alpha = env * band * az * mix(0.048, 0.09, warmMix);
+    gl_FragColor = vec4(col, alpha);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+
+// 2. 疏朗清澈的双色微行星/碎石带（1 次 Draw Call，硬朗立体微球剪影 + 暖赭/冷冰蓝配色，绝不糊成灰尘团）
+const beltPebbleVertex = /* glsl */ `
+  ${warpGlsl}
+  attribute float aOrbitR;
+  attribute float aOrbitA;
+  attribute float aOrbitY;
+  attribute float aSize;
+  attribute float aWarm;
+  uniform float uTime;
+  uniform float uPixelRatio;
+  varying float vWarm;
+  varying float vAlpha;
+  varying float vLit;
+  void main() {
+    float period = 60.0 * pow(aOrbitR / 13.0, 1.5);
+    float th = aOrbitA + (uTime / period) * 6.2831853;
+    float cx = cos(th) * aOrbitR;
+    float cz = sin(th) * aOrbitR;
+    float tiltC = 0.99939;
+    float tiltS = 0.03490;
+    vec3 localPos = vec3(cx, aOrbitY * tiltC - cz * tiltS, aOrbitY * tiltS + cz * tiltC);
+    vec4 world = modelMatrix * vec4(localPos, 1.0);
+    vec3 warped = spaceWarp(world.xyz);
+    vec4 mv = viewMatrix * vec4(warped, 1.0);
+    gl_Position = warpClip(projectionMatrix * mv);
+    float dist = max(-mv.z, 1.0);
+    vWarm = aWarm;
+    vLit = 0.55 + 0.45 * max(0.0, sin(th + 0.7));
+    vAlpha = clamp(smoothstep(2.0, 16.0, dist) * (0.48 + 0.46 * vLit), 0.0, 0.95);
+    gl_PointSize = clamp((aSize * 155.0 * uPixelRatio) / dist, 1.35, 7.6);
+  }
+`;
+
+const beltPebbleFragment = /* glsl */ `
+  precision highp float;
+  varying float vWarm;
+  varying float vAlpha;
+  varying float vLit;
+  varying vec3 vWarpTint;
+  varying float vWarpCull;
+  void main() {
+    if (vWarpCull > 0.5) discard;
+    vec2 lp = (gl_PointCoord - 0.5) * 2.0;
+    float d = length(lp);
+    if (d > 1.0) discard;
+    // 锐利抗锯齿微天体边缘（非模糊烟雾点）+ 轻球面明暗立体感
+    float disc = 1.0 - smoothstep(0.68, 0.98, d);
+    float shade = 0.58 + 0.42 * clamp(1.0 - length(lp - vec2(-0.24, -0.24)) * 0.68, 0.0, 1.0);
+    vec3 warmCol = vec3(0.92, 0.70, 0.48);
+    vec3 coolCol = vec3(0.56, 0.71, 0.90);
+    vec3 col = mix(coolCol, warmCol, vWarm) * shade * (0.75 + 0.35 * vLit) * vWarpTint;
+    float alpha = disc * vAlpha;
+    if (alpha <= 0.01) discard;
+    gl_FragColor = vec4(col, alpha);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+
 export interface Rocks {
   group: THREE.Group;
   // 每帧：按时间摆好位置，正好横跨在黑洞背后的藏起来（否则会被透镜撕开，三角形横穿阴影）
-  update(simTime: number, hidden: (p: THREE.Vector3, radius: number) => boolean): void;
+  update(
+    simTime: number,
+    hidden: (p: THREE.Vector3, radius: number) => boolean,
+    pixelRatio?: number,
+  ): void;
   dispose(): void;
 }
 
@@ -238,8 +339,8 @@ export function buildRocks(lite: boolean, startDir: THREE.Vector3): Rocks {
   };
   const rocks: Rock[] = [];
   const meshes: THREE.InstancedMesh[] = [];
-  // 只要一点点：桌面三种外形各 14 块，手机各 7 块
-  const perShape = lite ? 7 : 14;
+  // 立体棱角主陨石群（桌面每种 18 块 / 手机每种 9 块，暖砂岩与冷冰岩双色呼应，保持疏朗呼吸感）
+  const perShape = lite ? 9 : 18;
   const color = new THREE.Color();
   for (let shape = 0; shape < 3; shape++) {
     const geometry = rockGeometry(shape + 1);
@@ -248,26 +349,104 @@ export function buildRocks(lite: boolean, startDir: THREE.Vector3): Rocks {
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.frustumCulled = false;
     for (let i = 0; i < perShape; i++) {
-      // 大部分是碎石，少数几块大的
-      const big = rand() < 0.08;
-      const size = big ? 0.6 + rand() * 0.35 : 0.1 + rand() ** 2 * 0.35;
+      const hero = rand() < 0.14;
+      const big = !hero && rand() < 0.22;
+      const size = hero
+        ? 0.95 + rand() * 0.42
+        : big
+          ? 0.5 + rand() * 0.34
+          : 0.16 + rand() ** 2 * 0.28;
+      const outerBand = rand() < 0.45;
+      const r = outerBand ? 64 + rand() * 24 : 42 + rand() * 20;
       rocks.push({
-        r: 52 + rand() * 20,
+        r,
         theta: rand() * Math.PI * 2,
-        y: (rand() - 0.5) * 2,
+        y: (rand() - 0.5) * (outerBand ? 3.2 : 2.0),
         size,
         axis: new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize(),
-        spin: 0.05 + rand() * 0.25,
+        spin: 0.04 + rand() * 0.2,
         mesh,
         index: i,
       });
-      // 灰褐色与碳质硅酸盐色温之间略有深浅
-      color.setHSL(0.065 + rand() * 0.055, 0.12 + rand() * 0.12, 0.22 + rand() * 0.15);
+      if (rand() < 0.54) {
+        color.setHSL(0.07 + rand() * 0.045, 0.24 + rand() * 0.14, 0.28 + rand() * 0.15);
+      } else {
+        color.setHSL(0.58 + rand() * 0.04, 0.18 + rand() * 0.12, 0.3 + rand() * 0.15);
+      }
       mesh.setColorAt(i, color);
     }
     meshes.push(mesh);
     group.add(mesh);
   }
+
+  // ---- 丝绒半透行星尘环光带（暖琥珀内环 → 淡青蓝外环，1 次 Draw Call） ----
+  const beltRingGeo = new THREE.RingGeometry(35, 96, lite ? 48 : 80, 4);
+  beltRingGeo.rotateX(-Math.PI / 2);
+  const beltRingMat = new THREE.ShaderMaterial({
+    vertexShader: beltRingVertex,
+    fragmentShader: beltRingFragment,
+    uniforms: {
+      uWarpBeta: warpBeta,
+      uWarpImage: warpImage,
+      uWarpCenter: warpCenter,
+      uWarpScale: warpScale,
+    },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+  });
+  const beltRing = new THREE.Mesh(beltRingGeo, beltRingMat);
+  beltRing.quaternion.copy(beltTilt);
+  beltRing.frustumCulled = false;
+  group.add(beltRing);
+  disposables.push(beltRingGeo, beltRingMat);
+
+  // ---- 疏朗清澈的暖赭/冷冰蓝微行星与碎石带（桌面 230 颗 / 手机 120 颗，大空间留白，零糊灰感） ----
+  const pebbleCount = lite ? 120 : 230;
+  const dPos = new Float32Array(pebbleCount * 3);
+  const dR = new Float32Array(pebbleCount);
+  const dA = new Float32Array(pebbleCount);
+  const dY = new Float32Array(pebbleCount);
+  const dSize = new Float32Array(pebbleCount);
+  const dWarm = new Float32Array(pebbleCount);
+  for (let i = 0; i < pebbleCount; i++) {
+    const bandR = 40 + rand() * 52;
+    dR[i] = bandR;
+    dA[i] = rand() * Math.PI * 2;
+    dY[i] = (rand() + rand() - 1) * (1.8 + (bandR - 40) * 0.045);
+    const tier = rand();
+    // 清晰的三阶尺寸层次：少量醒目暖/蓝微行星 + 中等岩块 + 细碎微星石
+    dSize[i] =
+      tier < 0.14 ? 2.2 + rand() * 1.35 : tier < 0.42 ? 1.15 + rand() * 0.8 : 0.55 + rand() * 0.48;
+    dWarm[i] = rand() < (bandR < 64 ? 0.62 : 0.34) ? 1.0 : 0.0;
+  }
+  const beltPebbleGeo = new THREE.BufferGeometry();
+  beltPebbleGeo.setAttribute('position', new THREE.BufferAttribute(dPos, 3));
+  beltPebbleGeo.setAttribute('aOrbitR', new THREE.BufferAttribute(dR, 1));
+  beltPebbleGeo.setAttribute('aOrbitA', new THREE.BufferAttribute(dA, 1));
+  beltPebbleGeo.setAttribute('aOrbitY', new THREE.BufferAttribute(dY, 1));
+  beltPebbleGeo.setAttribute('aSize', new THREE.BufferAttribute(dSize, 1));
+  beltPebbleGeo.setAttribute('aWarm', new THREE.BufferAttribute(dWarm, 1));
+  const beltPebbleUniforms = {
+    uTime: { value: 0 },
+    uPixelRatio: { value: 1 },
+    uWarpBeta: warpBeta,
+    uWarpImage: warpImage,
+    uWarpCenter: warpCenter,
+    uWarpScale: warpScale,
+  };
+  const beltPebbleMat = new THREE.ShaderMaterial({
+    vertexShader: beltPebbleVertex,
+    fragmentShader: beltPebbleFragment,
+    uniforms: beltPebbleUniforms,
+    transparent: true,
+    depthWrite: false,
+  });
+  const beltPebbles = new THREE.Points(beltPebbleGeo, beltPebbleMat);
+  beltPebbles.frustumCulled = false;
+  group.add(beltPebbles);
+  disposables.push(beltPebbleGeo, beltPebbleMat);
 
   // ---- 两颗岩质行星 ----
   // 甲板望向黑洞的方向是 -startDir；两颗行星分别往两侧偏开一点
@@ -330,7 +509,13 @@ export function buildRocks(lite: boolean, startDir: THREE.Vector3): Rocks {
   const p = new THREE.Vector3();
   const s = new THREE.Vector3();
 
-  function update(simTime: number, _hidden: (p: THREE.Vector3, radius: number) => boolean) {
+  function update(
+    simTime: number,
+    _hidden: (p: THREE.Vector3, radius: number) => boolean,
+    pixelRatio = 1,
+  ) {
+    beltPebbleUniforms.uTime.value = simTime;
+    beltPebbleUniforms.uPixelRatio.value = pixelRatio;
     for (const rock of rocks) {
       const theta = rock.theta + (simTime / period(rock.r)) * Math.PI * 2;
       p.set(Math.cos(theta) * rock.r, rock.y, Math.sin(theta) * rock.r).applyQuaternion(beltTilt);

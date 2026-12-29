@@ -1,5 +1,6 @@
 ---
 import '@features/door/door.css';
+import { layoutMonumentTitle } from '@features/door/monument-titles';
 import { AZIMUTH_LABELS, DOOR_STAR_NODES } from '@shared/cosmos/nodes';
 // 门户页：站在绕黑洞公转的空间站观景甲板上望向黑洞。按住拖动可以 360° 看，一拖动镜头就慢慢退出
 // 空间站、变成绕黑洞的自由视角（可以一直转到正上方俯视）；双击回到甲板。
@@ -36,12 +37,16 @@ const terminals = await Promise.all(
   }),
 );
 
-// 标注：一条引线 + 端点圈 + 文字。黑洞、基地、五个探测器各一组，位置由 scene.ts 每帧更新
+// 标注：一条引线 + 端点圈 + 纯中文极简名称（去除冗余英文装饰字）
 const tags = [
-  { id: 'hole', text: '穿越黑洞来到基地', href: '/', sub: 'EVENT HORIZON' },
-  { id: 'base', text: '基地', href: '', sub: 'BASE' },
-  ...branches.map((b) => ({ id: b.key, text: b.label, href: b.href, sub: b.key.toUpperCase() })),
+  { id: 'hole', text: '穿越黑洞来到基地', href: '/' },
+  { id: 'base', text: '基地', href: '' },
+  ...branches.map((b) => ({ id: b.key, text: b.label, href: b.href })),
 ];
+
+// 门户双场景「星蚀碑铭」矢量艺术标题布局（Noto Serif SC ExtraLight 200 静态路径，零 Web 字体）
+const deckMonument = layoutMonumentTitle(site.name, 62);
+const wallMonument = layoutMonumentTitle('斯隆长城', 84);
 
 // 开场天球星图背景（构建期确定性生成，运行期零重绘开销）
 const bootRng = ((seed: number) => {
@@ -650,7 +655,7 @@ const warpGalaxies = [
 
     <div class="vignette" data-vignette aria-hidden="true"></div>
 
-    <!-- 右上角实时微缩斯隆长城星图窗（基地时直接展示星图画面；进入具体黑洞星系后标注所在位置并显示 ← 返回斯隆长城） -->
+    <!-- 右上角无框悬浮斯隆长城星盘视窗（与新版黄金星盘 1:1 呼应，打破黑底硬框） -->
     <button
       type="button"
       class="starmap-mini"
@@ -658,13 +663,9 @@ const warpGalaxies = [
       data-mode="deck"
       aria-label="进入斯隆长城星图"
     >
-      <span class="starmap-mini__corner starmap-mini__corner--tl" aria-hidden="true"></span>
-      <span class="starmap-mini__corner starmap-mini__corner--tr" aria-hidden="true"></span>
-      <span class="starmap-mini__corner starmap-mini__corner--bl" aria-hidden="true"></span>
-      <span class="starmap-mini__corner starmap-mini__corner--br" aria-hidden="true"></span>
       <canvas class="starmap-mini__canvas" data-starmap-preview aria-hidden="true"></canvas>
       <span class="starmap-mini__enter-line">
-        <span class="starmap-mini__enter-text">点击进入斯隆长城</span>
+        <span class="starmap-mini__enter-text">进入斯隆长城</span>
         <span class="starmap-mini__enter-arrow" aria-hidden="true">→</span>
       </span>
       <span class="starmap-mini__back-line">← 返回斯隆长城</span>
@@ -708,7 +709,6 @@ const warpGalaxies = [
             style={`--star-tint: ${n.color}`}
           >
             {n.name}
-            <small>{n.sub}</small>
           </button>
         ))
       }
@@ -718,37 +718,92 @@ const warpGalaxies = [
         ))
       }
 
-      <!-- 左上角无框位置铭牌（斯隆长城界面仅展示唯一题签，星系核近景展示当前星系黑洞位置） -->
+      <!-- 左上角星蚀碑铭标题（纯艺术字 + 等宽星蚀横线，无副标题小字） -->
       <header class="starmap-plaque" data-starmap-plaque>
-        <p class="starmap-plaque__eyebrow">
-          <span data-star-bar-code>DEEP SPACE · 1.37 GLY</span>
-          <i aria-hidden="true"></i>
-        </p>
-        <h2 class="starmap-plaque__title" data-star-bar-title>斯隆长城</h2>
-        <p class="starmap-plaque__meta">
-          <i aria-hidden="true"></i>
-          <span data-star-bar-meta>Z = 0.073 · 大尺度纤维网</span>
-        </p>
+        <h2 class="starmap-plaque__title" data-star-bar-title aria-label="斯隆长城">
+          <svg
+            class="monument-svg monument-svg--wall"
+            data-star-bar-svg
+            viewBox={`0 0 ${wallMonument.width} ${wallMonument.height}`}
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient id="wallEclipseFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#fbfaff" />
+                <stop offset="44%" stop-color="#cdd7ea" />
+                <stop offset="74%" stop-color="#8794b2" />
+                <stop offset="100%" stop-color="#d2ad74" />
+              </linearGradient>
+              <linearGradient id="wallEclipseRim" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.62" />
+                <stop offset="55%" stop-color="#b8d6ff" stop-opacity="0.16" />
+                <stop offset="100%" stop-color="#e8c488" stop-opacity="0.28" />
+              </linearGradient>
+            </defs>
+            <g class="monument-svg__shadow" data-monument-shadow transform="translate(0 7)">
+              {wallMonument.glyphs.map((g) => <path d={g.d} transform={`translate(${g.x} 0)`} fill-rule="evenodd" />)}
+            </g>
+            <g class="monument-svg__face" data-monument-face>
+              {
+                wallMonument.glyphs.map((g) => (
+                  <path
+                    d={g.d}
+                    transform={`translate(${g.x} 0)`}
+                    fill="url(#wallEclipseFill)"
+                    stroke="url(#wallEclipseRim)"
+                    stroke-width="1.15"
+                    fill-rule="evenodd"
+                  />
+                ))
+              }
+            </g>
+          </svg>
+        </h2>
+        <div class="eclipse-rule" aria-hidden="true"><i></i><b></b><i></i></div>
       </header>
     </div>
 
-    <!-- 标题区做成一块观测站铭牌：眉题 → 逐字浮现的标题 → 分割线里的标语 → 英文副行 → 坐标 -->
+    <!-- 甲板星蚀碑铭主标题区：深渊艺术字 + 等宽星蚀横光丝（无副标题小字） -->
     <header class="copy" data-copy>
-      <p class="copy__eyebrow">
-        <span>{site.door.eyebrow}</span>
-        <i aria-hidden="true"></i>
-        <span>{site.door.eyebrowCn}</span>
-      </p>
       <h1 class="copy__title" aria-label={site.name}>
-        {[...site.name].map((ch, i) => <span style={`--i: ${i}`} aria-hidden="true">{ch}</span>)}
+        <svg
+          class="monument-svg monument-svg--deck"
+          viewBox={`0 0 ${deckMonument.width} ${deckMonument.height}`}
+          aria-hidden="true"
+        >
+          <defs>
+            <linearGradient id="deckEclipseFill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#fbfaff" />
+              <stop offset="44%" stop-color="#cfd8eb" />
+              <stop offset="74%" stop-color="#8795b4" />
+              <stop offset="100%" stop-color="#d4af76" />
+            </linearGradient>
+            <linearGradient id="deckEclipseRim" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.65" />
+              <stop offset="55%" stop-color="#b8d6ff" stop-opacity="0.16" />
+              <stop offset="100%" stop-color="#e8c488" stop-opacity="0.3" />
+            </linearGradient>
+          </defs>
+          <g class="monument-svg__shadow" transform="translate(0 7)">
+            {deckMonument.glyphs.map((g) => <path d={g.d} transform={`translate(${g.x} 0)`} fill-rule="evenodd" />)}
+          </g>
+          <g class="monument-svg__face">
+            {
+              deckMonument.glyphs.map((g) => (
+                <path
+                  d={g.d}
+                  transform={`translate(${g.x} 0)`}
+                  fill="url(#deckEclipseFill)"
+                  stroke="url(#deckEclipseRim)"
+                  stroke-width="1.15"
+                  fill-rule="evenodd"
+                />
+              ))
+            }
+          </g>
+        </svg>
       </h1>
-      <p class="copy__rule">
-        <i aria-hidden="true"></i>
-        <span>{site.doorLine.split(/[，,]/).join(' · ')}</span>
-        <i aria-hidden="true"></i>
-      </p>
-      <p class="copy__en">{site.door.en}</p>
-      <p class="copy__coord">{site.door.coord}</p>
+      <div class="eclipse-rule" aria-hidden="true"><i></i><b></b><i></i></div>
     </header>
 
     <svg class="callout" aria-hidden="true">
@@ -766,12 +821,10 @@ const warpGalaxies = [
         t.href ? (
           <a class:list={['callout__label', t.id === 'hole' && 'callout__label--hole']} data-tag-label={t.id} href={t.href}>
             <span data-tag-text={t.id}>{t.text}</span>
-            {t.sub && <small>{t.sub}</small>}
           </a>
         ) : (
           <span class="callout__label callout__label--quiet" data-tag-label={t.id}>
             {t.text}
-            <small>{t.sub}</small>
           </span>
         ),
       )
@@ -837,80 +890,17 @@ const warpGalaxies = [
       ))
     }
 
-    <!-- 四周的装饰：角框、方位刻度带、俯仰刻度、读数 -->
+    <!-- 极简纯净画幅：仅基地初次浏览时底部留一条极轻中文微提示，斯隆长城与星系黑洞全程零底部说明文字 -->
     <div class="hud" aria-hidden="true">
-      <span class="hud__corner hud__corner--tl"></span>
-      <span class="hud__corner hud__corner--tr"></span>
-      <span class="hud__corner hud__corner--bl"></span>
-      <span class="hud__corner hud__corner--br"></span>
-      <div class="hud__tape hud__tape--heading" data-heading-tape></div>
-      <span class="hud__caret"></span>
-      <div class="hud__tape hud__tape--pitch" data-pitch-tape></div>
-      <span class="hud__read hud__read--tr" data-view>视角 · 甲板</span>
-      <span class="hud__read hud__read--bl" data-distance></span>
-      <span class="hud__read hud__read--br" data-heading></span>
-      <!-- 操作引导：给第一次来的人看，三块遥测仪表小面板各讲一种操作，随当前视角状态联动 -->
-      <ul class="guide" data-guide data-mode="deck">
-        <li class="guide__item guide__item--drag">
-          <span class="guide__head">
-            <span class="guide__code"><i class="guide__dot"></i>01 · ORBIT CAM</span>
-            <span class="guide__state">DRAG</span>
-          </span>
-          <span class="guide__body">
-            <svg class="guide__icon" viewBox="0 0 24 24">
-              <path d="M12 3v18M3 12h18M12 3 9.5 5.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5" />
-            </svg>
-            <span class="guide__text">
-              <span class="guide__title guide__title--base">按住拖动</span>
-              <span class="guide__title guide__title--map">按住拖动</span>
-              <span class="guide__title guide__title--galaxy">按住拖动</span>
-              <span class="guide__desc guide__desc--base"><span class="guide__desc-extra">环顾四周 · </span>脱离甲板<span class="guide__desc-extra">自由</span>巡航</span>
-              <span class="guide__desc guide__desc--map">旋转星图<span class="guide__desc-extra"> · 滚轮缩放尺度</span></span>
-              <span class="guide__desc guide__desc--galaxy">绕黑洞旋转<span class="guide__desc-extra"> · 换角度看吸积盘</span></span>
-            </span>
-          </span>
-        </li>
-        <li class="guide__item guide__item--probe">
-          <span class="guide__head">
-            <span class="guide__code"><i class="guide__dot"></i>02 · TELEMETRY</span>
-            <span class="guide__state">CLICK</span>
-          </span>
-          <span class="guide__body">
-            <svg class="guide__icon" viewBox="0 0 24 24">
-              <path d="M3 6.5 6.5 3 10 6.5 6.5 10ZM14 17.5l3.5-3.5 3.5 3.5-3.5 3.5ZM12 9l3 3-3 3-3-3ZM8.5 8.5l2 2M13.5 13.5l2 2M14.5 9.5 17 7M17 4a3 3 0 0 1 3 3" />
-            </svg>
-            <span class="guide__text">
-              <span class="guide__title guide__title--base">点击探测器</span>
-              <span class="guide__title guide__title--map">点击星系</span>
-              <span class="guide__title guide__title--galaxy">点击黑洞</span>
-              <span class="guide__desc guide__desc--base"><span class="guide__desc-extra">停靠轨道信标 · </span>查看分类近况</span>
-              <span class="guide__desc guide__desc--map">飞近该星系<span class="guide__desc-extra"> · 查看对应黑洞</span></span>
-              <span class="guide__desc guide__desc--galaxy">穿过视界<span class="guide__desc-extra"> · 进入对应栏目</span></span>
-            </span>
-          </span>
-        </li>
-        <li class="guide__item guide__item--recall">
-          <span class="guide__head">
-            <span class="guide__code"><i class="guide__dot"></i>03 · AUTO RETURN</span>
-            <span class="guide__state">DBL-CLK</span>
-          </span>
-          <span class="guide__body">
-            <svg class="guide__icon" viewBox="0 0 24 24">
-              <circle cx="12" cy="12" r="2" />
-              <circle cx="12" cy="12" r="5.5" />
-              <circle cx="12" cy="12" r="9" />
-            </svg>
-            <span class="guide__text">
-              <span class="guide__title guide__title--base">双击画面</span>
-              <span class="guide__title guide__title--map">双击画面</span>
-              <span class="guide__title guide__title--galaxy">双击画面</span>
-              <span class="guide__desc guide__desc--base"><span class="guide__desc-extra">断开巡航链路 · </span>自动飞回甲板</span>
-              <span class="guide__desc guide__desc--map"><span class="guide__desc-extra">退出星图 · </span>回到观测甲板</span>
-              <span class="guide__desc guide__desc--galaxy"><span class="guide__desc-extra">拉远视角 · </span>返回斯隆长城</span>
-            </span>
-          </span>
-        </li>
-      </ul>
+      <div class="guide" data-guide data-mode="deck">
+        <span class="guide__line">
+          <span>拖动巡航</span>
+          <span class="guide__sep"></span>
+          <span>点击探测器</span>
+          <span class="guide__sep"></span>
+          <span>双击归位</span>
+        </span>
+      </div>
     </div>
 
     <div class="veil" data-veil aria-hidden="true"></div>

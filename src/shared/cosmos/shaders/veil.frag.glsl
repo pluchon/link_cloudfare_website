@@ -51,8 +51,14 @@ void main() {
 
   // 共享连续的星图 3D 世界空间星云尘埃场（多尺度絮状结构 + 暗尘间隙，彻底消除单球颗粒感）
   vec3 samplePos = vObjPos + vCamFwdObj * (zSurf * vRadiusObj * 0.28);
+  #ifdef LITE
+  // 移动端减半 3D 噪声采样（8 次 hash 替代 16 次），以 3D 坐标解析微扰保持静态絮状层次
+  float n1 = noise3(samplePos * 0.105);
+  float n2 = 0.5 + 0.5 * sin(samplePos.x * 0.21 + n1 * 4.2) * cos(samplePos.z * 0.19 - n1 * 3.6);
+  #else
   float n1 = noise3(samplePos * 0.092);
   float n2 = noise3(samplePos * 0.235 + vec3(n1 * 1.45, -n1 * 1.15, n1 * 0.95));
+  #endif
   float wisp = smoothstep(0.24, 0.84, n1 * 0.56 + n2 * 0.44);
   float pocket = smoothstep(0.16, 0.72, n2);
   float cloud = wisp * (0.38 + 0.78 * pocket);
