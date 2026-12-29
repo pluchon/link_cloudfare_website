@@ -1,0 +1,57 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+const views = ['全岛', '高桥', '冰洞', '裂谷', '港湾', '红岩'];
+---
+
+<BaseLayout title="群山岛 · 飞览" variant="canvas" hideHeader noindex>
+  {import.meta.env.DEV ? (
+    <section data-survey aria-label="群山岛飞览">
+      <canvas aria-label="群山岛 3D 场景"></canvas>
+      <div class="bar">
+        <a href="/game/">← 大厅</a>
+        <output aria-live="off">正在载入群山岛…</output>
+        <button type="button" data-light aria-pressed="false">通览光</button>
+      </div>
+      <nav aria-label="验收机位">
+        {views.map((name, i) => <button type="button" data-view={i}>{i+1} {name}</button>)}
+      </nav>
+      <p>拖动转向 · 滚轮推进 · WASD 飞行 · Q/E 升降 · Shift 加速</p>
+      <aside>
+        <button type="button" data-move="KeyW">前进</button>
+        <button type="button" data-move="KeyS">后退</button>
+      </aside>
+    </section>
+  ) : <a href="/game/">返回游戏大厅</a>}
+</BaseLayout>
+
+<script>
+  import { onPageMount } from '@shared/utils/lifecycle';
+  import { mountSurvey } from '@features/pelican/earth-next/preview';
+  onPageMount(() => {
+    const root = document.querySelector<HTMLElement>('[data-survey]');
+    if (root) return mountSurvey(root);
+  });
+</script>
+
+<style>
+  section {position:fixed;inset:0;color:white;font:13px/1.4 system-ui;isolation:isolate;background:#223744}
+  canvas {position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+  canvas:active {cursor:grabbing}
+  .bar,nav,p,aside {position:absolute;display:flex;align-items:center;background:#102634c7;font-variant-numeric:tabular-nums}
+  .bar {top:12px;left:12px;padding-right:12px;gap:8px}
+  nav,p {left:50%;transform:translateX(-50%);white-space:nowrap}
+  nav {bottom:42px}
+  p {bottom:10px;padding:3px 10px;font-size:12px}
+  button,a {color:inherit;cursor:pointer;line-height:44px;padding:0 14px;border-right:1px solid #ffffff40;touch-action:none}
+  button:hover,a:hover,button[aria-pressed=true] {background:#ffffff36;box-shadow:inset 0 -2px #fff}
+  aside {display:none}
+  @media(max-width:560px),(pointer:coarse) {
+    .bar {font-size:11px;left:6px;top:6px;padding:0;gap:4px}
+    .bar button,.bar a {padding:0 6px}
+    nav {bottom:10px;width:min(96%,440px)}
+    nav button {flex:1;font-size:12px;padding:0}
+    aside {display:flex;right:8px;bottom:64px}
+    p {display:none}
+  }
+</style>
