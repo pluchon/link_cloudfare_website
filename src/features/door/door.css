@@ -198,10 +198,14 @@
   margin-right: -0.28em;
 }
 
-/* 在外围星系黑洞核内：无框轻盈悬浮，定位当前所在星系并显示 ← 返回斯隆长城 */
+/* 在外围星系黑洞核内：无框轻盈悬浮，定位当前所在星系，并同基地一样随尺度拉远向右上角实时收拢淡出 */
 .starmap-mini[data-mode="galaxy"] {
   width: 15.6rem;
   padding: 0.15rem 0.25rem 0.3rem;
+  opacity: var(--mini-alpha);
+  transition:
+    width var(--door-dur) cubic-bezier(0.2, 0.8, 0.2, 1),
+    filter var(--door-dur);
 }
 
 .starmap-mini[data-mode="galaxy"] .starmap-mini__enter-line {
@@ -217,21 +221,25 @@
 }
 
 /* 甲板直接点击进入斯隆长城：原地保持紧凑尺寸向右上角等比例缩小，不先膨胀 */
-.starmap-mini[data-mode="free"][data-compact="1"] {
+.starmap-mini[data-mode="free"][data-compact="1"],
+.starmap-mini[data-mode="leaving"][data-compact="1"] {
   width: 15.6rem;
   padding: 0.15rem 0.25rem 0.3rem;
 }
 
-.starmap-mini[data-mode="free"][data-compact="1"] .starmap-mini__canvas {
+.starmap-mini[data-mode="free"][data-compact="1"] .starmap-mini__canvas,
+.starmap-mini[data-mode="leaving"][data-compact="1"] .starmap-mini__canvas {
   height: 7.4rem;
 }
 
-.starmap-mini[data-mode="free"][data-compact="1"] .starmap-mini__enter-line {
+.starmap-mini[data-mode="free"][data-compact="1"] .starmap-mini__enter-line,
+.starmap-mini[data-mode="leaving"][data-compact="1"] .starmap-mini__enter-line {
   font-size: 0.7rem;
   letter-spacing: 0.24em;
 }
 
-.starmap-mini[data-mode="free"][data-compact="1"] .starmap-mini__enter-text {
+.starmap-mini[data-mode="free"][data-compact="1"] .starmap-mini__enter-text,
+.starmap-mini[data-mode="leaving"][data-compact="1"] .starmap-mini__enter-text {
   margin-right: -0.24em;
 }
 
@@ -1580,21 +1588,25 @@
     width: 0.75rem;
   }
 
-  .starmap-mini[data-mode="free"][data-compact="1"] {
+  .starmap-mini[data-mode="free"][data-compact="1"],
+  .starmap-mini[data-mode="leaving"][data-compact="1"] {
     width: 11rem;
     padding: 0.12rem 0.18rem 0.2rem;
   }
 
-  .starmap-mini[data-mode="free"][data-compact="1"] .starmap-mini__canvas {
+  .starmap-mini[data-mode="free"][data-compact="1"] .starmap-mini__canvas,
+  .starmap-mini[data-mode="leaving"][data-compact="1"] .starmap-mini__canvas {
     height: 4.8rem;
   }
 
-  .starmap-mini[data-mode="free"][data-compact="1"] .starmap-mini__enter-line {
+  .starmap-mini[data-mode="free"][data-compact="1"] .starmap-mini__enter-line,
+  .starmap-mini[data-mode="leaving"][data-compact="1"] .starmap-mini__enter-line {
     font-size: 0.58rem;
     letter-spacing: 0.14em;
   }
 
-  .starmap-mini[data-mode="free"][data-compact="1"] .starmap-mini__enter-text {
+  .starmap-mini[data-mode="free"][data-compact="1"] .starmap-mini__enter-text,
+  .starmap-mini[data-mode="leaving"][data-compact="1"] .starmap-mini__enter-text {
     margin-right: -0.14em;
   }
 

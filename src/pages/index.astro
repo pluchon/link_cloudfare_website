@@ -14,12 +14,7 @@ import {
   formatDate,
   getAllPublished,
   getGames,
-  getLatestNotice,
-  getNotices,
   getPublished,
-  isPinned,
-  noticeHref,
-  noticeType,
   plainText,
   tagCounts,
   thumbUrl,
@@ -118,18 +113,6 @@ const roomGames =
         href: g.href || '/game/',
       }));
 
-const roomNoticeEntries = await getNotices();
-const latestNotice = await getLatestNotice();
-const roomNotices = roomNoticeEntries.slice(0, 6).map((entry) => ({
-  title: entry.data.title,
-  summary: entry.data.summary,
-  date: formatDate(entry.data.publishedAt),
-  at: entry.data.publishedAt.toISOString(),
-  href: noticeHref(entry.data.slug),
-  pinned: isPinned(entry),
-  type: noticeType(entry),
-}));
-
 const roomGallery = galleryRaw.map((item) => ({
   id: item.id,
   title: item.title,
@@ -161,8 +144,6 @@ const introText = plainText(
 const roomPayload: RoomPayload = {
   branches: roomBranches,
   games: roomGames,
-  notices: roomNotices,
-  latestNoticeAt: latestNotice?.data.publishedAt.toISOString(),
   gallery: roomGallery,
   tags: roomTags,
   profile: {
@@ -194,11 +175,10 @@ const shelfNav: {
 const featureNav: {
   target: HotspotId;
   label: string;
-  icon: 'gallery' | 'game' | 'notice' | 'tags' | 'about';
+  icon: 'gallery' | 'game' | 'tags' | 'about';
 }[] = [
   { target: 'gallery-wall', label: '画廊', icon: 'gallery' },
   { target: 'tv-game', label: '游戏', icon: 'game' },
-  { target: 'calendar-notice', label: '公告', icon: 'notice' },
   { target: 'board-tags', label: '标签', icon: 'tags' },
   { target: 'desk-about', label: '关于', icon: 'about' },
 ];
@@ -484,13 +464,6 @@ const featureNav: {
               >
                 <KindIcon name={item.icon} class="room-dock__icon" />
                 <span>{item.label}</span>
-                {item.target === 'calendar-notice' && latestNotice && (
-                  <span
-                    class="room-dock__dot"
-                    data-new-since={latestNotice.data.publishedAt.toISOString()}
-                    hidden
-                  />
-                )}
               </button>
             ))
           }

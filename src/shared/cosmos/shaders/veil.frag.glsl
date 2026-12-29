@@ -43,11 +43,10 @@ void main() {
   // 平滑球体包络：只作无缝融合权重，不画硬球壳、不给球心加死板保底亮斑
   vec2 p = vUv * 2.0;
   float r2 = dot(p, p);
-  if (r2 >= 1.0) discard;
+  if (r2 >= 0.935) discard;
 
   float zSurf = sqrt(max(1.0 - r2, 0.0));
   float falloff = pow(max(1.0 - r2, 0.0), 1.9);
-  if (falloff <= 0.004) discard;
 
   // 共享连续的星图 3D 世界空间星云尘埃场（多尺度絮状结构 + 暗尘间隙，彻底消除单球颗粒感）
   vec3 samplePos = vObjPos + vCamFwdObj * (zSurf * vRadiusObj * 0.28);

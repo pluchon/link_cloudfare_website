@@ -12,6 +12,15 @@ const float B_SPIRAL = 0.30634896;
 const float SPIRAL_OFF = -0.6;
 const float MAX_THETA = 7.4508; // ln(196 / 20) / B_SPIRAL
 const float FINIAL_R = 232.0; // 黄金扫描线镂空菱镖箭首基准半径（超出 224 主方位尖针）
+// 黄金螺线与 6 枚 φ 环交点的编译期常量坐标，免去每像素重复 cos/sin
+const float COS_OFF = 0.82533561;
+const float SIN_OFF = -0.56464247;
+const vec2 GOLD_N0 = vec2(COS_OFF, SIN_OFF) * 20.0;
+const vec2 GOLD_N1 = vec2(-SIN_OFF, COS_OFF) * 32.36;
+const vec2 GOLD_N2 = vec2(-COS_OFF, -SIN_OFF) * 52.36;
+const vec2 GOLD_N3 = vec2(SIN_OFF, -COS_OFF) * 84.72;
+const vec2 GOLD_N4 = vec2(COS_OFF, SIN_OFF) * 137.08;
+const vec2 GOLD_N5 = vec2(0.8431823, 0.5376277) * ROUT; // cos/sin(-0.6 + 7.4508)
 
 // 精准 1px 欧氏抗锯齿发丝线（按真实像素距离收敛，彻底消除远距与斜视角糊边）
 float crispLine(float dPx, float halfPx) {
@@ -175,20 +184,21 @@ void main() {
       c5In * 0.28 +
       vernier * 0.3;
 
-    ringEcho =
-      (c0 * exp(-pow((20.0 - pulseR) / 8.0, 2.0)) +
-        c1 * exp(-pow((32.36 - pulseR) / 9.0, 2.0)) +
-        c2 * dash2 * exp(-pow((52.36 - pulseR) / 10.0, 2.0)) +
-        c3 * exp(-pow((84.72 - pulseR) / 11.0, 2.0)) +
-        c4 * dash4 * exp(-pow((137.08 - pulseR) / 12.0, 2.0)) +
-        c5 * exp(-pow((ROUT - pulseR) / 14.0, 2.0))) *
-      pulseFade;
+    if (rings > 0.001) {
+      ringEcho =
+        (c0 * exp(-pow((20.0 - pulseR) / 8.0, 2.0)) +
+          c1 * exp(-pow((32.36 - pulseR) / 9.0, 2.0)) +
+          c2 * dash2 * exp(-pow((52.36 - pulseR) / 10.0, 2.0)) +
+          c3 * exp(-pow((84.72 - pulseR) / 11.0, 2.0)) +
+          c4 * dash4 * exp(-pow((137.08 - pulseR) / 12.0, 2.0)) +
+          c5 * exp(-pow((ROUT - pulseR) / 14.0, 2.0))) *
+        pulseFade;
+    }
 
-    ringGlow =
-      exp(-abs(r - 20.0) * 0.65) * 0.03 +
-      exp(-abs(r - 52.36) * 0.55) * 0.035 +
-      exp(-abs(r - 137.08) * 0.48) * 0.045 +
-      exp(-abs(r - ROUT) * 0.42) * 0.095;
+    if (abs(r - 20.0) < 9.0) ringGlow += exp(-abs(r - 20.0) * 0.65) * 0.03;
+    if (abs(r - 52.36) < 11.0) ringGlow += exp(-abs(r - 52.36) * 0.55) * 0.035;
+    if (abs(r - 137.08) < 12.5) ringGlow += exp(-abs(r - 137.08) * 0.48) * 0.045;
+    if (abs(r - ROUT) < 15.0) ringGlow += exp(-abs(r - ROUT) * 0.42) * 0.095;
 
     if (r > 18.0 && r < 198.0) {
       float logR = log(r / R0);
@@ -247,25 +257,28 @@ void main() {
     #endif
 
     if (r > 16.0 && r < 202.0) {
-      float c0a = cos(SPIRAL_OFF);
-      float s0a = sin(SPIRAL_OFF);
-      vec2 n0 = vec2(c0a, s0a) * 20.0;
-      vec2 n1 = vec2(-s0a, c0a) * 32.36;
-      vec2 n2 = vec2(-c0a, -s0a) * 52.36;
-      vec2 n3 = vec2(s0a, -c0a) * 84.72;
-      vec2 n4 = vec2(c0a, s0a) * 137.08;
-      vec2 n5 = vec2(cos(SPIRAL_OFF + MAX_THETA), sin(SPIRAL_OFF + MAX_THETA)) * ROUT;
-
-      float dnPx = min(
-        min(pxLenInv(vWorld.xz - n0, invR0, invR1), pxLenInv(vWorld.xz - n1, invR0, invR1)),
-        min(
-          min(pxLenInv(vWorld.xz - n2, invR0, invR1), pxLenInv(vWorld.xz - n3, invR0, invR1)),
-          min(pxLenInv(vWorld.xz - n4, invR0, invR1), pxLenInv(vWorld.xz - n5, invR0, invR1))
-        )
+      vec2 v0 = vWorld.xz - GOLD_N0;
+      vec2 v1 = vWorld.xz - GOLD_N1;
+      vec2 v2 = vWorld.xz - GOLD_N2;
+      vec2 v3 = vWorld.xz - GOLD_N3;
+      vec2 v4 = vWorld.xz - GOLD_N4;
+      vec2 v5 = vWorld.xz - GOLD_N5;
+      float minD2 = min(
+        min(dot(v0, v0), dot(v1, v1)),
+        min(min(dot(v2, v2), dot(v3, v3)), min(dot(v4, v4), dot(v5, v5)))
       );
-      goldNodeCore = 1.0 - smoothstep(0.85, 2.0, dnPx);
-      goldNodeHalo = exp(-dnPx * dnPx * 0.08) * 0.32;
-      goldBoost = 0.66 + 0.72 * sweepSector + 0.65 * exp(-pow((r - pulseR) / 14.0, 2.0)) * pulseFade;
+      if (minD2 < 225.0) {
+        float dnPx = min(
+          min(pxLenInv(v0, invR0, invR1), pxLenInv(v1, invR0, invR1)),
+          min(
+            min(pxLenInv(v2, invR0, invR1), pxLenInv(v3, invR0, invR1)),
+            min(pxLenInv(v4, invR0, invR1), pxLenInv(v5, invR0, invR1))
+          )
+        );
+        goldNodeCore = 1.0 - smoothstep(0.85, 2.0, dnPx);
+        goldNodeHalo = exp(-dnPx * dnPx * 0.08) * 0.32;
+        goldBoost = 0.66 + 0.72 * sweepSector + 0.65 * exp(-pow((r - pulseR) / 14.0, 2.0)) * pulseFade;
+      }
     }
   }
 

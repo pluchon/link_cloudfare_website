@@ -142,11 +142,6 @@ export const HOTSPOT_PRESETS: Record<
     href: '/game/',
     preset: { pos: [-1.42, 1.06, 2.28], target: [-3.06, 0.84, 2.12], fov: 38 },
   },
-  'calendar-notice': {
-    label: '公告栏',
-    href: '/notice/',
-    preset: { pos: [-1.75, 1.98, 0.635], target: [-3.35, 1.88, 0.635], fov: 42 },
-  },
   'gallery-wall': {
     label: '画廊',
     href: '/gallery/',

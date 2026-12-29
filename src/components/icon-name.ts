@@ -7,6 +7,5 @@ export type IconName =
   | 'about'
   | 'tags'
   | 'hot'
-  | 'notice'
   | 'game'
   | 'gallery';

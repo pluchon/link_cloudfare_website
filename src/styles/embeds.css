@@ -1,7 +1,7 @@
-/* 公告正文里的特色内容。这些节点是 lib/embeds.ts 拼出来再 set:html 进页面的，
+/* 正文里的嵌入块（由 lib/embeds.ts 生成并 set:html 进页面）。
    Astro 的作用域样式够不着，所以单独放一个全局文件 */
 
-/* ---------- 帖子视窗 ---------- */
+/* ---------- 帖子 / 链接视窗 ---------- */
 
 .prose a.window:not(.anchor) {
   display: block;
@@ -177,7 +177,6 @@
   -webkit-line-clamp: 2;
 }
 
-/* 标签固定一行：放不下的由脚本收成「+N」；脚本没跑时多余的直接被裁掉，也不会换行 */
 .window__tags {
   display: flex;
   gap: 0.4rem;

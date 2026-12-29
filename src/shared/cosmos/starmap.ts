@@ -46,7 +46,7 @@ export function buildStarMap(lite: boolean): StarMapHandle {
     uOpacity: { value: 0 },
     uTime: { value: 0 },
   };
-  const gridGeo = new THREE.PlaneGeometry(520, 520, 1, 1);
+  const gridGeo = new THREE.CircleGeometry(255, 64);
   gridGeo.rotateX(-Math.PI / 2);
   const gridMat = new THREE.ShaderMaterial({
     vertexShader: gridVertex,
@@ -112,7 +112,7 @@ export function buildStarMap(lite: boolean): StarMapHandle {
   }
 
   const veils: VeilSeg[] = [];
-  const sloanVeilCount = lite ? 26 : 72;
+  const sloanVeilCount = lite ? 22 : 54;
   for (let i = 0; i < sloanVeilCount; i++) {
     const u = (i + 0.5) / sloanVeilCount;
     const outerHalo = i % 3 === 0;
@@ -133,11 +133,11 @@ export function buildStarMap(lite: boolean): StarMapHandle {
       warm: warmPalette[i % warmPalette.length],
       cool: coolPalette[i % coolPalette.length],
       seed: i * 0.37,
-      gain: (lite ? 0.41 : 0.28) * (outerHalo ? 0.68 : 0.98) * knotBoost,
+      gain: (lite ? 0.46 : 0.36) * (outerHalo ? 0.68 : 0.98) * knotBoost,
     });
   }
 
-  const streamVeilPerBranch = lite ? 6 : 16;
+  const streamVeilPerBranch = lite ? 5 : 12;
   const streamWarm = ['#88edc4', '#e88ec4', '#f0a678', '#ffa482'];
   const streamCool = ['#6cbdff', '#8a9eff', '#5dd6ff', '#8ea0ff'];
   for (let branch = 0; branch < 4; branch++) {
@@ -158,7 +158,7 @@ export function buildStarMap(lite: boolean): StarMapHandle {
         warm: streamWarm[branch],
         cool: streamCool[branch],
         seed: 40 + branch * 17 + i * 0.41,
-        gain: (lite ? 0.32 : 0.22) * (outerHalo ? 0.68 : 0.96),
+        gain: (lite ? 0.36 : 0.28) * (outerHalo ? 0.68 : 0.96),
       });
     }
   }
@@ -200,7 +200,8 @@ export function buildStarMap(lite: boolean): StarMapHandle {
   }
 
   const veilCount = veils.length;
-  const veilGeo = new THREE.PlaneGeometry(1, 1);
+  // 12 边形球截面代理几何体：省去方片四角约 21% 无效像素光栅化，且边心距 r²=0.933 恰好贴合片元衰减边界
+  const veilGeo = new THREE.CircleGeometry(0.5, 12);
   const veilWarmAttr = new Float32Array(veilCount * 3);
   const veilCoolAttr = new Float32Array(veilCount * 3);
   const veilSeedAttr = new Float32Array(veilCount);
@@ -355,7 +356,7 @@ export function buildStarMap(lite: boolean): StarMapHandle {
   }
 
   const instCount = galaxyDefs.length;
-  const instGeo = new THREE.PlaneGeometry(1, 1);
+  const instGeo = new THREE.CircleGeometry(0.5, 16);
   const instCore = new Float32Array(instCount * 3);
   const instArm = new Float32Array(instCount * 3);
   const instRim = new Float32Array(instCount * 3);

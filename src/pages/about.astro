@@ -28,7 +28,6 @@ const SKILL_ICONS: Record<string, string> = {
   Docker: '/icons/skills/docker.svg',
   'Vue 3': '/icons/skills/vue.svg',
   'Three.js': '/icons/skills/threejs.svg',
-  Remotion: '/icons/skills/remotion.svg',
 };
 ---
 
@@ -128,7 +127,13 @@ const SKILL_ICONS: Record<string, string> = {
             <header class="body__head" aria-hidden="true">
               <span class="body__dots"><i /><i /><i /></span>
               <span class="body__meta">PROFILE · NOTES</span>
-              <span class="body__code">ABOUT // 01</span>
+              <svg class="body__stars" viewBox="0 0 60 18" width="60" height="18" fill="none" aria-hidden="true">
+                <path class="body__star body__star--muted" d="M11 4.2 12 7.4 15.2 8.4 12 9.4 11 12.6 10 9.4 6.8 8.4 10 7.4Z" />
+                <path class="body__star body__star--accent" d="M31 1.8 32.5 7.5 38.2 9 32.5 10.5 31 16.2 29.5 10.5 23.8 9 29.5 7.5Z" />
+                <path class="body__star body__star--muted" d="M49 5.2 49.8 7.8 52.4 8.6 49.8 9.4 49 12 48.2 9.4 45.6 8.6 48.2 7.8Z" />
+                <circle class="body__star-dot" cx="20.5" cy="13" r="0.9" />
+                <circle class="body__star-dot" cx="41.5" cy="4.8" r="0.9" />
+              </svg>
             </header>
 
             <div class="prose body__prose">
@@ -264,32 +269,36 @@ const SKILL_ICONS: Record<string, string> = {
   .link {
     display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem 0.7rem 0.5rem 0.6rem;
+    gap: 0.45rem;
+    padding: 0.4rem 0.68rem 0.4rem 0.58rem;
     border: var(--hair) solid var(--line);
-    border-radius: 8px;
-    background: var(--bg-elev);
-    font-size: 0.875rem;
+    border-radius: 0;
+    background: transparent;
+    color: var(--fg);
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    letter-spacing: 0.03em;
     line-height: 1;
+    cursor: pointer;
     transition:
       border-color var(--dur-1) var(--ease-out),
+      background-color var(--dur-1) var(--ease-out),
       color var(--dur-1) var(--ease-out),
       transform var(--dur-2) var(--ease-out);
   }
 
-  :root[data-theme='dark'] .link { background: var(--bg-sunken); }
-
   .link:hover {
     border-color: var(--accent);
+    background: var(--accent-wash);
     color: var(--accent);
-    transform: translateY(-2px);
+    transform: translateY(-1px);
   }
 
   /* 各图标源文件的 viewBox 从 24 到 512 都有，
      所以必须钉死盒子尺寸再 contain，否则渲染出来大小不一 */
   .link__icon {
-    width: 18px;
-    height: 18px;
+    width: 16px;
+    height: 16px;
     flex: none;
     object-fit: contain;
   }
@@ -303,11 +312,17 @@ const SKILL_ICONS: Record<string, string> = {
   .link__label { font-weight: 500; }
 
   .link__out {
-    font-size: 0.75rem;
+    font-size: 0.72rem;
     color: var(--fg-faint);
+    transition:
+      color var(--dur-1) var(--ease-out),
+      transform var(--dur-2) var(--ease-out);
   }
 
-  .link:hover .link__out { color: var(--accent); }
+  .link:hover .link__out {
+    color: var(--accent);
+    transform: translate(1px, -1px);
+  }
 
   /* ---------- 技能标签 ---------- */
 
@@ -412,8 +427,27 @@ const SKILL_ICONS: Record<string, string> = {
     background: var(--accent);
   }
 
-  .body__code {
+  .body__stars {
     margin-left: auto;
+    width: 3.75rem;
+    height: 1.125rem;
+    flex: none;
+    overflow: visible;
+  }
+
+  .body__star--accent {
+    fill: var(--accent);
+    opacity: 0.86;
+  }
+
+  .body__star--muted {
+    fill: var(--fg-faint);
+    opacity: 0.78;
+  }
+
+  .body__star-dot {
+    fill: var(--fg-faint);
+    opacity: 0.55;
   }
 
   /* 正文与上方名片等宽，不再收进 46rem 的阅读栏宽 */

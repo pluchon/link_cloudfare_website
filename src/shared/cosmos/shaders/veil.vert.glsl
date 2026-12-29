@@ -1,3 +1,4 @@
+uniform float uOpacity;
 attribute vec3 aVeilWarm;
 attribute vec3 aVeilCool;
 attribute float aVeilSeed;
@@ -38,8 +39,12 @@ void main() {
   float radiusMV = length((modelViewMatrix * vec4(radiusObj, 0.0, 0.0, 0.0)).xyz);
   float dist = length(centerMV);
 
-  // 镜头贴近单团星云内部时柔和退隐，防止中近尺度糊脸
+  // 镜头贴近单团星云内部或整层透明时直接在顶点阶段裁出视锥，零片元开销
   vNearFade = smoothstep(radiusMV * 0.55, radiusMV * 1.65, dist);
+  if (uOpacity * vNearFade <= 0.004) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    return;
+  }
   vObjPos = vertexObj;
   vCamFwdObj = camFwdObj;
   vRadiusObj = radiusObj;

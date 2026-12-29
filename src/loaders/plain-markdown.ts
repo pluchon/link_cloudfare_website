@@ -12,8 +12,8 @@ export interface PlainMarkdownOptions {
   defaultCategory: string;
 }
 
-// watcher 看的是整个项目。不能只比前缀：src/content/notice_format.md 也以 src/content/notice 开头，
-// 只比前缀的话，改模板文件它就会被当成一条公告
+// watcher 看的是整个项目。不能只比前缀：src/content/game_format.md 也以 src/content/game 开头，
+// 只比前缀的话，改模板文件会被误当成集合条目
 function isMarkdownIn(base: string, file: string): boolean {
   return file.endsWith('.md') && file.startsWith(base + path.sep);
 }

@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 const CONTENT_ROOT = path.resolve(process.cwd(), 'src/content');
-const COLLECTIONS = ['project', 'tool', 'explore', 'daily', 'xiaomeng', 'notice', 'game'];
+const COLLECTIONS = ['project', 'tool', 'explore', 'daily', 'xiaomeng', 'game'];
 const DATE_RE = /^>?\s*date\s*[:：]\s*\d{4}-\d{1,2}-\d{1,2}/m;
 
 const missing = [];

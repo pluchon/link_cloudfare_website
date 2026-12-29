@@ -374,10 +374,6 @@ export function createCalendarTexture(
     const weekNames = ['日', '一', '二', '三', '四', '五', '六'];
     const todayWeekday = weekNames[new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
 
-    const latestMs = payload.latestNoticeAt ? Date.parse(payload.latestNoticeAt) : 0;
-    const hasFresh = latestMs > 0 && Date.now() - latestMs < 24 * 60 * 60 * 1000;
-    const latestTitle = payload.notices[0]?.title ?? '基地公告栏';
-
     ctx.fillStyle = '#2a2e40';
     ctx.fillRect(0, 0, 320, 420);
 
@@ -387,14 +383,7 @@ export function createCalendarTexture(
     ctx.fillStyle = '#ffffff';
     ctx.font = `600 18px ${FONT_MONO}`;
     ctx.textBaseline = 'middle';
-    ctx.fillText(`${year}.${String(month).padStart(2, '0')} // NOTICE`, 18, 28);
-
-    if (hasFresh) {
-      ctx.fillStyle = '#ff4d4f';
-      ctx.beginPath();
-      ctx.arc(294, 28, 8, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    ctx.fillText(`${year}.${String(month).padStart(2, '0')} // STUDY`, 18, 28);
 
     ctx.fillStyle = '#f2efe8';
     ctx.font = `700 84px ${FONT_MONO}`;
@@ -406,8 +395,8 @@ export function createCalendarTexture(
     ctx.font = `600 22px ${FONT_SANS}`;
     ctx.fillText(`星期${todayWeekday}`, 178, 108);
     ctx.fillStyle = '#9ea2b0';
-    ctx.font = `500 15px ${FONT_MONO}`;
-    ctx.fillText(`共 ${payload.notices.length} 条公告`, 178, 142);
+    ctx.font = `500 14px ${FONT_SANS}`;
+    ctx.fillText('书房挂历', 178, 142);
 
     ctx.strokeStyle = '#383c4c';
     ctx.lineWidth = 1.5;
@@ -453,7 +442,8 @@ export function createCalendarTexture(
 
     ctx.fillStyle = '#eceae4';
     ctx.font = `600 14px ${FONT_SANS}`;
-    const shortTitle = latestTitle.length > 15 ? `${latestTitle.slice(0, 15)}…` : latestTitle;
+    const footerTitle = payload.site.name;
+    const shortTitle = footerTitle.length > 15 ? `${footerTitle.slice(0, 15)}…` : footerTitle;
     ctx.fillText(shortTitle, 28, 383);
   };
 
@@ -636,7 +626,7 @@ export function createMonitorTexture(
       sx += sw + 5;
     }
 
-    // 3. 下方正文档案纸页（PROFILE · NOTES // ABOUT 01）
+    // 3. 下方正文档案纸页（PROFILE · NOTES）
     const ay = 276;
     const ah = 90;
     ctx.fillStyle = bgElev;
@@ -650,7 +640,7 @@ export function createMonitorTexture(
     ctx.fillText('PROFILE · NOTES', cx + 16, ay + 15);
     ctx.textAlign = 'right';
     ctx.fillStyle = theme.accent;
-    ctx.fillText('ABOUT // 01', cx + cw - 16, ay + 15);
+    ctx.fillText('✦  ✦  ✦', cx + cw - 16, ay + 15);
     ctx.textAlign = 'left';
     ctx.fillStyle = line;
     ctx.fillRect(cx + 12, ay + 25, cw - 24, 1);

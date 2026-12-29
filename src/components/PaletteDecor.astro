@@ -1,102 +1,689 @@
 ---
-// 主题色各自的页边装饰：贴在正文右侧，可以往左伸进正文背后
-// （正文字色深、背景浅，压在下面不影响阅读）。左侧那条空白留给文章目录栏。
-// 木叶棕是一棵枯树，枝头几片叶子、地上几片落叶；
-// 淡雅绿是一口池塘，水面三片荷叶，岸外四丛芦草；
-// 远山黛是落日加两重远山。默认的墨色不放装饰。
-//
-// 三条画法上的规矩：
-// 1. 枝条从树干（直线 x=190）出发，叶子的落点就取枝条的末端坐标，
-//    两边都写成绝对坐标，放大看也不会有缝。
-// 2. 芦草一律往上长（路径里的 y 都是负的），别的方向看着像倒插。
-// 3. 山是封闭多边形，起点和终点都甩到画布外的左下和右下，
-//    可见范围里只剩山脊本身，不会出现垂直的切断面。
+// 三套非默认主题色的右下角白描细线版画纹饰（默认墨色不放装饰）：
+// 全系列统一「左上主光 → 右下受影」光照体系与 SVG <mask> 纯透镂空遮挡（不靠实色 var(--bg) 硬盖，
+// 在纯纸面文章页与带插画背景的关于页上都保持轻盈通透、零色块矩形、零穿插错位）：
+// - moss（淡雅绿）：清荷修竹 · 圆柱受光双线竹竿、贴节枝叶、池后探梗重瓣青莲与水际荷叶
+// - wood（木叶棕）：秋枝银杏 · 肌理枯枝短枝结节、真宽扇二歧脉银杏叶与秋地苔石投影
+// - mist（青山蓝）：青山叠翠 · 左上弦月照明、三远错峰、贴合轮廓的右侧披麻皴影面、山谷卷云、岩台小亭与苍松扁舟
 ---
 
-<div class="decor" data-for="wood" aria-hidden="true">
-  <svg class="decor__art" viewBox="0 0 320 720" preserveAspectRatio="xMaxYMax meet">
-    <path d="M0 668h320" />
-    <!-- 树干：一条直线，从地面到树梢 -->
-    <path d="M190 668V112" />
-    <!-- 枝条：都从树干出发，末端就是叶子的位置 -->
-    <path d="M190 410C176 404 150 392 132 368" />
-    <path d="M190 356C204 350 228 338 244 316" />
-    <path d="M190 302C178 296 158 286 144 268" />
-    <path d="M190 252C202 246 220 236 234 218" />
-    <path d="M190 206C180 200 166 192 156 178" />
-    <path d="M190 164C200 158 212 150 222 136" />
-    <!-- 叶子：原点落在各自枝条的末端上 -->
-    <g transform="translate(132 368) rotate(-28)"><path class="decor__leaf" d="M0 0c-7-3-10-11-6-18 8 3 12 11 6 18z" /></g>
-    <g transform="translate(244 316) rotate(26)"><path class="decor__leaf" d="M0 0c7-3 10-11 6-18-8 3-12 11-6 18z" /></g>
-    <g transform="translate(144 268) rotate(-22)"><path class="decor__leaf" d="M0 0c-6-3-9-10-5-16 7 3 10 10 5 16z" /></g>
-    <g transform="translate(234 218) rotate(24)"><path class="decor__leaf" d="M0 0c6-3 9-10 5-16-7 3-10 10-5 16z" /></g>
-    <g transform="translate(156 178) rotate(-18)"><path class="decor__leaf" d="M0 0c-6-3-8-9-5-15 6 3 9 9 5 15z" /></g>
-    <g transform="translate(222 136) rotate(20)"><path class="decor__leaf" d="M0 0c6-3 8-9 5-15-6 3-9 9-5 15z" /></g>
-    <!-- 树梢那片叶子长在树干顶端 -->
-    <g transform="translate(190 112)"><path class="decor__leaf" d="M0 0c-6-6-6-16 0-23 7 7 7 17 0 23z" /></g>
-    <!-- 飘落中的两片 -->
-    <path class="decor__leaf" d="M148 486c-9-3-13-11-9-18 9 3 14 11 9 18z" />
-    <path class="decor__leaf" d="M246 552c9-3 13-11 9-18-9 3-14 11-9 18z" />
-    <!-- 地上的落叶 -->
-    <path class="decor__leaf" d="M100 656c-11-2-17-9-14-16 11 1 18 8 14 16z" />
-    <path class="decor__leaf" d="M152 660c-9-2-14-8-11-14 9 1 15 7 11 14z" />
-    <path class="decor__leaf" d="M244 658c10-2 16-8 13-15-10 1-17 7-13 15z" />
-    <path class="decor__leaf" d="M292 662c9-2 14-8 11-14-9 1-15 7-11 14z" />
+<div class="decor" data-for="moss" aria-hidden="true">
+  <svg class="decor__art decor__art--botanical" viewBox="0 0 420 440" preserveAspectRatio="xMaxYMax meet">
+    <defs>
+      <path
+        id="moss-culm-shape"
+        d="M348 440C346 366 340 294 330 226C320 160 308 102 292 48L299 46C315 100 328 158 338 224C349 292 355 366 357 440Z"
+      />
+      <path
+        id="moss-pad-shape"
+        d="M214 366c-24-3-50 0-72 8-18 6-30 16-29 26 1 11 16 21 40 26 28 7 66 7 98 1 24-5 42-14 47-24 4-7 0-14-9-18l-28 5 17-11c-11-6-27-10-44-12-7-1-14-1-20-1z"
+      />
+      <path id="moss-petal-fl" d="M136 318C118 318 106 304 108 286c14 6 24 16 28 32z" />
+      <path id="moss-petal-fr" d="M136 318C154 318 166 304 164 286c-14 6-24 16-28 32z" />
+      <path id="moss-petal-fc" d="M136 319C123 312 122 294 136 278c14 16 13 34 0 41z" />
+      <path id="moss-petal-ml" d="M136 316C114 309 102 288 106 264c16 8 28 24 30 52z" />
+      <path id="moss-petal-mr" d="M136 316C158 309 170 288 166 264c-16 8-28 24-30 52z" />
+
+      <clipPath id="moss-culm-clip">
+        <use href="#moss-culm-shape" />
+      </clipPath>
+      <clipPath id="moss-pad-clip">
+        <use href="#moss-pad-shape" />
+      </clipPath>
+
+      <!-- 纯透遮挡蒙版：前景荷叶洁净遮住其背后的莲梗与水纹 -->
+      <mask id="moss-mask-pad">
+        <rect x="0" y="0" width="420" height="440" fill="white" />
+        <use href="#moss-pad-shape" fill="black" />
+      </mask>
+      <!-- 纯透遮挡蒙版：主竹竿遮住远竹与背枝 -->
+      <mask id="moss-mask-culm">
+        <rect x="0" y="0" width="420" height="440" fill="white" />
+        <use href="#moss-culm-shape" fill="black" />
+      </mask>
+      <!-- 青莲重瓣层叠蒙版：中瓣与前瓣逐层洁净遮挡后瓣及花托 -->
+      <mask id="moss-mask-lotus-back">
+        <rect x="0" y="0" width="420" height="440" fill="white" />
+        <use href="#moss-petal-ml" fill="black" />
+        <use href="#moss-petal-mr" fill="black" />
+        <use href="#moss-petal-fl" fill="black" />
+        <use href="#moss-petal-fr" fill="black" />
+        <use href="#moss-petal-fc" fill="black" />
+        <ellipse cx="136" cy="296" rx="9" ry="4.4" fill="black" />
+      </mask>
+      <mask id="moss-mask-lotus-mid">
+        <rect x="0" y="0" width="420" height="440" fill="white" />
+        <use href="#moss-petal-fl" fill="black" />
+        <use href="#moss-petal-fr" fill="black" />
+        <use href="#moss-petal-fc" fill="black" />
+      </mask>
+      <mask id="moss-mask-lotus-fc">
+        <rect x="0" y="0" width="420" height="440" fill="white" />
+        <use href="#moss-petal-fc" fill="black" />
+      </mask>
+    </defs>
+
+    <!-- 1. 远景副竹竿（退居最右后景，色调最淡） -->
+    <g class="decor__soft" mask="url(#moss-mask-culm)">
+      <path d="M394 440C392 362 388 286 380 214C376 178 370 144 362 110" />
+      <path d="M399 440C397 362 393 286 385 214C381 178 375 144 367 110" />
+      <path d="M388 364c4-1 8-1 12 0M388 368c4-1 8-1 12 0" />
+      <path d="M383 282c4-1 8-1 12 0M383 286c4-1 8-1 12 0" />
+      <path d="M375 204c4-1 8-1 11 0M375 208c4-1 8-1 11 0" />
+      <path d="M365 138c3-1 7-1 10 0" />
+      <path d="M376 204C388 194 400 182 410 168" />
+      <path d="M394 188c8-10 14-20 18-30-9 5-16 14-18 30z" />
+      <path d="M366 138C379 128 392 116 404 100" />
+      <path d="M385 122c10-10 18-20 22-32-11 6-18 16-22 32z" />
+    </g>
+
+    <!-- 2. 远池水面与浮萍（被荷叶纯透蒙版洁净裁出，不穿荷叶） -->
+    <g mask="url(#moss-mask-pad)">
+      <path class="decor__soft" d="M36 404c34-6 74-8 116-6" />
+      <path class="decor__soft" d="M18 418c44-8 94-10 146-7" />
+      <path class="decor__fine" d="M294 416c20-3 42-3 62 0" stroke-dasharray="14 7" />
+      <g class="decor__soft">
+        <ellipse class="decor__shade" cx="51" cy="402.4" rx="5.2" ry="2" />
+        <ellipse cx="50" cy="402" rx="7" ry="2.6" />
+        <ellipse cx="62" cy="406" rx="4.4" ry="1.8" />
+      </g>
+    </g>
+
+    <!-- 3. 自池水后方升起的莲梗、卷荷与花蕾（被前景荷叶纯透蒙版洁净遮住根部） -->
+    <g mask="url(#moss-mask-pad)">
+      <!-- 主青莲花梗：根部自然没入前景荷叶背后的池水 -->
+      <path d="M154 406C147 374 140 344 136 316" />
+      <path class="decor__fine" d="M144 358l-2.2-1M140 342l2.2-1M138 328l-2.2-1" />
+
+      <!-- 右侧卷荷幼叶 -->
+      <ellipse class="decor__fine" cx="274" cy="414" rx="10" ry="2.6" />
+      <path d="M274 414C276 384 282 352 292 324" />
+      <path class="decor__shade" d="M286 304c8 0 14 2 16 5 4 6 0 15-10 15-2-7-4-14-6-20z" />
+      <path d="M292 324c-11-4-19-12-20-21 10-4 22-2 30 6 4 6 0 15-10 15z" />
+      <path class="decor__fine" d="M276 306c6 4 14 6 22 4M284 316l6-12" />
+
+      <!-- 左侧含苞小花蕾 -->
+      <ellipse class="decor__fine" cx="84" cy="416" rx="11" ry="2.8" />
+      <path d="M84 416C79 392 77 368 78 346" />
+      <path d="M78 346C68 338 66 324 74 312c2 4 4 9 4 15" />
+      <path class="decor__shade" d="M80 308c8 10 9 27-2 38 1-13 2-25 2-38z" />
+      <path class="decor__shade" d="M84 338c6-7 8-16 6-24-4 3-7 8-9 14" />
+      <path d="M78 346C88 339 94 326 90 314c-4 3-7 8-9 14" />
+      <path d="M78 346C71 335 72 318 80 308c8 10 9 27-2 38z" />
+      <path class="decor__fine" d="M80 312c0 11 0 22-1 31" />
+    </g>
+
+    <!-- 4. 主修竹竿与三层错落竹叶（左上光照 → 右侧圆柱背光暗带 + 严丝合缝贴节枝叶） -->
+    <g>
+      <path
+        class="decor__shade"
+        clip-path="url(#moss-culm-clip)"
+        d="M353 440C351 366 345 294 335 226C325 160 313 102 297 46L305 44C322 98 335 156 346 222C357 290 363 364 365 440Z"
+      />
+      <path d="M348 440C346 366 340 294 330 226C320 160 308 102 292 48M299 46C315 100 328 158 338 224C349 292 355 366 357 440" />
+      <path class="decor__fine" d="M352 428C351 404 350 384 349 368" />
+      <path class="decor__fine" d="M346 346C344 324 342 304 340 288" />
+      <path class="decor__fine" d="M336 266C333 246 331 230 329 214" />
+      <path d="M345 356c4-2 9-2 13 0M345 361c4-2 9-2 13 0" />
+      <path d="M336 276c4-2 9-2 13 0M336 281c4-2 9-2 13 0" />
+      <path d="M326 198c4-2 9-2 13 0M326 203c4-2 9-2 13 0" />
+      <path d="M312 124c4-2 8-2 12 0M312 129c4-2 8-2 12 0" />
+      <path d="M296 68c3-2 7-2 10 0" />
+
+      <!-- 枝叶簇 1（上梢 y=10..126） -->
+      <path d="M312 124C294 111 276 96 254 74" />
+      <path d="M286 104C268 107 250 106 232 100" />
+      <g>
+        <path class="decor__shade" d="M254 74c-17-3-34-6-56-9 15 12 35 16 56 9z" />
+        <path d="M254 74c-18-12-38-16-56-9 15 12 35 16 56 9z" />
+        <path class="decor__fine" d="M254 74c-18-4-34-6-49-8" />
+      </g>
+      <g>
+        <path class="decor__shade" d="M274 92c-2-18-4-36-7-58 12 15 16 36 7 58z" />
+        <path d="M274 92c-9-20-12-40-7-58 12 15 16 36 7 58z" />
+        <path class="decor__fine" d="M274 92c-2-18-4-34-6-50" />
+      </g>
+      <g>
+        <path class="decor__shade" d="M232 100c-16 8-32 15-50 22 18 2 36-6 50-22z" />
+        <path d="M232 100c-18 2-36 10-50 22 18 2 36-6 50-22z" />
+        <path class="decor__fine" d="M232 100c-15 6-29 12-42 18" />
+      </g>
+      <g>
+        <path class="decor__shade" d="M295 47c-1-15-2-28-4-43 10 12 12 27 4 43z" />
+        <path d="M295 47c-8-16-10-32-4-43 10 12 12 27 4 43z" />
+        <path class="decor__fine" d="M295 47c-2-14-3-26-4-37" />
+      </g>
+
+      <!-- 枝叶簇 2（中右枝） -->
+      <path d="M338 198C354 186 370 172 384 154" />
+      <g>
+        <path class="decor__shade" d="M384 154c8-15 15-30 22-46-4 18-10 34-22 46z" />
+        <path d="M384 154c10-14 18-30 22-46-14 8-22 24-22 46z" />
+        <path class="decor__fine" d="M384 154c8-14 14-26 19-39" />
+      </g>
+      <g>
+        <path class="decor__shade" d="M362 178c16 1 32 3 48 6-14 8-32 6-48-6z" />
+        <path d="M362 178c16-4 34-2 48 6-14 8-32 6-48-6z" />
+        <path class="decor__fine" d="M362 178c14 1 28 3 41 5" />
+      </g>
+
+      <!-- 枝叶簇 3（中左枝，清晰悬于青莲上方） -->
+      <path d="M326 200C304 191 280 179 258 164" />
+      <path d="M294 186C276 193 256 196 236 194" />
+      <g>
+        <path class="decor__shade" d="M258 164c-18-2-36-2-56-2 15 10 35 12 56 2z" />
+        <path d="M258 164c-18-8-38-10-56-2 15 10 35 12 56 2z" />
+        <path class="decor__fine" d="M258 164c-16-2-32-2-48-2" />
+      </g>
+      <g>
+        <path class="decor__shade" d="M236 194c-16 10-34 19-52 28 20 0 38-10 52-28z" />
+        <path d="M236 194c-20 4-38 14-52 28 20 0 38-10 52-28z" />
+        <path class="decor__fine" d="M236 194c-16 8-30 16-44 24" />
+      </g>
+      <g>
+        <path class="decor__shade" d="M274 191c-6 13-12 26-18 39 12-8 19-22 18-39z" />
+        <path d="M274 191c-9 12-16 24-18 39 12-8 19-22 18-39z" />
+        <path class="decor__fine" d="M274 191c-5 11-10 22-14 32" />
+      </g>
+    </g>
+
+    <!-- 5. 前景水际荷叶（杯状右侧柔影 + 9 道分叉叶脉 + 凝露 + 贴水水波） -->
+    <g>
+      <path
+        class="decor__shade"
+        clip-path="url(#moss-pad-clip)"
+        d="M204 395C228 386 258 378 296 376L304 434H152C176 418 194 406 204 395Z"
+      />
+      <use href="#moss-pad-shape" />
+      <ellipse cx="204" cy="395" rx="4.4" ry="2.2" />
+      <g class="decor__fine" clip-path="url(#moss-pad-clip)">
+        <path d="M200 395C178 394 154 396 124 402M158 396l-18-8" />
+        <path d="M201 393C184 384 166 378 144 374M172 381l-12-8" />
+        <path d="M203 392C196 382 192 374 190 366" />
+        <path d="M206 392C214 382 224 374 238 368M222 377l8-9" />
+        <path d="M208 394C228 388 248 384 268 382" />
+        <path d="M208 397C230 398 256 400 284 404M252 399l14-7" />
+        <path d="M206 398C222 408 240 416 262 422M234 413l-8 10" />
+        <path d="M203 398C198 410 192 420 184 428" />
+        <path d="M200 397C182 406 164 414 142 420M168 412l-16 4" />
+      </g>
+      <circle class="decor__accent" cx="220" cy="404" r="2.7" />
+      <circle class="decor__dot" cx="176" cy="388" r="1.3" />
+      <path class="decor__soft" d="M122 431c44 6 102 6 154-2" />
+      <path class="decor__fine" d="M62 433c44-4 92-4 144 1" stroke-dasharray="20 8 6 8" />
+    </g>
+
+    <!-- 6. 重瓣盛放青莲（纯透蒙版逐层遮挡，左上受光/右瓣柔影） -->
+    <g>
+      <!-- 后层外瓣 -->
+      <g mask="url(#moss-mask-lotus-back)">
+        <path d="M136 316C112 315 92 298 88 278c18 2 35 12 48 38z" />
+        <path class="decor__shade" d="M136 316C160 315 180 298 184 278c-18 2-35 12-48 38z" />
+        <path d="M136 316C160 315 180 298 184 278c-18 2-35 12-48 38z" />
+        <path class="decor__shade" d="M136 250c14 22 14 46 0 64z" />
+        <path d="M136 314C122 296 122 272 136 250c14 22 14 46 0 64z" />
+      </g>
+      <!-- 中层两瓣 + 中心莲蓬花蕊 -->
+      <g mask="url(#moss-mask-lotus-mid)">
+        <use href="#moss-petal-ml" />
+        <use href="#moss-petal-mr" class="decor__shade" />
+        <use href="#moss-petal-mr" />
+        <ellipse cx="136" cy="296" rx="9" ry="4.4" />
+        <circle class="decor__accent-fill" cx="132" cy="295" r="1.1" />
+        <circle class="decor__accent-fill" cx="136" cy="296" r="1.1" />
+        <circle class="decor__accent-fill" cx="140" cy="295" r="1.1" />
+        <path class="decor__fine" d="M128 292l-4-8M132 290l-2-9M136 289v-9M140 290l2-9M144 292l4-8" />
+      </g>
+      <!-- 前层抱合三瓣 -->
+      <g mask="url(#moss-mask-lotus-fc)">
+        <use href="#moss-petal-fl" />
+        <use href="#moss-petal-fr" class="decor__shade" />
+        <use href="#moss-petal-fr" />
+        <path class="decor__fine" d="M114 291c6 8 12 15 18 22M158 291c-6 8-12 15-18 22" />
+      </g>
+      <path class="decor__shade" d="M136 278c14 16 13 34 0 41z" />
+      <use href="#moss-petal-fc" />
+      <path class="decor__fine" d="M136 282v34M132 290c-2 9-2 18 2 26M140 290c2 9 2 18-2 26" />
+    </g>
+
+    <!-- 7. 留白空域点水蜻蜓 -->
+    <g transform="translate(226 248) rotate(-14)">
+      <path d="M6 1c12 3 24 8 36 14" />
+      <path class="decor__fine" d="M15 3.5l-1 2.2M22 6l-1 2.2M29 9l-1 2.2M36 12l-1 2.2" />
+      <ellipse class="decor__shade" cx="3" cy="0" rx="4.2" ry="2.6" transform="rotate(14 3 0)" />
+      <ellipse cx="3" cy="0" rx="4.2" ry="2.6" transform="rotate(14 3 0)" />
+      <circle cx="-2.2" cy="-1.2" r="2.1" />
+      <path class="decor__shade" d="M5 0c9-8 22-11 31-6-6 7-19 10-31 6z" />
+      <path d="M5 0c9-8 22-11 31-6-6 7-19 10-31 6z" />
+      <path d="M3-1c7-12 20-19 31-15-5 10-18 16-31 15z" />
+      <path class="decor__fine" d="M6-2c9-7 18-11 25-12M8 0c9-4 17-6 23-5" />
+    </g>
   </svg>
 </div>
 
-<div class="decor" data-for="moss" aria-hidden="true">
-  <svg class="decor__art" viewBox="0 0 320 720" preserveAspectRatio="xMaxYMax meet">
-    <!-- 一口完整的池塘 -->
-    <ellipse class="decor__pond" cx="168" cy="470" rx="140" ry="112" />
-    <!-- 水面的荷叶 -->
-    <g transform="translate(112 452)">
-      <ellipse class="decor__pad" rx="26" ry="14" />
-      <path d="M0 0l25 5" />
+<div class="decor" data-for="wood" aria-hidden="true">
+  <svg class="decor__art decor__art--botanical" viewBox="0 0 420 440" preserveAspectRatio="xMaxYMax meet">
+    <defs>
+      <path
+        id="wood-bough-shape"
+        d="M420 302C382 287 346 266 310 240C276 215 246 186 220 153L224 149C252 180 282 208 318 232C354 256 388 273 420 286Z"
+      />
+      <path id="wood-stone-shape" d="M348 416C351 405 360 398 374 398C385 398 396 404 404 416Z" />
+      <clipPath id="wood-bough-clip">
+        <use href="#wood-bough-shape" />
+      </clipPath>
+      <clipPath id="wood-stone-clip">
+        <use href="#wood-stone-shape" />
+      </clipPath>
+
+      <!-- 真宽扇银杏叶轮廓（舒展宽扇面 + 浅雅中裂，绝非深心形、零尖刺畸形） -->
+      <path
+        id="wood-ginkgo-blade"
+        d="M0 0C-10-10-28-20-42-36C-44-42-38-48-28-50C-19-52-10-50-4-47C-2-45-1-41 0-37C1-41 2-45 4-47C10-50 19-52 28-50C38-48 44-42 42-36C28-20 10-10 0 0Z"
+      />
+      <!-- 右半裂片背光柔影（适配朝上/朝右扇叶，严格贴合右扇轮廓） -->
+      <path
+        id="wood-ginkgo-shade-r"
+        d="M0 0L0-37C1-41 2-45 4-47C10-50 19-52 28-50C38-48 44-42 42-36C28-20 10-10 0 0Z"
+      />
+      <!-- 左半裂片背光柔影（适配朝左下低垂扇叶，确保世界空间下缘统一受影） -->
+      <path
+        id="wood-ginkgo-shade-l"
+        d="M0 0C-10-10-28-20-42-36C-44-42-38-48-28-50C-19-52-10-50-4-47C-2-45-1-41 0-37Z"
+      />
+      <!-- 真银杏开放二歧分叉辐射叶脉（收在叶缘之内） -->
+      <path
+        id="wood-ginkgo-veins"
+        d="M0-2C-10-13-22-24-35-37M-19-21l-12-18M0-2C-7-17-15-31-23-46M-11-26l-6-20M0-2C-3-16-6-29-9-44M0-2V-34M0-2C3-16 6-29 9-44M0-2C7-17 15-31 23-46M11-26l6-20M0-2C10-13 22-24 35-37M19-21l12-18"
+      />
+
+      <!-- 地面线蒙版：苔石与贴地落叶干净遮挡后方地平线 -->
+      <mask id="wood-mask-ground">
+        <rect x="0" y="0" width="420" height="440" fill="white" />
+        <use href="#wood-stone-shape" fill="black" />
+        <g transform="translate(148 417) rotate(-14) scale(0.46, 0.22)">
+          <use href="#wood-ginkgo-blade" fill="black" />
+        </g>
+        <g transform="translate(240 421) rotate(12) scale(0.5, 0.24)">
+          <use href="#wood-ginkgo-blade" fill="black" />
+        </g>
+        <g transform="translate(310 415) rotate(-8) scale(0.42, 0.2)">
+          <use href="#wood-ginkgo-blade" fill="black" />
+        </g>
+      </mask>
+    </defs>
+
+    <!-- 1. 主秋枝（渐收有机枯枝 + 下缘背光暗带 + 树皮肌理 + 短枝瘤节） -->
+    <g>
+      <path
+        class="decor__shade"
+        clip-path="url(#wood-bough-clip)"
+        d="M420 295C384 281 348 261 312 236C278 212 248 184 222 152L218 156C245 190 276 220 310 245C346 271 384 292 420 306Z"
+      />
+      <path d="M420 302C382 287 346 266 310 240C276 215 246 186 220 153M224 149C252 180 282 208 318 232C354 256 388 273 420 286" />
+      <g class="decor__fine">
+        <path d="M408 293c-16-6-32-14-46-22" />
+        <path d="M350 260c-12-8-24-16-36-24" />
+        <path d="M294 222c-10-8-20-16-28-25" />
+        <ellipse cx="342" cy="254" rx="4.2" ry="2.1" transform="rotate(34 342 254)" />
+      </g>
+
+      <!-- 五根舒展分叉小枝（每根末端精确止于扇叶叶基 (0,0)） -->
+      <path d="M356 256C361 224 368 196 378 172" />
+      <path d="M314 234C313 196 320 164 332 132" />
+      <path d="M268 196C265 162 270 128 280 96" />
+      <path d="M254 188C226 188 198 184 168 174" />
+      <path d="M312 242C284 252 256 258 226 256" />
+
+      <circle class="decor__accent" cx="314" cy="236" r="2.6" />
+      <circle cx="268" cy="196" r="2.1" />
+      <circle cx="356" cy="256" r="2.1" />
+
+      <!-- 2. 一对悬垂银杏白果（右下弧面受影） -->
+      <g>
+        <path d="M342 262C340 278 337 290 332 301" />
+        <path d="M350 265C352 282 353 296 351 309" />
+        <g transform="translate(331 309) rotate(12)">
+          <path class="decor__shade" d="M1-7.6A6.2 7.8 0 0 1 1 7.6C4 4 4-4 1-7.6Z" />
+          <ellipse cx="0" cy="0" rx="6.2" ry="7.8" />
+          <path class="decor__fine" d="M-2.2-4c-1.4 2.8-1.2 6 0.6 8.2" />
+        </g>
+        <g transform="translate(351 317) rotate(-6)">
+          <path class="decor__shade" d="M1-7A5.8 7.2 0 0 1 1 7C3.8 3.6 3.8-3.6 1-7Z" />
+          <ellipse cx="0" cy="0" rx="5.8" ry="7.2" />
+          <path class="decor__fine" d="M-2-3.6c-1.2 2.4-1 5.4 0.6 7.4" />
+        </g>
+      </g>
+
+      <!-- 3. 六枚真宽扇二歧脉银杏叶（纯透白描 + 统一左上主光柔影） -->
+      <g transform="translate(222 151) rotate(-36) scale(1.0)">
+        <use href="#wood-ginkgo-shade-r" class="decor__shade" />
+        <use href="#wood-ginkgo-blade" />
+        <use href="#wood-ginkgo-veins" class="decor__fine" />
+      </g>
+      <g transform="translate(280 96) rotate(8) scale(0.92)">
+        <use href="#wood-ginkgo-shade-r" class="decor__shade" />
+        <use href="#wood-ginkgo-blade" />
+        <use href="#wood-ginkgo-veins" class="decor__fine" />
+      </g>
+      <g transform="translate(332 132) rotate(32) scale(0.84)">
+        <use href="#wood-ginkgo-shade-r" class="decor__shade" />
+        <use href="#wood-ginkgo-blade" />
+        <use href="#wood-ginkgo-veins" class="decor__fine" />
+      </g>
+      <g transform="translate(378 172) rotate(48) scale(0.72)">
+        <use href="#wood-ginkgo-shade-r" class="decor__shade" />
+        <use href="#wood-ginkgo-blade" />
+        <use href="#wood-ginkgo-veins" class="decor__fine" />
+      </g>
+      <g transform="translate(168 174) rotate(-72) scale(0.82)">
+        <use href="#wood-ginkgo-shade-l" class="decor__shade" />
+        <use href="#wood-ginkgo-blade" />
+        <use href="#wood-ginkgo-veins" class="decor__fine" />
+      </g>
+      <g transform="translate(226 256) rotate(-104) scale(0.84)">
+        <use href="#wood-ginkgo-shade-l" class="decor__shade" />
+        <use href="#wood-ginkgo-blade" />
+        <use href="#wood-ginkgo-veins" class="decor__fine" />
+      </g>
     </g>
-    <g transform="translate(208 500) scale(0.85)">
-      <ellipse class="decor__pad" rx="26" ry="14" />
-      <path d="M0 0l-25 5" />
+
+    <!-- 4. 空中轻舞秋叶 -->
+    <g>
+      <path class="decor__fine" d="M126 276c-12 14-14 30-4 46" stroke-dasharray="3 5" />
+      <g transform="translate(154 328) rotate(34) scale(0.54)">
+        <path d="M0 9V0" />
+        <use href="#wood-ginkgo-shade-r" class="decor__shade" />
+        <use href="#wood-ginkgo-blade" />
+        <use href="#wood-ginkgo-veins" class="decor__fine" />
+      </g>
+
+      <path class="decor__fine" d="M292 336c-10 10-15 20-14 32" stroke-dasharray="3 5" />
+      <g transform="translate(258 356) rotate(-42) scale(0.46)">
+        <path d="M0 8V0" />
+        <use href="#wood-ginkgo-shade-r" class="decor__shade" />
+        <use href="#wood-ginkgo-blade" />
+        <use href="#wood-ginkgo-veins" class="decor__fine" />
+      </g>
     </g>
-    <g transform="translate(140 538) scale(0.7)">
-      <ellipse class="decor__pad" rx="26" ry="14" />
-      <path d="M0 0l24-6" />
-    </g>
-    <!-- 岸外的芦草：根部在下，叶子一律往上长 -->
-    <g transform="translate(26 606)">
-      <path class="decor__blade" d="M0 0c-4-42-2-74 6-104-14 26-18 60-6 104z" />
-      <path class="decor__blade" d="M0 0c6-40 18-68 38-88-16 26-28 54-38 88z" />
-      <path class="decor__blade" d="M0 0c-14-32-32-52-56-64 20 20 38 42 56 64z" />
-    </g>
-    <g transform="translate(302 598) scale(0.9)">
-      <path class="decor__blade" d="M0 0c4-42 2-74-6-104 14 26 18 60 6 104z" />
-      <path class="decor__blade" d="M0 0c-6-40-18-68-38-88 16 26 28 54 38 88z" />
-      <path class="decor__blade" d="M0 0c14-30 30-48 52-60-18 18-34 38-52 60z" />
-    </g>
-    <g transform="translate(96 352) scale(0.78)">
-      <path class="decor__blade" d="M0 0c-4-42-2-74 6-104-14 26-18 60-6 104z" />
-      <path class="decor__blade" d="M0 0c6-40 18-68 38-88-16 26-28 54-38 88z" />
-    </g>
-    <g transform="translate(246 342) scale(0.72)">
-      <path class="decor__blade" d="M0 0c4-42 2-74-6-104 14 26 18 60 6 104z" />
-      <path class="decor__blade" d="M0 0c-6-40-18-68-38-88 16 26 28 54 38 88z" />
+
+    <!-- 5. 舒缓秋地透视面、受光苔石与带接地影线的落扇 -->
+    <g>
+      <g mask="url(#wood-mask-ground)">
+        <path class="decor__soft" d="M74 418C164 414 274 413 420 416" />
+        <path class="decor__fine" d="M126 426c74-2 152-2 232 0" stroke-dasharray="18 8 5 8" />
+        <path class="decor__fine" d="M204 433h134" stroke-dasharray="10 8" />
+      </g>
+
+      <!-- 苔石（左上亮面、右侧暗面 + 右下地面微影） -->
+      <path class="decor__fine" d="M402 417h14" />
+      <path
+        class="decor__shade"
+        clip-path="url(#wood-stone-clip)"
+        d="M376 396C382 403 386 410 388 418H408V396Z"
+      />
+      <use href="#wood-stone-shape" />
+      <path class="decor__fine" d="M374 398c5 5 9 11 11 18M358 409c5-4 11-5 17-4" />
+
+      <!-- 三枚透视错落贴地银杏落叶 -->
+      <g>
+        <path class="decor__fine" d="M142 419h26" />
+        <g transform="translate(148 417) rotate(-14) scale(0.46, 0.22)">
+          <use href="#wood-ginkgo-shade-r" class="decor__shade" />
+          <use href="#wood-ginkgo-blade" />
+        </g>
+      </g>
+      <g>
+        <path class="decor__fine" d="M232 423h28" />
+        <g transform="translate(240 421) rotate(12) scale(0.5, 0.24)">
+          <use href="#wood-ginkgo-shade-r" class="decor__shade" />
+          <use href="#wood-ginkgo-blade" />
+        </g>
+      </g>
+      <g>
+        <path class="decor__fine" d="M304 417h22" />
+        <g transform="translate(310 415) rotate(-8) scale(0.42, 0.2)">
+          <use href="#wood-ginkgo-shade-r" class="decor__shade" />
+          <use href="#wood-ginkgo-blade" />
+        </g>
+      </g>
+
+      <circle class="decor__dot" cx="196" cy="364" r="1.3" />
+      <circle class="decor__dot" cx="314" cy="374" r="1.2" />
+      <circle class="decor__dot" cx="206" cy="108" r="1.2" />
     </g>
   </svg>
 </div>
 
 <div class="decor" data-for="mist" aria-hidden="true">
-  <!-- 山往左伸出画面：viewBox 比别的宽，两条山脊的起点和终点都甩到画布之外，
-       所以可见范围里只有山脊线本身 -->
-  <svg class="decor__art decor__art--wide" viewBox="0 0 640 720" preserveAspectRatio="xMaxYMax meet">
-    <circle cx="500" cy="400" r="46" />
-    <path class="decor__hill" d="M-240 780L-40 660L120 470L220 540L330 400L450 470L560 360L700 430L700 780Z" />
-    <path class="decor__hill" d="M-240 780L-20 690L140 580L250 630L380 520L500 580L700 520L700 780Z" />
+  <svg class="decor__art decor__art--mountain" viewBox="0 0 480 380" preserveAspectRatio="xMaxYMax meet">
+    <defs>
+      <!-- 三重山体精确轮廓：远峰(x=428) / 中峰(x=364) / 近岬(x=382..480) 错落排布，中景山脚止于湖岸线 y=336，零底部色块 -->
+      <path
+        id="mist-far-shape"
+        d="M148 336C188 278 228 220 268 184C280 172 294 174 308 188C324 202 342 186 368 144C390 108 408 84 428 84C446 84 464 110 480 138V336Z"
+      />
+      <path
+        id="mist-cloud-shape"
+        d="M226 232c16-12 36-13 54-4 14-11 34-12 52-2 14-9 30-10 44-4v64H226z"
+      />
+      <path
+        id="mist-mid-shape"
+        d="M44 336C82 318 122 284 162 248C178 234 192 228 206 228L236 228C248 228 260 240 278 244C298 248 318 230 338 196C352 170 364 152 376 152C398 152 436 184 480 222V336Z"
+      />
+      <path
+        id="mist-fg-shape"
+        d="M248 380C286 346 330 318 382 302C416 292 448 290 480 295V380Z"
+      />
+      <!-- 两株苍松树冠轮廓（用于纯透遮挡背后的中景山线） -->
+      <g id="mist-pines-silhouette">
+        <g transform="translate(356 314)">
+          <path d="M-3 1C-5-15-3-32 2-50L6-49C2-31 1-15 3 1Z" />
+          <path transform="translate(-26 -31)" d="M-16 2c4-9 12-13 20-12 8 1 14 5 16 12-12 2-24 2-36 0z" />
+          <path transform="translate(24 -40)" d="M-14 2c3-8 10-12 18-11 7 1 13 5 15 11-11 2-22 2-33 0z" />
+          <path transform="translate(4 -52)" d="M-20 3c5-11 14-16 24-15 10 1 18 6 20 15-15 2-30 2-44 0z" />
+        </g>
+        <g transform="translate(436 304) scale(0.76)">
+          <path d="M-2 1C0-13 2-27-2-42L2-42C6-27 4-13 3 1Z" />
+          <path transform="translate(19 -27)" d="M-12 2c3-7 9-10 16-9 6 1 11 4 12 9-9 2-19 2-28 0z" />
+          <path transform="translate(-2 -44)" d="M-17 3c4-10 12-14 21-13 9 1 15 5 17 13-13 2-26 2-38 0z" />
+        </g>
+      </g>
+      <!-- 小亭轮廓（用于遮挡其背后的云岚与远山线） -->
+      <g id="mist-pavilion-silhouette" transform="translate(221 228)">
+        <path d="M-14 0h28l2 4h-32zM-8 0v-12h16v12zM-17-11c6-2 11-5 17-10 6 5 11 8 17 10zM-11-18c4-2 8-4 11-8 3 4 7 6 11 8z" />
+      </g>
+
+      <clipPath id="mist-far-clip">
+        <use href="#mist-far-shape" />
+      </clipPath>
+      <clipPath id="mist-mid-clip">
+        <use href="#mist-mid-shape" />
+      </clipPath>
+      <clipPath id="mist-fg-clip">
+        <use href="#mist-fg-shape" />
+      </clipPath>
+
+      <!-- 纯透图层遮挡蒙版：后景被前景轮廓洁净扣空，完全不需要实色 var(--bg) 覆盖 -->
+      <mask id="mist-mask-far">
+        <rect x="0" y="0" width="480" height="380" fill="white" />
+        <use href="#mist-cloud-shape" fill="black" />
+        <use href="#mist-mid-shape" fill="black" />
+        <use href="#mist-pavilion-silhouette" fill="black" />
+        <use href="#mist-fg-shape" fill="black" />
+        <use href="#mist-pines-silhouette" fill="black" />
+      </mask>
+      <mask id="mist-mask-cloud">
+        <rect x="0" y="0" width="480" height="380" fill="white" />
+        <use href="#mist-mid-shape" fill="black" />
+        <use href="#mist-pavilion-silhouette" fill="black" />
+        <use href="#mist-fg-shape" fill="black" />
+        <use href="#mist-pines-silhouette" fill="black" />
+      </mask>
+      <mask id="mist-mask-mid">
+        <rect x="0" y="0" width="480" height="380" fill="white" />
+        <use href="#mist-fg-shape" fill="black" />
+        <use href="#mist-pines-silhouette" fill="black" />
+      </mask>
+      <mask id="mist-mask-water">
+        <rect x="0" y="0" width="480" height="380" fill="white" />
+        <use href="#mist-fg-shape" fill="black" />
+      </mask>
+    </defs>
+
+    <!-- 1. 开阔夜空：左上主光源弦月 (188,72)、星轨与远雁 -->
+    <g>
+      <circle class="decor__fine" cx="188" cy="72" r="27" stroke-dasharray="2.5 5" />
+      <circle class="decor__soft" cx="188" cy="72" r="18" />
+      <path class="decor__shade" d="M192 57a15 15 0 1 0 10 26 12.6 12.6 0 1 1-10-26z" />
+      <path d="M192 57a15 15 0 1 0 10 26 12.6 12.6 0 1 1-10-26z" />
+      <path class="decor__accent-fill" d="M138 58l1 3.2 3.2 1-3.2 1-1 3.2-1-3.2-3.2-1 3.2-1z" />
+      <circle class="decor__dot" cx="160" cy="40" r="1.2" />
+      <circle class="decor__dot" cx="238" cy="52" r="1.3" />
+      <g class="decor__soft">
+        <path d="M98 122c4-4 8-4 11 0 3-4 7-4 11 0" />
+        <path d="M120 112c3-3 6-3 8 0 2-3 5-3 8 0" />
+        <path d="M138 124c2.5-2.5 5-2.5 7 0 2-2.5 4.5-2.5 7 0" />
+      </g>
+    </g>
+
+    <!-- 2. 第一重 · 远岫青山（错峰立于 x=428，左上月光 → 右侧背光暗面严格裁剪贴合） -->
+    <g class="decor__soft" mask="url(#mist-mask-far)">
+      <g clip-path="url(#mist-far-clip)">
+        <path class="decor__shade" d="M428 82C440 124 452 170 468 236L484 236V82Z" />
+        <path class="decor__shade" d="M286 174C298 196 310 220 322 252L346 244V170Z" />
+        <g class="decor__fine">
+          <path d="M428 84C440 124 452 168 466 220" />
+          <path d="M440 104C452 136 466 168 480 196" />
+          <path d="M418 96C404 126 390 154 374 182" />
+          <path d="M286 176C298 198 308 218 318 238" />
+        </g>
+      </g>
+      <path d="M148 336C188 278 228 220 268 184C280 172 294 174 308 188C324 202 342 186 368 144C390 108 408 84 428 84C446 84 464 110 480 138" />
+    </g>
+
+    <!-- 3. 山谷云岚（严格藏在远山与中峰山谷鞍部，采用传统勾云开放弧线，零平底盒线） -->
+    <g mask="url(#mist-mask-cloud)">
+      <path class="decor__soft" d="M232 228c14-9 32-10 46-3 14-10 34-11 50-2" />
+      <path class="decor__fine" d="M250 233c16-5 34-5 50 1" />
+      <path class="decor__soft" d="M432 192c14-7 32-8 48-2" />
+      <path class="decor__fine" d="M444 199c12-4 24-4 36-1" />
+    </g>
+
+    <!-- 4. 第二重 · 中景青峦 + 坚实岩台飞檐小亭（错峰立于 x=376，山脚止于湖岸 y=336） -->
+    <g mask="url(#mist-mask-mid)">
+      <g clip-path="url(#mist-mid-clip)">
+        <!-- 主峰右侧完整背光坡面 -->
+        <path class="decor__shade" d="M376 150C392 196 408 250 426 336L484 336V150Z" />
+        <!-- 岩台右侧背光坡面 -->
+        <path class="decor__shade" d="M236 226C250 260 266 298 284 338L326 338C308 290 292 256 278 242C260 238 248 226 236 226Z" />
+        <!-- 披麻皴（背光侧偏密、受光侧疏朗） -->
+        <g class="decor__fine">
+          <path d="M376 152C392 196 408 248 424 326" />
+          <path d="M390 172C408 208 428 246 452 288" />
+          <path d="M406 194C424 224 446 254 472 286" stroke-dasharray="10 6" />
+          <path d="M366 168C350 198 334 228 314 260" />
+          <path d="M236 228C250 260 266 296 282 332" />
+          <path d="M248 240C262 268 278 296 296 324" stroke-dasharray="7 6" />
+          <path d="M198 234C172 264 146 294 114 324" />
+        </g>
+      </g>
+      <path d="M44 336C82 318 122 284 162 248C178 234 192 228 206 228L236 228C248 228 260 240 278 244C298 248 318 230 338 196C352 170 364 152 376 152C398 152 436 184 480 222" />
+
+      <!-- 岩台飞檐小亭（稳立于 x=206..236, y=228 岩台之上） -->
+      <g transform="translate(221 228)">
+        <path class="decor__shade" d="M2 0h12l2 4H2z" />
+        <path d="M-14 0h28l2 4h-32z" />
+        <path d="M-8 0v-12M8 0v-12" />
+        <path class="decor__fine" d="M-8-4h16" />
+        <path class="decor__shade" d="M0-21c6 5 11 8 17 10-6 1-11 1-17 1z" />
+        <path d="M-17-11c6-2 11-5 17-10 6 5 11 8 17 10-6 1-11 1-17 1s-11 0-17-1z" />
+        <path class="decor__shade" d="M0-26c3 4 7 6 11 8-4 1-7 1-11 1z" />
+        <path d="M-11-18c4-2 8-4 11-8 3 4 7 6 11 8-4 1-7 1-11 1s-7 0-11-1z" />
+        <path d="M0-26v-3.5" />
+      </g>
+    </g>
+
+    <!-- 5. 澄澈湖面与一叶乌篷扁舟（完全透明无实色块，被近岬纯透遮挡） -->
+    <g mask="url(#mist-mask-water)">
+      <path class="decor__soft" d="M24 336C100 334 196 334 292 336" />
+
+      <!-- 乌篷扁舟 -->
+      <g transform="translate(150 352)">
+        <path d="M-23 0c9 5 33 5 46-1-5 4-15 6-24 6-10 0-18-2-22-5z" />
+        <path class="decor__shade" d="M1-8c5 0 8 3 9 8H1z" />
+        <path d="M-8 1c1-6 4-9 9-9s8 3 9 8z" />
+        <path class="decor__fine" d="M-3 1v-7.5M3 0v-7" />
+        <path d="M17 0l10 7" />
+      </g>
+
+      <!-- 正对弦月 x≈188 的月影细波与远近层次水纹 -->
+      <path class="decor__fine" d="M176 344h24M168 361h38M158 370h58" stroke-dasharray="10 5 6 5" />
+      <path class="decor__soft" d="M48 359c36-2 74-2 110 0" />
+      <path class="decor__fine" d="M96 368c44-2 92-2 138 0" stroke-dasharray="20 8 6 8" />
+      <path class="decor__fine" d="M188 375c32-1 62-1 92 0" stroke-dasharray="12 7" />
+    </g>
+
+    <!-- 6. 第三重 · 近景青岩岬角与两株舒朗苍松 -->
+    <g>
+      <g clip-path="url(#mist-fg-clip)">
+        <path class="decor__shade" d="M376 318C412 310 448 310 484 316V382H316C338 354 358 332 376 318Z" />
+        <g class="decor__fine">
+          <path d="M294 348c26-14 54-24 84-30" />
+          <path d="M332 358c34-14 70-22 108-24" />
+          <path d="M398 336c24-6 48-8 72-6" />
+        </g>
+      </g>
+      <path d="M248 380C286 346 330 318 382 302C416 292 448 290 480 295" />
+
+      <!-- 主崖迎客松 -->
+      <g transform="translate(356 314)">
+        <path class="decor__fine" d="M-9 2c5-3 12-3 18 0" />
+        <path class="decor__shade" d="M0 1C-1-15 0-32 4-49L6-49C2-31 1-15 3 1Z" />
+        <path d="M-3 1C-5-15-3-32 2-50M6-49C2-31 1-15 3 1" />
+        <path d="M-1-28C-12-32-22-33-30-30" />
+        <path d="M2-38C12-42 21-42 28-39" />
+        <g transform="translate(-26 -31)">
+          <path class="decor__shade" d="M2-10c8 1 14 5 16 12-8 1-16 1-24 1 4-4 7-8 8-13z" />
+          <path d="M-16 2c4-9 12-13 20-12 8 1 14 5 16 12-12 2-24 2-36 0z" />
+          <path class="decor__fine" d="M2 1l-12-7M2 1l-6-10M2 1v-10M2 1l7-9M2 1l12-6" />
+        </g>
+        <g transform="translate(24 -40)">
+          <path class="decor__shade" d="M2-9c7 1 13 5 15 11-7 1-14 1-22 1 4-4 6-8 7-12z" />
+          <path d="M-14 2c3-8 10-12 18-11 7 1 13 5 15 11-11 2-22 2-33 0z" />
+          <path class="decor__fine" d="M2 1l-10-6M2 1l-4-9M2 1l3-9M2 1l10-6" />
+        </g>
+        <g transform="translate(4 -52)">
+          <path class="decor__shade" d="M3-12c10 1 18 6 20 15-10 1-20 1-30 1 5-5 9-10 10-16z" />
+          <path d="M-20 3c5-11 14-16 24-15 10 1 18 6 20 15-15 2-30 2-44 0z" />
+          <path class="decor__fine" d="M2 2l-16-8M2 2l-10-12M2 2l-3-14M2 2l5-13M2 2l12-11M2 2l16-7" />
+        </g>
+      </g>
+
+      <!-- 右侧小苍松 -->
+      <g transform="translate(436 304) scale(0.76)">
+        <path class="decor__fine" d="M-8 2c4-3 10-3 16 0" />
+        <path class="decor__shade" d="M0 1C2-13 3-27 0-42L2-42C6-27 4-13 3 1Z" />
+        <path d="M-2 1C0-13 2-27-2-42M2-42C6-27 4-13 3 1" />
+        <path d="M1-24C11-28 19-28 25-26" />
+        <g transform="translate(19 -27)">
+          <path class="decor__shade" d="M2-7c6 1 11 4 12 9-6 1-12 1-18 1 3-3 5-6 6-10z" />
+          <path d="M-12 2c3-7 9-10 16-9 6 1 11 4 12 9-9 2-19 2-28 0z" />
+          <path class="decor__fine" d="M1 1l-8-5M1 1v-8M1 1l8-5" />
+        </g>
+        <g transform="translate(-2 -44)">
+          <path class="decor__shade" d="M2-10c9 1 15 5 17 13-8 1-17 1-25 1 4-4 7-9 8-14z" />
+          <path d="M-17 3c4-10 12-14 21-13 9 1 15 5 17 13-13 2-26 2-38 0z" />
+          <path class="decor__fine" d="M1 2l-13-7M1 2l-6-11M1 2l3-11M1 2l12-7" />
+        </g>
+      </g>
+    </g>
   </svg>
 </div>
 
 <style>
   /* z-index 负数：垫在所有内容下面，只压在页面底色之上。
-     正文、图片、目录栏都不会被它盖住 */
+     正文、图片、目录栏和底部页脚文案都不会被它盖住 */
   .decor {
     display: none;
     position: fixed;
@@ -105,8 +692,8 @@
     pointer-events: none;
   }
 
-  /* 只有正文右侧真的空出位置了才画，窄屏一律不出现 */
-  @media (min-width: 82rem) {
+  /* 桌面宽屏才呈现右下角纹饰，窄屏与移动端留白保可读性 */
+  @media (min-width: 76rem) {
     :root[data-palette='wood'] .decor[data-for='wood'],
     :root[data-palette='moss'] .decor[data-for='moss'],
     :root[data-palette='mist'] .decor[data-for='mist'] {
@@ -118,30 +705,72 @@
     position: absolute;
     right: 0;
     bottom: 0;
-    width: min(26vw, 380px);
-    height: min(72vh, 720px);
+    height: auto;
+    max-height: 56vh;
     fill: none;
     stroke: var(--line-strong);
     stroke-width: 1;
     stroke-linecap: round;
     stroke-linejoin: round;
+    opacity: 0.78;
+    /* 左上边缘轻羽化，让细线自然隐入纸底不突兀 */
+    -webkit-mask-image: radial-gradient(124% 118% at 100% 100%, #000 68%, transparent 100%);
+    mask-image: radial-gradient(124% 118% at 100% 100%, #000 68%, transparent 100%);
+  }
+
+  .decor__art :where(path, circle, ellipse, use) {
     vector-effect: non-scaling-stroke;
-    opacity: 0.6;
   }
 
-  /* 山景要更宽，才能把山脊一路带到画面左边再落下去 */
-  .decor__art--wide { width: min(52vw, 760px); }
+  .decor__art mask,
+  .decor__art mask * {
+    stroke: none;
+  }
 
-  /* 叶子、荷叶、草叶是小块面，填一层极淡的强调色 */
-  .decor__leaf,
-  .decor__pad,
-  .decor__blade {
+  :global(:root[data-theme='dark']) .decor__art {
+    stroke: color-mix(in srgb, var(--accent) 26%, var(--line-strong));
+    opacity: 0.68;
+  }
+
+  .decor__art--botanical {
+    width: clamp(260px, 25vw, 390px);
+  }
+
+  .decor__art--mountain {
+    width: clamp(300px, 30vw, 450px);
+  }
+
+  .decor__soft {
+    stroke: var(--line);
+    opacity: 0.85;
+  }
+
+  .decor__fine {
+    stroke: var(--line-strong);
+    opacity: 0.56;
+  }
+
+  .decor__shade {
     fill: var(--accent-wash);
+    stroke: none;
   }
 
-  /* 池塘水面和远山填页面底色：远山才挡得住后面那一重和落日 */
-  .decor__pond,
-  .decor__hill {
-    fill: var(--bg);
+  .decor__accent {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1.2;
+    opacity: 0.88;
+  }
+
+  .decor__accent-fill {
+    fill: var(--accent);
+    stroke: none;
+    opacity: 0.78;
+  }
+
+  .decor__dot {
+    fill: var(--fg-faint);
+    stroke: none;
+    opacity: 0.58;
   }
 </style>
