@@ -125,12 +125,11 @@ export function computeScaleRig(uRaw: number): ScaleRigState {
   const physRs = physLy / RS_IN_LY;
   const camDist = uToCamDist(u);
 
-  // Stratum 0 (6 Rs -> 1 Mly): 黑洞、空间站与探测器平滑缩入利落、柔和的暖金星点核心
+  // Stratum 0 (6 Rs -> 1.4 Gly): 黑洞、空间站与探测器平滑缩入利落、柔和的暖金星点核心并持续保留至星图全景
   const baseScale = u <= U_FREE ? 1 : camDist / physRs;
   const holeAlpha = 1 - smooth(clamp01((u - 0.18) / 0.24));
   const basePropsAlpha = 1 - smooth(clamp01((u - 0.1) / 0.08));
-  const baseCoreOpacity =
-    smooth(clamp01((u - 0.16) / 0.14)) * (1 - smooth(clamp01((u - 0.72) / 0.14)));
+  const baseCoreOpacity = smooth(clamp01((u - 0.16) / 0.14));
 
   // Stratum 1 (1 Mly -> 1.4 Gly): 斯隆长城纤维网围绕基地暖金星点平滑展开
   const outerCam = Math.max(camDist, FREE_DISTANCE);
@@ -152,6 +151,18 @@ export function computeScaleRig(uRaw: number): ScaleRigState {
     mapOpacity,
     cosmosMix,
   };
+}
+
+// 右上角微缩斯隆长城窗随连续尺度的右上角等比例收拢曲线：
+// 在基地近景（u <= U_FREE）保持完整，随尺度拉远等比例缩小，抵达斯隆长城交界（U_STARMAP_UI）时柔顺消失
+export function computeMiniMapShrink(uRaw: number): { scale: number; opacity: number } {
+  const u = clamp01(uRaw);
+  if (u <= U_FREE) return { scale: 1, opacity: 1 };
+  if (u >= U_STARMAP_UI) return { scale: 0.2, opacity: 0 };
+  const p = (u - U_FREE) / (U_STARMAP_UI - U_FREE);
+  const scale = 1 - p * 0.8;
+  const opacity = 1 - smooth(clamp01((p - 0.7) / 0.3));
+  return { scale, opacity };
 }
 
 export function formatScaleDistance(u: number): string {

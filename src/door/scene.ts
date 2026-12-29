@@ -11,6 +11,7 @@ import {
   bezier,
   camDistToU,
   clamp01,
+  computeMiniMapShrink,
   computeScaleRig,
   DISK_N,
   DISK_U,
@@ -653,6 +654,7 @@ export function mountDoor(options: DoorOptions): DoorController {
     hud.view.textContent = viewNames[next];
     hud.guide.dataset.mode = next;
     if (sm) {
+      delete sm.miniBtn.dataset.compact;
       sm.miniBtn.dataset.mode = next;
       sm.layer.dataset.mode = next;
       sm.scaleRoot.dataset.mode = next;
@@ -813,12 +815,15 @@ export function mountDoor(options: DoorOptions): DoorController {
     if (curDir.lengthSq() < 1e-4) curDir.copy(MAP_OVERVIEW_POS);
     curDir.normalize();
     if (mode !== 'free') {
+      const fromDeck = mode === 'deck';
       settleControls();
       controls.enableZoom = false;
       controls.minDistance = BASE_MIN_DIST;
       controls.maxDistance = MAP_MAX_DIST;
       controls.enabled = true;
       setMode('free');
+      if (fromDeck) sm.miniBtn.dataset.compact = '1';
+      else delete sm.miniBtn.dataset.compact;
     }
     if (still) {
       scaleFly = null;
@@ -1554,6 +1559,9 @@ export function mountDoor(options: DoorOptions): DoorController {
   let lastHeadText = '';
   let lastVeilOpacity = '0';
   let lastCopyOpacity = '';
+  let lastMiniScale = -1;
+  let lastMiniAlpha = -1;
+  let lastMiniPointerOff = false;
   let miniAt = -1000;
   function isBehind(p: THREE.Vector3) {
     return p.dot(offset.copy(camera.position)) < 0;
@@ -1640,6 +1648,7 @@ export function mountDoor(options: DoorOptions): DoorController {
         camera.position.copy(controls.target).addScaledVector(offset, rig.camDist);
         if (fk >= 1) {
           scaleFly = null;
+          if (sm) delete sm.miniBtn.dataset.compact;
           controls.update();
         }
       } else if (mapFocus) {
@@ -1958,8 +1967,13 @@ export function mountDoor(options: DoorOptions): DoorController {
       rocks.group.visible = false;
     }
 
-    // Stratum 0 -> 1 暖金星点核心与斯隆长城连续缩放
-    const coreOpacity = freeRig ? freeRig.baseCoreOpacity : 0;
+    // Stratum 0 -> 1 暖金星点核心与斯隆长城连续缩放（外围星系飞入/返回期间随星图平滑同步显隐）
+    const coreOpacity =
+      mode === 'free'
+        ? (freeRig?.baseCoreOpacity ?? 0)
+        : mode === 'flyingGalaxy' || mode === 'leavingGalaxy'
+          ? mapOpacity
+          : 0;
     baseCore.visible = coreOpacity > 0.004;
     if (baseCore.visible) {
       baseCoreUniforms.uOpacity.value = coreOpacity;
@@ -2100,6 +2114,22 @@ export function mountDoor(options: DoorOptions): DoorController {
         const pillText = formatScaleDistance(scaleU);
         if (sm.scalePill.textContent !== pillText) sm.scalePill.textContent = pillText;
       }
+
+      // 右上角斯隆长城微缩窗：随基地尺度拉远向右上角等比例收拢，在斯隆长城交界处自然消失
+      const miniShrink = mode === 'free' ? computeMiniMapShrink(scaleU) : { scale: 1, opacity: 1 };
+      if (Math.abs(miniShrink.scale - lastMiniScale) > 0.001) {
+        lastMiniScale = miniShrink.scale;
+        sm.miniBtn.style.setProperty('--mini-scale', miniShrink.scale.toFixed(4));
+      }
+      if (Math.abs(miniShrink.opacity - lastMiniAlpha) > 0.001) {
+        lastMiniAlpha = miniShrink.opacity;
+        sm.miniBtn.style.setProperty('--mini-alpha', miniShrink.opacity.toFixed(4));
+      }
+      const miniPointerOff = mode === 'free' && miniShrink.opacity < 0.08;
+      if (miniPointerOff !== lastMiniPointerOff) {
+        lastMiniPointerOff = miniPointerOff;
+        sm.miniBtn.style.pointerEvents = miniPointerOff ? 'none' : '';
+      }
     }
 
     // 读数：离视界多远（或连续深空对数尺度）、朝哪个方向、俯仰多少
@@ -2153,17 +2183,14 @@ export function mountDoor(options: DoorOptions): DoorController {
       hud.pitchTape.style.backgroundPositionY = `${Math.round(pitch * 4)}px`;
     }
 
-    // 右上角微缩斯隆长城全景图（桌面 50ms / 移动端 80ms 节流，基地和各星系核内均显示）
-    if (
-      sm &&
-      (mode === 'deck' ||
-        mode === 'leaving' ||
-        mode === 'free' ||
-        mode === 'returning' ||
-        mode === 'galaxy' ||
-        mode === 'flyingGalaxy') &&
-      now - miniAt >= (lite ? 80 : 50)
-    ) {
+    // 右上角微缩斯隆长城全景图（桌面 50ms / 移动端 80ms 节流，不可见时跳过重绘）
+    const miniVisible =
+      mode === 'deck' ||
+      mode === 'leaving' ||
+      mode === 'returning' ||
+      mode === 'galaxy' ||
+      (mode === 'free' && lastMiniAlpha > 0.01);
+    if (sm && miniVisible && now - miniAt >= (lite ? 80 : 50)) {
       miniAt = now;
       const pinId =
         mode === 'galaxy' || mode === 'flyingGalaxy' ? (activeGalaxy?.id ?? null) : null;
