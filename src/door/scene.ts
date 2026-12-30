@@ -2075,7 +2075,9 @@ export function mountDoor(options: DoorOptions): DoorController {
   };
   document.addEventListener('visibilitychange', onVisible);
 
-  // 开场：所有景物与星图已提前挂载，等待所有着色器异步编译与字体就绪，完成首轮完整渲染合成后再交棒收起加载画面
+  // 开场：所有景物与星图已提前挂载；先强制预编译全部（含初始隐藏的斯隆长城与中心核球）着色器，
+  // 再提交首轮完整主/次像与右上角微缩盘绘制，并通过 WebGL2 fenceSync 非阻塞等待 GPU 真正光栅化完成，
+  // 确保进度条走完 100% 淡出后黑洞与星空已 100% 就绪、绝不再二次加载或掉帧闪跳。
   veil.style.opacity = '0';
   copy.style.opacity = '1';
   lastCopyOpacity = '1';
@@ -2084,6 +2086,15 @@ export function mountDoor(options: DoorOptions): DoorController {
   let navigating = false;
   let readyRaf1 = 0;
   let readyRaf2 = 0;
+  let gpuSync: WebGLSync | null = null;
+  const isWebGL2 =
+    typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
+  const clearGpuSync = () => {
+    if (gpuSync && isWebGL2) {
+      gl.deleteSync(gpuSync);
+      gpuSync = null;
+    }
+  };
   const snapTags = (noTransition: boolean) => {
     const val = noTransition ? 'none' : '';
     for (const tag of allTags) {
@@ -2092,28 +2103,77 @@ export function mountDoor(options: DoorOptions): DoorController {
       tag.label.style.transition = val;
     }
   };
+  const finishWarmup = () => {
+    if (disposed) return;
+    snapTags(false);
+    // 重置自适应分辨率采样窗口，避免冷启动首帧编译耗时误触发淡入后的分辨率重绘闪跳
+    quality.reset();
+    pendingRatio = null;
+    readyRaf2 = requestAnimationFrame(() => {
+      if (disposed) return;
+      options.onReady?.();
+    });
+  };
   const begin = () => {
     if (disposed) return;
-    options.onProgress?.(0.88, 0.95);
+    options.onProgress?.(0.86, 0.95);
     measureLabels();
     startAt = performance.now();
     last = startAt;
     modeAt = startAt;
     snapTags(true);
+    // 立即预画右上角微缩星盘，避免加载揭开后慢一拍才出现
+    if (sm) {
+      miniAt = startAt;
+      renderMiniMap(sm.miniCanvas, starMap.miniPoints, simTime, null, undefined, DOOR_STAR_NODES);
+    }
     frame();
-    readyRaf1 = requestAnimationFrame(() => {
-      if (disposed) return;
-      snapTags(false);
-      readyRaf2 = requestAnimationFrame(() => {
-        if (disposed) return;
-        options.onReady?.();
-      });
-    });
+
+    // 在加载遮罩覆盖下非阻塞等待 GPU 完成首帧黑洞光线步进与次像着色器管线执行
+    if (isWebGL2) {
+      clearGpuSync();
+      gpuSync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+      const waitStarted = performance.now();
+      const pollGpu = () => {
+        if (disposed) {
+          clearGpuSync();
+          return;
+        }
+        const status = gpuSync ? gl.getSyncParameter(gpuSync, gl.SYNC_STATUS) : gl.SIGNALED;
+        if (status === gl.SIGNALED || performance.now() - waitStarted > 4000) {
+          clearGpuSync();
+          finishWarmup();
+          return;
+        }
+        readyRaf1 = requestAnimationFrame(pollGpu);
+      };
+      readyRaf1 = requestAnimationFrame(pollGpu);
+    } else {
+      readyRaf1 = requestAnimationFrame(finishWarmup);
+    }
   };
-  options.onProgress?.(0.68, 0.86);
+  options.onProgress?.(0.62, 0.84);
   const fontsReady = document.fonts ? document.fonts.ready.catch(() => {}) : Promise.resolve();
   const precompileAll = async () => {
-    await renderer.compileAsync(scene, camera);
+    // 临时开启隐藏态的斯隆长城与基地星核，确保 compileAsync 一次性预热所有着色器，拉远时零卡顿
+    const prevMapVis = starMap.group.visible;
+    const prevCoreVis = baseCore.visible;
+    starMap.group.visible = true;
+    baseCore.visible = true;
+    try {
+      await renderer.compileAsync(scene, camera);
+      if (!lite) {
+        camera.layers.set(IMAGE_LAYER);
+        warpImage.value = 1;
+        await renderer.compileAsync(scene, camera);
+        warpImage.value = 0;
+        camera.layers.set(0);
+      }
+    } finally {
+      starMap.group.visible = prevMapVis;
+      baseCore.visible = prevCoreVis;
+    }
   };
   Promise.all([precompileAll(), fontsReady]).then(begin, begin);
 
@@ -2121,12 +2181,14 @@ export function mountDoor(options: DoorOptions): DoorController {
     travelTo(href, title) {
       if (disposed || navigating) return;
       navigating = true;
+      clearGpuSync();
       cancelAnimationFrame(raf);
       raf = 0;
       travel(href, title, options.loader);
     },
     dispose() {
       disposed = true;
+      clearGpuSync();
       cancelAnimationFrame(readyRaf1);
       cancelAnimationFrame(readyRaf2);
       cancelAnimationFrame(raf);

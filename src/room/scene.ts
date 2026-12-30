@@ -7,6 +7,7 @@ import { RenderScale } from '@shared/utils/render-scale';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
+  evaluateShadowRefresh,
   getAtmosphereState,
   getLampIntensity,
   getLightmapBlend,
@@ -661,7 +662,9 @@ export function createStandaloneStudyRoom(
     sconceSouthLight.intensity = lampNorm * 1.75;
     lanternLight.intensity = lampNorm * 1.45;
 
-    // 动态开关光源阴影 Pass，光照关闭时不触发无效深度图渲染
+    const prevDeskCast = deskLampLight.castShadow;
+    const prevFloorCast = floorLampLight.castShadow;
+    const prevSunCast = windowSunDirLight.castShadow;
     deskLampLight.castShadow = deskLampLight.intensity > 0.05;
     floorLampLight.castShadow = !isMobile && floorLampLight.intensity > 0.05;
     windowSunDirLight.castShadow = windowSunDirLight.intensity > 0.05;
@@ -690,17 +693,37 @@ export function createStandaloneStudyRoom(
       Number.isNaN(lastShadowSunX) ||
       Math.abs(atmo.sunDirX - lastShadowSunX) > 0.045 ||
       Math.abs(atmo.sunDirY - lastShadowSunY) > 0.045;
-    if (forceShadow || sunMoved) {
-      const nowMs = performance.now();
-      if (forceShadow || nowMs - lastShadowUpdateAt >= 90) {
-        lastShadowSunX = atmo.sunDirX;
-        lastShadowSunY = atmo.sunDirY;
-        lastShadowUpdateAt = nowMs;
-        shadowPending = false;
-        renderer.shadowMap.needsUpdate = true;
-      } else {
-        shadowPending = true;
-      }
+    const nowMs = performance.now();
+    const shadowDecision = evaluateShadowRefresh({
+      forceShadow,
+      sunMoved,
+      elapsedMs: nowMs - lastShadowUpdateAt,
+      lights: [
+        {
+          prevCast: prevDeskCast,
+          nextCast: deskLampLight.castShadow,
+          hasMap: Boolean(deskLampLight.shadow.map),
+        },
+        {
+          prevCast: prevFloorCast,
+          nextCast: floorLampLight.castShadow,
+          hasMap: Boolean(floorLampLight.shadow.map),
+        },
+        {
+          prevCast: prevSunCast,
+          nextCast: windowSunDirLight.castShadow,
+          hasMap: Boolean(windowSunDirLight.shadow.map),
+        },
+      ],
+    });
+    if (shadowDecision.refreshNow) {
+      lastShadowSunX = atmo.sunDirX;
+      lastShadowSunY = atmo.sunDirY;
+      lastShadowUpdateAt = nowMs;
+      shadowPending = false;
+      renderer.shadowMap.needsUpdate = true;
+    } else if (shadowDecision.pending) {
+      shadowPending = true;
     }
   };
 

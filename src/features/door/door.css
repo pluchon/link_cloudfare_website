@@ -571,246 +571,24 @@
   outline: none;
 }
 
-/* 开场加载画面「校准星图」：构建期静态深空星野 + 天体测量网格 + 双弧黑洞校准仪 */
+/* 开场加载画面「古典黄金星穹 · 日蚀黑洞星图」：五层铜版星图随真实进度逐笔勾勒 + 底部极简发丝线进度舞台 */
 .boot {
+  --atlas-gold: #dfc088;
+  --atlas-gold-bright: #f4d8a0;
+  --atlas-silver: #bfd4ec;
+  --atlas-cool: #7e9ec9;
+  --atlas-muted: #586f94;
+  --atlas-dust: rgba(126, 158, 201, 0.048);
   position: fixed;
   inset: 0;
   z-index: 2147483600;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.68rem;
-  /* 与真场景色调呼应的银道星云微光（静态渐变，零 GPU 额外开销） */
-  background:
-    radial-gradient(62% 52% at 14% 76%, rgba(92, 34, 56, 0.22), transparent 68%),
-    radial-gradient(46% 24% at 50% 48%, rgba(176, 108, 48, 0.14), transparent 72%),
-    radial-gradient(54% 48% at 84% 24%, rgba(34, 78, 128, 0.2), transparent 70%),
-    radial-gradient(ellipse at center, #080d1b 0%, #020308 76%);
-  transition: opacity 700ms ease;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .boot {
-    transition-duration: 120ms;
-  }
-}
-
-.boot__cosmos {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-
-.boot__dec {
-  fill: none;
-  stroke: rgba(143, 212, 255, 0.11);
-  stroke-width: 0.75;
-}
-
-.boot__dec--dash {
-  stroke: rgba(143, 212, 255, 0.08);
-  stroke-dasharray: 3 6;
-}
-
-.boot__ra {
-  stroke: rgba(143, 212, 255, 0.065);
-  stroke-width: 0.65;
-}
-
-.boot__ra--major {
-  stroke: rgba(143, 212, 255, 0.115);
-  stroke-dasharray: 4 7;
-}
-
-.boot__ra-label,
-.boot__dec-label {
-  font-family: var(--door-mono);
-  font-size: 9px;
-  letter-spacing: 0.14em;
-  fill: rgba(143, 212, 255, 0.4);
-}
-
-.boot__ra-label {
-  text-anchor: middle;
-}
-
-.boot__dec-label {
-  fill: rgba(255, 196, 120, 0.42);
-}
-
-.boot__ecliptic {
-  fill: none;
-  stroke: rgba(255, 196, 120, 0.18);
-  stroke-width: 0.85;
-  stroke-dasharray: 8 6;
-}
-
-.boot__ecliptic--ticks {
-  stroke: rgba(255, 196, 120, 0.14);
-  stroke-width: 3.5;
-  stroke-dasharray: 0.8 14;
-}
-
-.boot__const-name {
-  font-family: var(--door-din);
-  font-size: 9.5px;
-  letter-spacing: 0.2em;
-  fill: rgba(143, 212, 255, 0.48);
-}
-
-.boot__const-line {
-  stroke: rgba(143, 212, 255, 0.24);
-  stroke-width: 0.85;
-}
-
-.boot__const-ring {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 0.65;
-  opacity: 0.42;
-}
-
-.boot__const-star {
-  opacity: 0.88;
-}
-
-.boot__const-bayer {
-  font-family: var(--door-serif);
-  font-size: 8.5px;
-  fill: rgba(255, 224, 178, 0.56);
-}
-
-.boot__frame {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  font-family: var(--door-din);
-  font-size: 0.6rem;
-  letter-spacing: 0.32em;
-  color: rgba(233, 230, 240, 0.45);
-}
-
-.boot__corner {
-  position: absolute;
-  width: 1.4rem;
-  height: 1.4rem;
-  border: 0 solid rgba(233, 230, 240, 0.4);
-}
-
-.boot__corner--tl {
-  left: 1.25rem;
-  top: 1.25rem;
-  border-left-width: 1px;
-  border-top-width: 1px;
-}
-.boot__corner--tr {
-  right: 1.25rem;
-  top: 1.25rem;
-  border-right-width: 1px;
-  border-top-width: 1px;
-}
-.boot__corner--bl {
-  left: 1.25rem;
-  bottom: 1.25rem;
-  border-left-width: 1px;
-  border-bottom-width: 1px;
-}
-.boot__corner--br {
-  right: 1.25rem;
-  bottom: 1.25rem;
-  border-right-width: 1px;
-  border-bottom-width: 1px;
-}
-
-/* 刻度带：长短刻度交替，两头渐隐 */
-.boot__tape {
-  position: absolute;
-  background-repeat: repeat;
-}
-
-.boot__tape--top {
-  left: 50%;
-  top: 1.25rem;
-  width: min(28rem, 60vw);
-  height: 0.7rem;
-  transform: translateX(-50%);
-  background-image:
-    linear-gradient(to right, rgba(233, 230, 240, 0.4) 1px, transparent 1px),
-    linear-gradient(to right, rgba(233, 230, 240, 0.18) 1px, transparent 1px);
-  background-size:
-    40px 100%,
-    8px 45%;
-  background-repeat: repeat-x;
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 20%, #000 80%, transparent);
-  mask-image: linear-gradient(to right, transparent, #000 20%, #000 80%, transparent);
-}
-
-.boot__tape--left {
-  left: 1.25rem;
-  top: 50%;
-  width: 0.7rem;
-  height: min(20rem, 40vh);
-  transform: translateY(-50%);
-  background-image:
-    linear-gradient(to bottom, rgba(233, 230, 240, 0.4) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(233, 230, 240, 0.18) 1px, transparent 1px);
-  background-size:
-    100% 40px,
-    45% 8px;
-  background-repeat: repeat-y;
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 25%, #000 75%, transparent);
-  mask-image: linear-gradient(to bottom, transparent, #000 25%, #000 75%, transparent);
-}
-
-.boot__tag {
-  position: absolute;
-  white-space: nowrap;
-}
-
-.boot__tag--tl {
-  left: 3.25rem;
-  top: 1.45rem;
-  color: rgba(143, 212, 255, 0.7);
-}
-.boot__tag--tr {
-  right: 3.25rem;
-  top: 1.45rem;
-}
-.boot__tag--bl {
-  left: 3.25rem;
-  bottom: 1.4rem;
-  font-family: var(--door-mono);
-  letter-spacing: 0.12em;
-  color: rgba(255, 196, 120, 0.55);
-}
-.boot__tag--br {
-  right: 3.25rem;
-  bottom: 1.4rem;
-  color: rgba(143, 212, 255, 0.65);
-}
-
-@media (max-width: 40rem) {
-  .boot__tape--top,
-  .boot__tape--left,
-  .boot__tag--bl,
-  .boot__const-name,
-  .boot__const-bayer,
-  .boot__dec-label,
-  .boot__ra-label {
-    display: none;
-  }
-
-  .boot__tag--tl {
-    left: 2.65rem;
-  }
-  .boot__tag--tr,
-  .boot__tag--br {
-    right: 2.65rem;
-  }
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #04060c;
+  color: #e9e6f0;
+  user-select: none;
+  transition: opacity 600ms ease;
 }
 
 .boot[data-state="done"] {
@@ -818,146 +596,358 @@
   pointer-events: none;
 }
 
-.boot p {
-  position: relative;
+.boot[hidden] {
+  display: none;
+}
+
+.boot__atlas {
+  --p1: 0;
+  --p2: 0;
+  --p3: 0;
+  --p4: 0;
+  --p5: 0;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   z-index: 1;
-  margin: 0;
+  pointer-events: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.boot__chart {
-  position: relative;
-  z-index: 1;
-  width: min(30rem, 90vw);
-  height: auto;
-  overflow: visible;
+.boot__atlas :where(path, line, circle, ellipse) {
+  vector-effect: non-scaling-stroke;
 }
 
-.boot__cross {
+.boot__atlas mask,
+.boot__atlas mask *,
+.boot__atlas clipPath,
+.boot__atlas clipPath * {
+  stroke: none;
+  stroke-dasharray: none;
+  stroke-dashoffset: 0;
+}
+
+/* 五层渐进进度变量映射 */
+.boot__atlas .atlas-l1 {
+  --lp: var(--p1, 0);
+}
+.boot__atlas .atlas-l2 {
+  --lp: var(--p2, 0);
+}
+.boot__atlas .atlas-l3 {
+  --lp: var(--p3, 0);
+}
+.boot__atlas .atlas-l4 {
+  --lp: var(--p4, 0);
+}
+.boot__atlas .atlas-l5 {
+  --lp: var(--p5, 0);
+}
+
+.boot__atlas .atlas-draw {
+  opacity: min(1, calc(var(--lp, 0) * 16));
+}
+
+.boot__atlas .atlas-draw :where(path, line, circle, ellipse) {
+  stroke-dasharray: 1.02 1.04;
+  stroke-dashoffset: calc((1 - var(--lp, 0)) * 1.02);
+}
+
+.boot__atlas .atlas-reveal-h {
+  clip-path: inset(0 calc((1 - var(--lp, 0)) * 50%) 0 calc((1 - var(--lp, 0)) * 50%));
+  opacity: min(1, calc(var(--lp, 0) * 3));
+}
+
+.boot__atlas .atlas-reveal-fade {
+  opacity: var(--lp, 0);
+}
+
+/* 铜版线型与星穹色彩层次 */
+.boot__atlas .atlas-dashed {
+  stroke-dasharray: 5 6;
+}
+
+.boot__atlas .atlas-stipple {
+  stroke-dasharray: 0.7 6.2;
+  stroke-linecap: round;
+}
+
+.boot__atlas .atlas-dust-wash {
+  fill: var(--atlas-dust);
+  stroke: none;
+}
+
+.boot__atlas .atlas-dust-stipple {
+  stroke: var(--atlas-gold);
+  stroke-width: 1.05;
+  opacity: 0.3;
+}
+
+.boot__atlas .atlas-armillary-back {
+  stroke: var(--atlas-cool);
+  stroke-width: 0.72;
+  opacity: min(0.32, calc(var(--lp, 0) * 1.2));
+}
+
+.boot__atlas .atlas-ring-cool {
+  stroke: var(--atlas-cool);
+  stroke-width: 0.92;
+  opacity: min(0.68, calc(var(--lp, 0) * 14));
+}
+
+.boot__atlas .atlas-ring-gold {
+  stroke: var(--atlas-gold);
+  stroke-width: 1.18;
+  opacity: min(0.84, calc(var(--lp, 0) * 14));
+}
+
+.boot__atlas .atlas-rays {
+  stroke: var(--atlas-silver);
+  stroke-width: 0.85;
+  opacity: min(0.7, calc(var(--lp, 0) * 14));
+}
+
+.boot__atlas .atlas-finial {
+  fill: rgba(191, 212, 236, 0.14);
+}
+
+.boot__atlas .atlas-pointer {
+  stroke: var(--atlas-gold-bright);
+  stroke-width: 1.08;
+  opacity: min(0.88, calc(var(--lp, 0) * 14));
+}
+
+.boot__atlas .atlas-const-lines {
+  stroke: var(--atlas-silver);
+  stroke-width: 0.78;
+  opacity: min(0.42, calc(var(--lp, 0) * 12));
+}
+
+.boot__atlas .atlas-const-ring {
   fill: none;
-  stroke: rgba(143, 212, 255, 0.22);
-  stroke-width: 0.75;
-}
-
-.boot__ring {
-  fill: none;
-  stroke: rgba(143, 212, 255, 0.16);
-  stroke-width: 0.75;
-}
-
-.boot__lines {
-  fill: none;
-  stroke: rgba(143, 212, 255, 0.42);
-  stroke-width: 0.9;
-  stroke-dasharray: 3 4;
-}
-
-.boot__sightline {
-  stroke: var(--probe-tint);
   stroke-width: 0.65;
-  opacity: 0.16;
-  transition: opacity 320ms ease;
+  opacity: 0.44;
 }
 
-.boot__node-ring {
-  fill: none;
-  stroke: var(--probe-tint);
-  stroke-width: 0.75;
-  opacity: 0.24;
-  transition: opacity 320ms ease;
-}
-
-.boot__star {
-  fill: var(--probe-tint);
-  opacity: 0.34;
-  transition:
-    opacity 320ms ease,
-    filter 320ms ease;
-}
-
-.boot__node-code {
-  font-family: var(--door-mono);
-  font-size: 7.5px;
-  letter-spacing: 0.14em;
-  fill: rgba(233, 230, 240, 0.42);
-  transition: fill 320ms ease;
-}
-
-.boot__orbit-node.on .boot__sightline {
-  opacity: 0.56;
-}
-
-.boot__orbit-node.on .boot__node-ring {
+.boot__atlas .atlas-const-dot {
   opacity: 0.9;
 }
 
-.boot__orbit-node.on .boot__star {
-  opacity: 1;
-  filter: drop-shadow(0 0 4px var(--probe-tint));
+.boot__atlas .atlas-ticks {
+  stroke: var(--atlas-silver);
+  stroke-width: 0.78;
+  opacity: min(0.56, calc(var(--lp, 0) * 12));
 }
 
-.boot__orbit-node.on .boot__node-code {
-  fill: var(--probe-tint);
+/* 中心「日蚀黑洞」：纯黑视界圆 + 引力透镜新月金弧 + 前后双层吸积尘环 */
+.boot__atlas .atlas-horizon-fill {
+  fill: #020307;
+  stroke: none;
 }
 
-.boot__dial {
-  fill: none;
-  stroke: rgba(233, 230, 240, 0.16);
-  stroke-width: 0.9;
+.boot__atlas .atlas-lensing-crescent {
+  fill: var(--atlas-gold-bright);
+  stroke: none;
+  opacity: 0.86;
 }
 
-/* 60 格主刻度（r=60 -> 周长 376.99 / 60 = 6.283） */
-.boot__ticks {
-  fill: none;
-  stroke: rgba(233, 230, 240, 0.34);
-  stroke-width: 4;
-  stroke-dasharray: 0.75 5.533;
+.boot__atlas .atlas-photon-ring {
+  stroke: #f6e6c4;
+  stroke-width: 1.05;
+  opacity: min(0.82, calc(var(--lp, 0) * 14));
 }
 
-.boot__arc {
-  fill: none;
-  stroke: #ffc27a;
-  stroke-width: 1.65;
-  stroke-linecap: round;
-  filter: drop-shadow(0 0 3px rgba(255, 194, 122, 0.85));
+.boot__atlas .atlas-acc-back {
+  stroke: var(--atlas-gold);
+  stroke-width: 0.8;
+  stroke-dasharray: 4 5;
+  opacity: 0.42;
 }
 
-.boot__glow {
-  fill: none;
-  stroke: rgba(255, 214, 160, 0.34);
-  stroke-width: 5;
-  filter: blur(4px);
+.boot__atlas .atlas-acc-front {
+  stroke: var(--atlas-gold-bright);
+  stroke-width: 1.25;
+  opacity: min(0.88, calc(var(--lp, 0) * 14));
 }
 
-.boot__horizon {
-  fill: #000;
-  stroke: rgba(255, 228, 190, 0.88);
-  stroke-width: 1;
+.boot__atlas .atlas-acc-dust {
+  stroke: var(--atlas-gold);
+  stroke-width: 0.95;
+  opacity: 0.46;
+}
+
+.boot__atlas .atlas-glints {
+  opacity: min(0.88, calc(var(--lp, 0) * 1.4));
+}
+
+/* 四角 1px 精密发丝线角标（零多余装饰文字与刻度带） */
+.boot__frame {
+  position: absolute;
+  inset: 1.25rem;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.boot__corner {
+  position: absolute;
+  width: 1.4rem;
+  height: 1.4rem;
+  border: 0 solid rgba(223, 192, 136, 0.34);
+}
+
+.boot__corner--tl {
+  left: 0;
+  top: 0;
+  border-left-width: 1px;
+  border-top-width: 1px;
+}
+.boot__corner--tr {
+  right: 0;
+  top: 0;
+  border-right-width: 1px;
+  border-top-width: 1px;
+}
+.boot__corner--bl {
+  left: 0;
+  bottom: 0;
+  border-left-width: 1px;
+  border-bottom-width: 1px;
+}
+.boot__corner--br {
+  right: 0;
+  bottom: 0;
+  border-right-width: 1px;
+  border-bottom-width: 1px;
+}
+
+/* 底部深空极简进度舞台（与书房加载页统一秩序：纯中文叙事阶段 + 百分比 + 1px 精密刻度线） */
+.boot__panel {
+  position: relative;
+  z-index: 3;
+  align-self: end;
+  margin-bottom: clamp(2.4rem, 7.5vh, 4.4rem);
+  width: min(26rem, 74vw);
+  display: grid;
+  grid-template-rows: 1.45rem 1px;
+  row-gap: 0.5rem;
+}
+
+.boot__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  height: 1.4rem;
+  line-height: 1.4rem;
 }
 
 .boot__label {
-  font-size: 0.86rem;
-  letter-spacing: 0.32em;
-  color: rgba(233, 230, 240, 0.88);
-}
-
-.boot__label span {
-  font-family: var(--door-mono);
-  letter-spacing: 0.12em;
-  color: #ffc27a;
-}
-
-.boot__sub {
-  font-family: var(--door-din);
-  font-size: 0.6rem;
-  letter-spacing: 0.5em;
-  color: rgba(143, 212, 255, 0.62);
-}
-
-.boot__stage {
-  font-family: var(--door-mono);
-  font-size: 0.64rem;
+  font-family: var(--door-serif);
+  font-size: 0.84rem;
   letter-spacing: 0.16em;
-  color: rgba(255, 206, 138, 0.72);
+  color: rgba(236, 234, 242, 0.9);
+  white-space: nowrap;
+}
+
+.boot__pct {
+  font-family: var(--door-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  color: var(--atlas-gold-bright);
+  font-variant-numeric: tabular-nums;
+}
+
+.boot__track {
+  position: relative;
+  width: 100%;
+  height: 1px;
+  background: rgba(191, 212, 236, 0.18);
+}
+
+.boot__stop,
+.boot__tick {
+  position: absolute;
+  top: 50%;
+  width: 1px;
+  background: rgba(223, 192, 136, 0.45);
+  transform: translateY(-50%);
+}
+
+.boot__stop {
+  height: 7px;
+}
+.boot__stop--l {
+  left: 0;
+}
+.boot__stop--r {
+  right: 0;
+}
+
+.boot__tick {
+  height: 5px;
+  opacity: 0.72;
+}
+.boot__tick--q1 {
+  left: 25%;
+}
+.boot__tick--q2 {
+  left: 50%;
+}
+.boot__tick--q3 {
+  left: 75%;
+}
+
+.boot__fill {
+  position: absolute;
+  inset: 0;
+  background: var(--atlas-gold-bright);
+  transform-origin: left center;
+  transform: scaleX(0);
+  will-change: transform;
+}
+
+@media (max-aspect-ratio: 4 / 5) {
+  .boot__atlas {
+    inset: auto;
+    top: 44%;
+    left: 50%;
+    width: 220vw;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    transform: translate(-50%, -50%);
+  }
+}
+
+@media (max-width: 30rem) {
+  .boot__frame {
+    inset: 0.85rem;
+  }
+
+  .boot__panel {
+    margin-bottom: clamp(2.1rem, 7vh, 3.4rem);
+    width: min(20rem, 82vw);
+  }
+
+  .boot__label {
+    font-size: 0.78rem;
+    letter-spacing: 0.12em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot {
+    transition-duration: 120ms;
+  }
+
+  .boot__atlas {
+    --p1: 1;
+    --p2: 1;
+    --p3: 1;
+    --p4: 1;
+    --p5: 1;
+  }
 }
 
 /* 穿过视界后的跃迁画面：静态深空繁星 + 居中 1px 水平精密导轨，到达 100% 后淡出面板保留底图无缝跳页 */

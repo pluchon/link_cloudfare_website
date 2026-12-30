@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  evaluateShadowRefresh,
   formatHour,
   getAtmosphereState,
   getLampIntensity,
@@ -105,5 +106,46 @@ describe('study-room lighting helpers', () => {
     expect(noon.exposure).toBeGreaterThan(night.exposure);
     expect(noon.sunIntensity).toBeGreaterThan(night.sunIntensity);
     expect(dusk.shaftOpacity).toBeGreaterThan(night.shaftOpacity);
+  });
+
+  it('forces an immediate shadow-map refresh when curtain close enables unallocated lamp shadows', () => {
+    // Reproduces daytime curtain close: sun has not moved, throttle window has not elapsed,
+    // and desk/floor lamp flip castShadow from false -> true with no allocated shadow.map yet.
+    expect(
+      evaluateShadowRefresh({
+        forceShadow: false,
+        sunMoved: false,
+        elapsedMs: 16,
+        lights: [
+          { prevCast: false, nextCast: true, hasMap: false },
+          { prevCast: false, nextCast: true, hasMap: false },
+          { prevCast: true, nextCast: true, hasMap: true },
+        ],
+      }),
+    ).toEqual({ refreshNow: true, pending: false });
+
+    // Steady-state curtain swing after maps exist must stay idle (no 60Hz shadow re-renders).
+    expect(
+      evaluateShadowRefresh({
+        forceShadow: false,
+        sunMoved: false,
+        elapsedMs: 16,
+        lights: [
+          { prevCast: true, nextCast: true, hasMap: true },
+          { prevCast: true, nextCast: true, hasMap: true },
+          { prevCast: true, nextCast: true, hasMap: true },
+        ],
+      }),
+    ).toEqual({ refreshNow: false, pending: false });
+
+    // Sun-angle motion inside throttle window defers to pending instead of refreshing immediately.
+    expect(
+      evaluateShadowRefresh({
+        forceShadow: false,
+        sunMoved: true,
+        elapsedMs: 32,
+        lights: [{ prevCast: true, nextCast: true, hasMap: true }],
+      }),
+    ).toEqual({ refreshNow: false, pending: true });
   });
 });
