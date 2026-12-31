@@ -9,7 +9,6 @@ export type HotspotId =
   | 'shelf-daily'
   | 'shelf-xiaomeng'
   | 'tv-game'
-  | 'calendar-notice'
   | 'gallery-wall'
   | 'desk-about'
   | 'board-tags'
@@ -53,16 +52,6 @@ export interface RoomGame {
   href: string;
 }
 
-export interface RoomNotice {
-  title: string;
-  summary: string;
-  date: string;
-  at: string;
-  href: string;
-  pinned: boolean;
-  type?: string;
-}
-
 export interface RoomGalleryItem {
   id: string;
   title: string;
@@ -82,8 +71,6 @@ export interface RoomTag {
 export interface RoomPayload {
   branches: RoomBranch[];
   games: RoomGame[];
-  notices: RoomNotice[];
-  latestNoticeAt?: string;
   gallery: RoomGalleryItem[];
   tags: RoomTag[];
   profile: {

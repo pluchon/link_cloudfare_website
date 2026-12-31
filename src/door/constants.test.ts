@@ -5,6 +5,7 @@ import {
   BASE_MIN_DIST,
   bezier,
   camDistToU,
+  computeMiniMapShrink,
   computeScaleRig,
   FREE_DISTANCE,
   formatScaleDistance,
@@ -18,6 +19,7 @@ import {
   smoother,
   U_FREE,
   U_MAP_REF,
+  U_STARMAP_UI,
   uToCamDist,
   uToPhysLy,
   uToPhysRs,
@@ -90,8 +92,29 @@ describe('door constants & continuous 2-stratum log scale math', () => {
 
     const refRig = computeScaleRig(U_MAP_REF);
     expect(refRig.starmapScale).toBeCloseTo(1, 6);
+    expect(computeScaleRig(0).baseCoreOpacity).toBeCloseTo(0, 6);
+    expect(computeScaleRig(0.55).baseCoreOpacity).toBeCloseTo(1, 6);
     expect(prevRig.mapOpacity).toBeCloseTo(1, 6);
-    expect(prevRig.baseCoreOpacity).toBeCloseTo(0, 6);
+    expect(prevRig.baseCoreOpacity).toBeCloseTo(1, 6);
+  });
+
+  it('shrinks the mini starmap monotonically toward the top-right corner until starmap handoff', () => {
+    expect(computeMiniMapShrink(0)).toEqual({ scale: 1, opacity: 1 });
+    expect(computeMiniMapShrink(U_FREE)).toEqual({ scale: 1, opacity: 1 });
+    expect(computeMiniMapShrink(U_STARMAP_UI)).toEqual({ scale: 0.2, opacity: 0 });
+    expect(computeMiniMapShrink(1)).toEqual({ scale: 0.2, opacity: 0 });
+
+    let prev = computeMiniMapShrink(U_FREE);
+    const steps = 60;
+    for (let i = 1; i <= steps; i++) {
+      const u = U_FREE + ((U_STARMAP_UI - U_FREE) * i) / steps;
+      const cur = computeMiniMapShrink(u);
+      expect(cur.scale).toBeLessThan(prev.scale);
+      expect(cur.opacity).toBeLessThanOrEqual(prev.opacity);
+      expect(Math.abs(cur.scale - prev.scale)).toBeLessThan(0.05);
+      expect(Math.abs(cur.opacity - prev.opacity)).toBeLessThan(0.12);
+      prev = cur;
+    }
   });
 
   it('orders SCALE_TICKS strictly from 6 Rs to 1.4 Gly', () => {

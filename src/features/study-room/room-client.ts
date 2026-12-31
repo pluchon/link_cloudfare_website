@@ -6,6 +6,11 @@ import { supportsWebGL2 } from '@shared/utils/webgl';
 import { createStandaloneStudyRoom } from '../../room/scene';
 import type { FocusTarget, HoverPayload, RoomBook, RoomPayload } from '../../room/types';
 import { isNightHour } from './lighting';
+import {
+  getRuinLayerProgress,
+  getStudyLoaderLabel,
+  getStudyLoaderPercent,
+} from './loader-progress';
 
 export function initStudyRoomPage(): () => void {
   const root = document.querySelector<HTMLElement>('[data-room-stage]');
@@ -23,9 +28,17 @@ export function initStudyRoomPage(): () => void {
   const fallback = root.querySelector<HTMLElement>('[data-room-fallback]');
   const fallbackMsg = root.querySelector<HTMLElement>('[data-room-fallback-msg]');
   const loader = document.getElementById('study-loader');
+  const loaderArt = loader?.querySelector<SVGSVGElement>('[data-loader-art]') ?? null;
   const loaderFill = loader?.querySelector<HTMLElement>('[data-loader-fill]') ?? null;
   const loaderPct = loader?.querySelector<HTMLElement>('[data-loader-pct]') ?? null;
-  const loaderStage = loader?.querySelector<HTMLElement>('[data-loader-stage]') ?? null;
+  const loaderLabel = loader?.querySelector<HTMLElement>('[data-loader-label]') ?? null;
+
+  // 若刚从门户（基地星系 / 斯隆长城）完成同一套中世纪遗迹 100% 加载进入书房，
+  // 此时 html[data-arrive="in"] 已以同色双开幕帘无接缝承接，隐藏站内重复进度条，
+  // 待 3D 书房首帧出画后直接拉开双幕，避免连播两遍进度条。
+  if (document.documentElement.dataset.arrive === 'in' && loader) {
+    loader.hidden = true;
+  }
 
   const releaseArrive = () => {
     const w = window as Window & { __releaseArrive?: () => void };
@@ -45,17 +58,36 @@ export function initStudyRoomPage(): () => void {
     }, delay);
     scopeTimers.add(timer);
   }
+  let loaderTimer0 = 0;
   let loaderTimer1 = 0;
   let loaderTimer2 = 0;
   let loaderLastAt = performance.now();
   let loaderLastPct = -1;
+  let loaderLastLabel = loaderLabel?.textContent?.trim() ?? '';
+  const loaderLastPhases: [string, string, string, string, string] = ['', '', '', '', ''];
 
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const paintLoader = (ratio: number) => {
     const clamped = Math.max(0, Math.min(1, ratio));
     if (loaderFill) {
       loaderFill.style.transform = `scaleX(${clamped.toFixed(4)})`;
     }
-    const pct = loaderDone && clamped >= 0.996 ? 100 : Math.min(Math.round(clamped * 100), 95);
+    if (loaderArt) {
+      const phases = reducedMotion ? ([1, 1, 1, 1, 1] as const) : getRuinLayerProgress(clamped);
+      for (let i = 0; i < phases.length; i++) {
+        const val = phases[i].toFixed(3);
+        if (val !== loaderLastPhases[i]) {
+          loaderLastPhases[i] = val;
+          loaderArt.style.setProperty(`--p${i + 1}`, val);
+        }
+      }
+    }
+    const pct = getStudyLoaderPercent(clamped, loaderDone);
+    const nextLabel = getStudyLoaderLabel(clamped, loaderDone);
+    if (nextLabel !== loaderLastLabel) {
+      loaderLastLabel = nextLabel;
+      if (loaderLabel) loaderLabel.textContent = nextLabel;
+    }
     if (pct !== loaderLastPct) {
       loaderLastPct = pct;
       if (loaderPct) loaderPct.textContent = `${pct}%`;
@@ -73,12 +105,15 @@ export function initStudyRoomPage(): () => void {
       loader.hidden = true;
       return;
     }
-    loader.dataset.state = 'clearing';
-    loaderTimer1 = window.setTimeout(() => {
-      loader.dataset.state = 'done';
-      loaderTimer2 = window.setTimeout(() => {
-        loader.hidden = true;
-      }, 460);
+    // 100% 完整落笔后短暂停留一拍，让「准备完毕」与完整遗迹版画稳住后再双幕拉开
+    loaderTimer0 = window.setTimeout(() => {
+      loader.dataset.state = 'clearing';
+      loaderTimer1 = window.setTimeout(() => {
+        loader.dataset.state = 'done';
+        loaderTimer2 = window.setTimeout(() => {
+          loader.hidden = true;
+        }, 460);
+      }, 260);
     }, 260);
   };
 
@@ -90,7 +125,7 @@ export function initStudyRoomPage(): () => void {
     loaderLastAt = nowMs;
 
     const ceiling = loaderDone ? 1 : Math.min(loaderTarget, 0.95);
-    const speed = loaderDone ? 14 : 6;
+    const speed = loaderDone ? 8 : 5.5;
     loaderShown += (ceiling - loaderShown) * Math.min(dt * speed, 1);
     if (!loaderDone) {
       loaderShown = Math.min(loaderShown, 0.95);
@@ -107,12 +142,9 @@ export function initStudyRoomPage(): () => void {
     loaderRafId = requestAnimationFrame(tickLoader);
   };
 
-  const setLoaderProgress = (ratio: number, stageText?: string) => {
+  const setLoaderProgress = (ratio: number) => {
     if (loaderDone) return;
     loaderTarget = Math.max(loaderTarget, Math.min(ratio, 0.95));
-    if (stageText && loaderStage) {
-      loaderStage.textContent = stageText;
-    }
     if (!loaderRafId && loader && !loader.hidden) {
       loaderLastAt = performance.now();
       loaderRafId = requestAnimationFrame(tickLoader);
@@ -123,7 +155,6 @@ export function initStudyRoomPage(): () => void {
     if (loaderDone) return;
     loaderDone = true;
     loaderTarget = 1;
-    if (loaderStage) loaderStage.textContent = '书房就绪';
     if (!loader || loader.hidden) {
       releaseArrive();
       return;
@@ -138,6 +169,7 @@ export function initStudyRoomPage(): () => void {
     loaderDone = true;
     loaderFinished = true;
     if (loaderRafId) cancelAnimationFrame(loaderRafId);
+    window.clearTimeout(loaderTimer0);
     window.clearTimeout(loaderTimer1);
     window.clearTimeout(loaderTimer2);
     releaseArrive();
@@ -480,6 +512,7 @@ export function initStudyRoomPage(): () => void {
 
   return () => {
     if (loaderRafId) cancelAnimationFrame(loaderRafId);
+    window.clearTimeout(loaderTimer0);
     window.clearTimeout(loaderTimer1);
     window.clearTimeout(loaderTimer2);
     for (const timer of scopeTimers) window.clearTimeout(timer);

@@ -1,8 +1,10 @@
 ---
 import { getCollection } from 'astro:content';
+import StudyLoaderArt from '@features/study-room/StudyLoaderArt.astro';
 import TimeDialHost from '@features/study-room/TimeDialHost';
 import '@features/study-room/room-ui.css';
 import { roomAssets as studyAssets } from '@shared/assets/room';
+import '@shared/styles/ruin-loader.css';
 import KindIcon from '../components/KindIcon.astro';
 import { branches, games as fallbackGames, palettes, profile, site } from '../config/site';
 import galleryRaw from '../content/gallery.json';
@@ -14,12 +16,7 @@ import {
   formatDate,
   getAllPublished,
   getGames,
-  getLatestNotice,
-  getNotices,
   getPublished,
-  isPinned,
-  noticeHref,
-  noticeType,
   plainText,
   tagCounts,
   thumbUrl,
@@ -118,18 +115,6 @@ const roomGames =
         href: g.href || '/game/',
       }));
 
-const roomNoticeEntries = await getNotices();
-const latestNotice = await getLatestNotice();
-const roomNotices = roomNoticeEntries.slice(0, 6).map((entry) => ({
-  title: entry.data.title,
-  summary: entry.data.summary,
-  date: formatDate(entry.data.publishedAt),
-  at: entry.data.publishedAt.toISOString(),
-  href: noticeHref(entry.data.slug),
-  pinned: isPinned(entry),
-  type: noticeType(entry),
-}));
-
 const roomGallery = galleryRaw.map((item) => ({
   id: item.id,
   title: item.title,
@@ -161,8 +146,6 @@ const introText = plainText(
 const roomPayload: RoomPayload = {
   branches: roomBranches,
   games: roomGames,
-  notices: roomNotices,
-  latestNoticeAt: latestNotice?.data.publishedAt.toISOString(),
   gallery: roomGallery,
   tags: roomTags,
   profile: {
@@ -194,11 +177,10 @@ const shelfNav: {
 const featureNav: {
   target: HotspotId;
   label: string;
-  icon: 'gallery' | 'game' | 'notice' | 'tags' | 'about';
+  icon: 'gallery' | 'game' | 'tags' | 'about';
 }[] = [
   { target: 'gallery-wall', label: '画廊', icon: 'gallery' },
   { target: 'tv-game', label: '游戏', icon: 'game' },
-  { target: 'calendar-notice', label: '公告', icon: 'notice' },
   { target: 'board-tags', label: '标签', icon: 'tags' },
   { target: 'desk-about', label: '关于', icon: 'about' },
 ];
@@ -217,64 +199,34 @@ const featureNav: {
       class="study-loader"
       data-study-loader
       role="progressbar"
-      aria-label="正在加载 3D 书房"
+      aria-labelledby="study-loader-label"
       aria-valuemin="0"
       aria-valuemax="100"
       aria-valuenow="0"
-      aria-live="polite"
     >
       <div class="study-loader__veil study-loader__veil--l" aria-hidden="true"></div>
       <div class="study-loader__veil study-loader__veil--r" aria-hidden="true"></div>
 
-      <svg
-        class="study-loader__blueprint"
-        viewBox="0 0 1600 900"
-        preserveAspectRatio="xMidYMid slice"
-        aria-hidden="true"
-      >
-        <g fill="none" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke">
-          {/* 极简 1px 书房建筑设计矢量线框：拱窗、书架网格与视角准线 */}
-          <path d="M 180 780 V 260 A 140 140 0 0 1 460 260 V 780" opacity="0.22" />
-          <path d="M 220 780 V 270 A 100 100 0 0 1 420 270 V 780" opacity="0.14" />
-          <line x1="320" y1="120" x2="320" y2="780" opacity="0.12" />
-          <line x1="180" y1="440" x2="460" y2="440" opacity="0.12" />
-          <line x1="180" y1="610" x2="460" y2="610" opacity="0.12" />
-
-          <rect x="1140" y="160" width="280" height="620" opacity="0.18" />
-          <line x1="1140" y1="315" x2="1420" y2="315" opacity="0.14" />
-          <line x1="1140" y1="470" x2="1420" y2="470" opacity="0.14" />
-          <line x1="1140" y1="625" x2="1420" y2="625" opacity="0.14" />
-          <line x1="1280" y1="160" x2="1280" y2="625" opacity="0.12" />
-
-          <circle cx="800" cy="450" r="210" stroke-dasharray="3 6" opacity="0.16" />
-          <circle cx="800" cy="450" r="320" opacity="0.09" />
-          <line x1="0" y1="450" x2="1600" y2="450" opacity="0.08" />
-          <line x1="800" y1="0" x2="800" y2="900" opacity="0.08" />
-        </g>
-        <g fill="currentColor" opacity="0.28">
-          <circle cx="290" cy="210" r="1.4" />
-          <circle cx="540" cy="310" r="1.1" />
-          <circle cx="670" cy="620" r="1.3" />
-          <circle cx="960" cy="240" r="1.2" />
-          <circle cx="1090" cy="590" r="1.4" />
-          <circle cx="1310" cy="260" r="1.1" />
-          <circle cx="420" cy="680" r="1.2" />
-          <circle cx="1190" cy="700" r="1.2" />
-        </g>
-      </svg>
+      <StudyLoaderArt />
 
       <div class="study-loader__frame" aria-hidden="true">
         <span class="study-loader__corner study-loader__corner--tl"></span>
         <span class="study-loader__corner study-loader__corner--tr"></span>
         <span class="study-loader__corner study-loader__corner--bl"></span>
         <span class="study-loader__corner study-loader__corner--br"></span>
-        <span class="study-loader__tag study-loader__tag--tl">STUDY · ARCHIVE</span>
-        <span class="study-loader__tag study-loader__tag--tr">ROOM // 01</span>
       </div>
 
       <div class="study-loader__panel">
         <div class="study-loader__head">
-          <span class="study-loader__label">正在推开书房的门</span>
+          <span
+            id="study-loader-label"
+            class="study-loader__label"
+            data-loader-label
+            role="status"
+            aria-live="polite"
+          >
+            正在推开书房大门
+          </span>
           <span class="study-loader__pct" data-loader-pct>0%</span>
         </div>
         <div class="study-loader__track">
@@ -284,10 +236,6 @@ const featureNav: {
           <span class="study-loader__tick study-loader__tick--q3" aria-hidden="true"></span>
           <span class="study-loader__stop study-loader__stop--r" aria-hidden="true"></span>
           <span class="study-loader__fill" data-loader-fill></span>
-        </div>
-        <div class="study-loader__foot">
-          <span class="study-loader__sub">STUDY ROOM</span>
-          <span class="study-loader__stage" data-loader-stage>建立资源通道 · 预热解码器</span>
         </div>
       </div>
     </div>
@@ -484,13 +432,6 @@ const featureNav: {
               >
                 <KindIcon name={item.icon} class="room-dock__icon" />
                 <span>{item.label}</span>
-                {item.target === 'calendar-notice' && latestNotice && (
-                  <span
-                    class="room-dock__dot"
-                    data-new-since={latestNotice.data.publishedAt.toISOString()}
-                    hidden
-                  />
-                )}
               </button>
             ))
           }

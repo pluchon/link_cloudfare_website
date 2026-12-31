@@ -48,12 +48,6 @@ const daily = defineCollection({
   schema,
 });
 
-// 公告栏：只从顶栏铃铛进入，不算内容分类，不进导航、首页导图、标签和 RSS
-const notice = defineCollection({
-  loader: plainMarkdown({ dir: 'src/content/notice', defaultCategory: '公告' }),
-  schema,
-});
-
 // 游戏与规则说明：只从顶栏手柄图标进入，每个 .md 文件同时提供大厅卡片元信息与该游戏的规则正文
 const game = defineCollection({
   loader: plainMarkdown({ dir: 'src/content/game', defaultCategory: '游戏' }),
@@ -69,4 +63,4 @@ const profile = defineCollection({
   }),
 });
 
-export const collections = { project, tool, explore, daily, xiaomeng, notice, game, profile };
+export const collections = { project, tool, explore, daily, xiaomeng, game, profile };

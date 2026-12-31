@@ -2,8 +2,8 @@ import { site } from '@config/site';
 import { escapeHtml } from '@shared/utils/html';
 import { entryCover, entryHref, formatDate, getAllPublished, thumbUrl } from './content';
 
-// 把 remark-embed 留下的占位换成真正的内容，只有公告页会调用。
-// 写错了直接让构建失败：公告里一个点不开的视窗，比构建报错难发现得多
+// 把 remark-embed 留下的占位换成真正的内容，供游戏规则等富文本嵌入块调用。
+// 写错了直接让构建失败，避免上线后出现无法打开的视窗
 
 const PLACEHOLDER = /<div data-embed="(post|link|xiaomeng)" data-value="([^"]*)"><\/div>/g;
 
@@ -25,10 +25,9 @@ function renderPost(value: string, all: Published): string {
   const pathname = decodeURIComponent(new URL(value.trim(), site.url).pathname);
   const [kind, slug] = pathname.split('/').filter(Boolean);
   const found = all.find((item) => item.kind === kind && item.entry.data.slug === slug);
-  if (!found) throw new Error(`公告里的 post 视窗找不到文章：${value.trim()}`);
+  if (!found) throw new Error(`post 视窗找不到文章：${value.trim()}`);
 
   const { data } = found.entry;
-  // 标签只占一行，全部写进去，放不下的由 NoticeLayout 的脚本按实际宽度收成「+N」
   const tags = data.tags.length
     ? `<span class="window__tags" data-window-tags>${data.tags
         .map((tag) => `<span class="window__tag">${escapeHtml(tag)}</span>`)
@@ -80,7 +79,7 @@ function renderLink(value: string): string {
   const title = fields.get('title');
   const url = fields.get('url');
   if (!title || (!url?.startsWith('https://') && !url?.startsWith('/'))) {
-    throw new Error(`公告里的 link 视窗要有 title 和 https 或 / 开头的 url：${value}`);
+    throw new Error(`link 视窗要有 title 和 https 或 / 开头的 url：${value}`);
   }
 
   const siteOrigin = new URL(site.url).origin;

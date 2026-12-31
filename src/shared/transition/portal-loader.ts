@@ -1,14 +1,16 @@
 import { roomAssets as studyAssets } from '@shared/assets/room';
 import { requireElement } from '@shared/utils/dom';
+import { getPortalLoaderLabel, getRuinLayerProgress, getStudyLoaderPercent } from './ruin-progress';
 
 export interface PortalLoaderUI {
   root: HTMLElement;
+  art?: SVGSVGElement | null;
   fill: HTMLElement;
   label: HTMLElement;
   pct: HTMLElement;
-  stage: HTMLElement;
-  telemetry: HTMLElement;
-  status: HTMLElement;
+  stage?: HTMLElement | null;
+  telemetry?: HTMLElement | null;
+  status?: HTMLElement | null;
 }
 
 export interface PrefetchProgress {
@@ -37,8 +39,9 @@ export interface PortalTransitionOptions {
 
 const MAX_IMAGES = 8;
 const DEFAULT_TIMEOUT_MS = 8000;
-const DEFAULT_MIN_MS = 1100;
-const DEFAULT_PAUSE_99_MS = 400;
+const DEFAULT_MIN_MS = 1150;
+const DEFAULT_SETTLE_MS = 240;
+const CLEARING_FADE_MS = 260;
 
 const STUDY_TEX_URLS = [
   '/room/tex/plaster.webp',
@@ -49,17 +52,11 @@ const STUDY_TEX_URLS = [
 
 const STUDY_ASSET_URLS = [
   studyAssets.study_room,
+  '/room/draco/draco_decoder.wasm',
   studyAssets.room_ao,
   studyAssets.window_gobo,
   studyAssets.first_frame,
   ...STUDY_TEX_URLS,
-];
-
-const STAGES: [number, string][] = [
-  [0, '锁定测地线航道'],
-  [0.32, '解析目标星域'],
-  [0.62, '同步首屏资源'],
-  [0.985, '视界跃迁就绪'],
 ];
 
 const OVERLAY_STYLE_ID = 'nn-portal-loader-style';
@@ -241,16 +238,15 @@ function ensureOverlayStyles() {
       z-index: 9999;
       display: grid;
       place-items: center;
-      background:
-        radial-gradient(ellipse 90% 70% at 50% 42%, rgba(28, 38, 68, 0.42), rgba(2, 3, 8, 0.98) 72%),
-        #020308;
-      color: #e9e6f0;
+      background: var(--bg, #fcfcfa);
+      color: var(--fg, #16171a);
       opacity: 0;
       pointer-events: none;
-      transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1);
-      font-family: 'Songti SC', 'STSong', 'SimSun', 'Noto Serif CJK SC', serif;
+      transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1);
+      font-family: var(--font-serif, 'Noto Serif SC', 'Songti SC', serif);
     }
-    .nn-portal[data-state="on"] {
+    .nn-portal[data-state="on"],
+    .nn-portal[data-state="clearing"] {
       opacity: 1;
       pointer-events: auto;
     }
@@ -258,65 +254,51 @@ function ensureOverlayStyles() {
       opacity: 0;
       pointer-events: none;
     }
-    .nn-portal__frame {
-      position: absolute;
-      inset: 1.5rem;
-      pointer-events: none;
-      font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace;
-      font-size: 0.625rem;
-      letter-spacing: 0.14em;
-      color: rgba(233, 230, 240, 0.42);
-    }
-    .nn-portal__tag { position: absolute; }
-    .nn-portal__tag--tl { top: 0; left: 0; }
-    .nn-portal__tag--tr { top: 0; right: 0; }
-    .nn-portal__tag--bl { bottom: 0; left: 0; }
-    .nn-portal__tag--br { bottom: 0; right: 0; }
     .nn-portal__panel {
-      width: min(26rem, calc(100vw - 3rem));
-      display: flex;
-      flex-direction: column;
-      gap: 0.72rem;
+      align-self: end;
+      margin-bottom: clamp(2.6rem, 8vh, 4.8rem);
+      width: min(26rem, 74vw);
+      display: grid;
+      grid-template-rows: 1.45rem 1px;
+      row-gap: 0.5rem;
+      transition: opacity 260ms ease;
     }
-    .nn-portal__head,
-    .nn-portal__foot {
+    .nn-portal[data-state="clearing"] .nn-portal__panel {
+      opacity: 0;
+    }
+    .nn-portal__head {
       display: flex;
       justify-content: space-between;
-      align-items: baseline;
-      gap: 1rem;
+      align-items: center;
+      gap: 0.75rem;
     }
     .nn-portal__label {
-      font-size: 0.875rem;
-      letter-spacing: 0.08em;
-      color: rgba(233, 230, 240, 0.92);
+      font-size: 0.84rem;
+      letter-spacing: 0.14em;
+      color: var(--fg, #16171a);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .nn-portal__pct {
-      font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace;
-      font-size: 0.75rem;
-      letter-spacing: 0.12em;
-      color: rgba(143, 212, 255, 0.9);
+      font-family: var(--font-mono, ui-monospace, 'SFMono-Regular', Consolas, monospace);
+      font-size: 0.72rem;
+      letter-spacing: 0.1em;
+      color: var(--accent, #c6462f);
       font-variant-numeric: tabular-nums;
     }
     .nn-portal__track {
       position: relative;
       height: 1px;
-      background: rgba(233, 230, 240, 0.18);
-      overflow: hidden;
+      background: var(--line, #e3e1db);
     }
     .nn-portal__fill {
       position: absolute;
       inset: 0;
-      background: linear-gradient(90deg, rgba(143, 212, 255, 0.65), #e9e6f0);
+      background: var(--accent, #c6462f);
       transform-origin: left center;
       transform: scaleX(0);
       will-change: transform;
-    }
-    .nn-portal__sub,
-    .nn-portal__stage {
-      font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace;
-      font-size: 0.625rem;
-      letter-spacing: 0.12em;
-      color: rgba(233, 230, 240, 0.48);
     }
   `;
   document.head.appendChild(style);
@@ -337,12 +319,6 @@ export function createPortalOverlay(): PortalLoaderUI {
   root.setAttribute('aria-live', 'polite');
 
   root.innerHTML = `
-    <div class="nn-portal__frame" aria-hidden="true">
-      <span class="nn-portal__tag nn-portal__tag--tl">TRANSIT · 视界跃迁</span>
-      <span class="nn-portal__tag nn-portal__tag--tr">GEODESIC · LOCK</span>
-      <span class="nn-portal__tag nn-portal__tag--bl" data-portal-telemetry>R = 1.50 Rs · γ = 1.05</span>
-      <span class="nn-portal__tag nn-portal__tag--br" data-portal-status>GEODESIC · SYNC</span>
-    </div>
     <div class="nn-portal__panel">
       <div class="nn-portal__head">
         <span class="nn-portal__label" data-portal-label></span>
@@ -350,10 +326,6 @@ export function createPortalOverlay(): PortalLoaderUI {
       </div>
       <div class="nn-portal__track">
         <span class="nn-portal__fill" data-portal-fill></span>
-      </div>
-      <div class="nn-portal__foot">
-        <span class="nn-portal__sub">HORIZON TRANSIT</span>
-        <span class="nn-portal__stage" data-portal-stage>锁定测地线航道</span>
       </div>
     </div>
   `;
@@ -365,9 +337,6 @@ export function createPortalOverlay(): PortalLoaderUI {
     fill: requireElement(root, '[data-portal-fill]'),
     label: requireElement(root, '[data-portal-label]'),
     pct: requireElement(root, '[data-portal-pct]'),
-    stage: requireElement(root, '[data-portal-stage]'),
-    telemetry: requireElement(root, '[data-portal-telemetry]'),
-    status: requireElement(root, '[data-portal-status]'),
   };
 }
 
@@ -378,14 +347,20 @@ export function startPortalTransition(options: PortalTransitionOptions): void {
     ui = createPortalOverlay(),
     minMs = DEFAULT_MIN_MS,
     timeoutMs = DEFAULT_TIMEOUT_MS,
-    pause99Ms = DEFAULT_PAUSE_99_MS,
     onReadyCheck,
     onComplete,
     autoNavigate = true,
   } = options;
 
-  ui.label.textContent = title;
-  ui.status.textContent = 'GEODESIC · SYNC';
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const effectiveMinMs = reducedMotion ? Math.min(minMs, 180) : minMs;
+  const settleMs = reducedMotion ? 40 : DEFAULT_SETTLE_MS;
+  const clearingMs = reducedMotion ? 120 : CLEARING_FADE_MS;
+
+  const art = ui.art ?? ui.root.querySelector<SVGSVGElement>('[data-loader-art]');
+  const lastPhases: [string, string, string, string, string] = ['', '', '', '', ''];
+
+  ui.root.dataset.state = '';
   ui.root.hidden = false;
   requestAnimationFrame(() => {
     ui.root.dataset.state = 'on';
@@ -395,34 +370,33 @@ export function startPortalTransition(options: PortalTransitionOptions): void {
   let goal = 0.08;
   let shown = 0;
   let assetsSettled = false;
-  let holding99 = false;
+  let readyCheckResolved = false;
+  let readyCheckStarted = false;
   let finishing = false;
   let lastPct = -1;
-  let lastStage = '';
-  let lastTel = '';
+  let lastLabel = '';
 
-  const paint = (ratio: number, pctCap: number, allowHundred: boolean) => {
-    ui.fill.style.transform = `scaleX(${ratio})`;
+  const paint = (ratio: number, done: boolean) => {
+    const clamped = Math.max(0, Math.min(1, ratio));
+    ui.fill.style.transform = `scaleX(${clamped.toFixed(4)})`;
 
-    let stageText = STAGES[0][1];
-    for (let k = 0; k < STAGES.length; k++) {
-      if (ratio >= STAGES[k][0]) stageText = STAGES[k][1];
-    }
-    if (stageText !== lastStage) {
-      lastStage = stageText;
-      ui.stage.textContent = stageText;
-    }
-
-    const rRs = Math.max(0, 1.5 * (1 - ratio));
-    const beta = 0.3 + 0.692 * ratio;
-    const gamma = 1 / Math.sqrt(Math.max(1 - beta * beta, 0.01));
-    const tel = `R = ${rRs.toFixed(2)} Rs · γ = ${gamma.toFixed(2)}`;
-    if (tel !== lastTel) {
-      lastTel = tel;
-      ui.telemetry.textContent = tel;
+    if (art) {
+      const phases = reducedMotion ? ([1, 1, 1, 1, 1] as const) : getRuinLayerProgress(clamped);
+      for (let i = 0; i < phases.length; i++) {
+        const val = phases[i].toFixed(3);
+        if (val !== lastPhases[i]) {
+          lastPhases[i] = val;
+          art.style.setProperty(`--p${i + 1}`, val);
+        }
+      }
     }
 
-    const p = allowHundred && ratio >= 0.996 ? 100 : Math.min(Math.round(ratio * 100), pctCap);
+    const p = getStudyLoaderPercent(clamped, done);
+    const nextLabel = getPortalLoaderLabel(clamped, done, href, title);
+    if (nextLabel !== lastLabel) {
+      lastLabel = nextLabel;
+      ui.label.textContent = nextLabel;
+    }
     if (p !== lastPct) {
       lastPct = p;
       ui.pct.textContent = `${p}%`;
@@ -430,70 +404,70 @@ export function startPortalTransition(options: PortalTransitionOptions): void {
     }
   };
 
-  paint(0, 95, false);
+  paint(0, false);
 
-  const arrive = () => {
-    ui.root.dataset.state = 'done';
-    window.setTimeout(() => {
-      try {
-        sessionStorage.setItem('nn-arrive', '1');
-      } catch {
-        /* ignore storage error */
-      }
-      if (onComplete) {
-        ui.root.hidden = true;
-        onComplete(href);
-      } else if (autoNavigate) {
-        location.assign(href);
-      } else {
-        ui.root.hidden = true;
-      }
-    }, 280);
+  const navigateNow = () => {
+    try {
+      sessionStorage.setItem('nn-arrive', '1');
+    } catch {
+      /* ignore storage error */
+    }
+    if (onComplete) {
+      ui.root.hidden = true;
+      onComplete(href);
+    } else if (autoNavigate) {
+      location.assign(href);
+    } else {
+      ui.root.hidden = true;
+    }
   };
 
-  const trigger99Pause = () => {
-    if (holding99) return;
-    holding99 = true;
-    shown = 0.99;
-    paint(0.99, 99, false);
-    ui.status.textContent = 'GEODESIC · READY';
-
-    const minRemain = Math.max(0, minMs - (performance.now() - startedAt));
-    const holdMs = Math.max(pause99Ms, minRemain);
-
-    Promise.all([
-      new Promise<void>((r) => window.setTimeout(r, holdMs)),
-      Promise.resolve()
-        .then(() => onReadyCheck?.())
-        .catch(() => undefined),
-    ]).then(() => {
-      if (finishing) return;
-      finishing = true;
-      shown = 1;
-      paint(1, 100, true);
-      ui.status.textContent = 'GEODESIC · OPEN';
-      window.setTimeout(arrive, 120);
-    });
+  const finishAndNavigate = () => {
+    if (finishing) return;
+    finishing = true;
+    shown = 1;
+    paint(1, true);
+    // 100% 完整落笔后短暂停留一拍，再淡出版画与进度条，留下纯色 var(--bg) 双开底幕与目标页零接缝承接
+    window.setTimeout(() => {
+      ui.root.dataset.state = 'clearing';
+      window.setTimeout(navigateNow, clearingMs);
+    }, settleMs);
   };
 
   let last = performance.now();
   const tick = () => {
     if (finishing) return;
     const now = performance.now();
-    const dt = Math.min((now - last) / 1000, 0.25);
+    const dt = Math.min((now - last) / 1000, 0.2);
     last = now;
 
-    if (!holding99) {
-      const ceiling = assetsSettled ? 0.99 : Math.min(goal, 0.95);
-      shown += (ceiling - shown) * Math.min(dt * (assetsSettled ? 12 : 6), 1);
-      if (!assetsSettled) shown = Math.min(shown, 0.95);
+    const elapsed = now - startedAt;
+    const timeProgress = effectiveMinMs > 0 ? Math.min(elapsed / effectiveMinMs, 1) : 1;
+    const canFinish = assetsSettled && readyCheckResolved && timeProgress >= 1;
 
-      if (assetsSettled && 0.99 - shown < 0.005) {
-        trigger99Pause();
-        return;
-      }
-      paint(shown, assetsSettled ? 99 : 95, false);
+    let ceiling: number;
+    if (canFinish) {
+      ceiling = 1;
+    } else if (assetsSettled) {
+      // 资源已就绪但最小展示时长未满：随时间平滑推演五层废墟勾勒至 95%，避免停顿僵死
+      ceiling = Math.min(0.95, 0.14 + timeProgress * 0.81);
+    } else {
+      const paced = Math.max(0.14, timeProgress * 0.95);
+      ceiling = Math.min(goal, paced, 0.95);
     }
+
+    const speed = canFinish ? 9 : 6;
+    shown += (ceiling - shown) * Math.min(dt * speed, 1);
+    if (!canFinish) {
+      shown = Math.min(shown, 0.95);
+    }
+
+    if (canFinish && 1 - shown < 0.004) {
+      finishAndNavigate();
+      return;
+    }
+
+    paint(shown, canFinish);
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
@@ -504,8 +478,17 @@ export function startPortalTransition(options: PortalTransitionOptions): void {
 
   Promise.race([handle.promise, new Promise<void>((r) => window.setTimeout(r, timeoutMs))]).then(
     () => {
-      goal = 0.99;
+      goal = 0.95;
       assetsSettled = true;
+      if (!readyCheckStarted) {
+        readyCheckStarted = true;
+        Promise.resolve()
+          .then(() => onReadyCheck?.())
+          .catch(() => undefined)
+          .finally(() => {
+            readyCheckResolved = true;
+          });
+      }
     },
   );
 }

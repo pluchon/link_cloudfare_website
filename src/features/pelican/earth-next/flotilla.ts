@@ -1,6 +1,6 @@
 import * as T from 'three';
 import lanes from './lanes.json';
-import { plume, wake } from './trails';
+import { bowWave, plume, wake } from './trails';
 
 // Round control polygons before sampling so that harbour turns have a finite radius.
 function roundTurns(points: T.Vector3[]) {
@@ -40,7 +40,8 @@ export function flotilla(root: T.Object3D, scene: T.Scene) {
     const track = course(lanes[id], air);
     const speed = air ? track.length / 48 : id === 'Ferry' ? 7.4 : 5.2;
     const trail = air ? null : wake(scene, track, id === 'Ferry' ? 22 : 27);
-    const mist = id === 'Cargo' ? null : plume(scene, track, air);
+    const mist = plume(scene, track, air, id === 'Cargo');
+    const breaking = air ? null : bowWave(scene, id === 'Cargo');
     return {
       id,
       o,
@@ -48,6 +49,7 @@ export function flotilla(root: T.Object3D, scene: T.Scene) {
       speed,
       air,
       trail,
+      breaking,
       mist,
       distance: arrival && id === 'Ferry' ? track.length * 0.697 : 0,
     };
@@ -106,7 +108,8 @@ export function flotilla(root: T.Object3D, scene: T.Scene) {
         prop.rotateX(t * 34);
       }
       trail?.(d, t, approach);
-      mist?.(d, t);
+      mist(d, t, o);
+      ship.breaking?.(o, t, approach);
       if (
         follow === id.toLowerCase() ||
         ((follow === 'wake' || follow === 'arrival') && id === 'Ferry')

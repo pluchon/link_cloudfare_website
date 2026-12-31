@@ -98,7 +98,6 @@ export default function TimeDialHost() {
   useEffect(() => {
     const initial = getLocalHour();
     setHour(initial);
-    syncDocumentTheme(initial);
     window.dispatchEvent(new CustomEvent('nn:hour-change', { detail: { hour: initial } }));
 
     const onOpen = (e: Event) => {

@@ -20,13 +20,6 @@ export function resolveHotspotId(
       return 'tv-game';
     }
     if (
-      n.startsWith('Hotspot_Cal_Notice') ||
-      n.startsWith('Hotspot_Calendar_Notice') ||
-      n.startsWith('Face_Calendar')
-    ) {
-      return 'calendar-notice';
-    }
-    if (
       n.startsWith('Hotspot_Gallery_Wall') ||
       n.startsWith('Hotspot_Gallery') ||
       n.startsWith('Art_Gallery_') ||

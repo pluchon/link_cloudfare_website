@@ -24,7 +24,7 @@ export const STAR_NODES: StarNodeSpec[] = [
     name: '基地',
     code: 'OBSERVATION DECK · SGR A*',
     sub: 'BASE',
-    scaleLabel: '0 MPC · 原点',
+    scaleLabel: '原点',
     position: [0, 0, 0],
     color: '#ffc878',
     href: '/',
@@ -39,7 +39,7 @@ export const STAR_NODES: StarNodeSpec[] = [
     name: '标签',
     code: 'SDSS-J1237 · 翡翠棱镜核',
     sub: 'TAGS',
-    scaleLabel: '82 MPC · 环状星系奇点',
+    scaleLabel: '环状星系奇点',
     position: [46, 58, -76],
     color: '#6ee7b7',
     href: '/tags/',
@@ -54,7 +54,7 @@ export const STAR_NODES: StarNodeSpec[] = [
     name: '画廊',
     code: 'NGC-2026G · 玫瑰星云核心',
     sub: 'GALLERY',
-    scaleLabel: '58 MPC · 旋涡星系奇点',
+    scaleLabel: '旋涡星系奇点',
     position: [-68, 40, -40],
     color: '#ff9ec7',
     href: '/gallery/',
@@ -69,7 +69,7 @@ export const STAR_NODES: StarNodeSpec[] = [
     name: '关于',
     code: 'NGC-2402 · 暮色星烬档案核',
     sub: 'ABOUT',
-    scaleLabel: '49 MPC · 透镜星系奇点',
+    scaleLabel: '透镜星系奇点',
     position: [-60, -26, 22],
     color: '#ff9d76',
     href: '/about/',
@@ -84,7 +84,7 @@ export const STAR_NODES: StarNodeSpec[] = [
     name: '游戏',
     code: 'M-4321A · 电离棒旋核心',
     sub: 'ARCADE',
-    scaleLabel: '64 MPC · 棒旋星系奇点',
+    scaleLabel: '棒旋星系奇点',
     position: [64, -50, 30],
     color: '#7ce2ff',
     href: '/game/',
@@ -97,11 +97,11 @@ export const STAR_NODES: StarNodeSpec[] = [
 
 export const DOOR_STAR_NODES: StarNodeSpec[] = STAR_NODES;
 
-// 极坐标外环方位角刻度（每 30° 一组，配合外圈天球罗盘刻度）
+// 极坐标外环方位角刻度（每 30° 一组，错落紧贴 90° 主尖针 r=224 与 30° 次尖针 r=212 外端）
 export const AZIMUTH_LABELS = Array.from({ length: 12 }, (_, i) => {
   const deg = i * 30;
   const rad = (deg * Math.PI) / 180;
-  const r = 160;
+  const r = deg % 90 === 0 ? 234 : 221;
   return {
     deg: `${deg}°`,
     position: new THREE.Vector3(Math.cos(rad) * r, 0, Math.sin(rad) * r),

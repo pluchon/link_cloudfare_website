@@ -265,6 +265,40 @@ export function getAtmosphereState(hour: number): AtmosphereState {
   };
 }
 
+export interface ShadowRefreshState {
+  forceShadow: boolean;
+  sunMoved: boolean;
+  elapsedMs: number;
+  throttleMs?: number;
+  lights: ReadonlyArray<{ prevCast: boolean; nextCast: boolean; hasMap: boolean }>;
+}
+
+/**
+ * Decide whether a manual-update shadow pass (`autoUpdate = false`) must run
+ * on the current frame. Any light toggling `castShadow` or lacking a depth map
+ * while casting must bypass the sun-angle throttle immediately so WebGL2 never
+ * binds an unconfigured fallback texture to a `sampler2DShadow[]` uniform.
+ */
+export function evaluateShadowRefresh(state: ShadowRefreshState): {
+  refreshNow: boolean;
+  pending: boolean;
+} {
+  const castStateDirty = state.lights.some(
+    (l) => l.prevCast !== l.nextCast || (l.nextCast && !l.hasMap),
+  );
+  if (state.forceShadow || castStateDirty) {
+    return { refreshNow: true, pending: false };
+  }
+  if (!state.sunMoved) {
+    return { refreshNow: false, pending: false };
+  }
+  const throttle = state.throttleMs ?? 90;
+  if (state.elapsedMs >= throttle) {
+    return { refreshNow: true, pending: false };
+  }
+  return { refreshNow: false, pending: true };
+}
+
 /**
  * Banker's lamp intensity by hour, with optional manual toggle override.
  */

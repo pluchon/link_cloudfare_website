@@ -67,7 +67,7 @@ export const profile = {
   avatar:
     'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/profile_website/profile.webp?v=20261129',
   name: '诺诺',
-  bio: '写 Java 后端和 AI 应用，平时也爱琢磨天文、画画和做点小游戏 ✦',
+  bio: 'AI 全栈开发，平时也爱琢磨天文和做点小游戏 ✦',
   // 第三方链接：href 换成自己的即可。图标源文件 viewBox 各不相同
   // （24 / 512 / 32 / 128），所以渲染时统一用固定盒子 + object-fit 保证一样大。
   // mono 标记纯单色深色图标：它们在深色模式下会隐形，渲染时整体反色
@@ -141,7 +141,7 @@ export const palettes = [
   { key: 'ink', label: '默认', dot: '#c6462f' },
   { key: 'moss', label: '淡雅绿', dot: '#2f6b46' },
   { key: 'wood', label: '木叶棕', dot: '#96551f' },
-  { key: 'mist', label: '远山黛', dot: '#2f4d78' },
+  { key: 'mist', label: '青山蓝', dot: '#2f4d78' },
 ] as const;
 
 export type PaletteKey = (typeof palettes)[number]['key'];
@@ -176,10 +176,6 @@ export const pageBackdrops = {
   about: pageBackdrop('about'),
   tags: pageBackdrop('tags'),
   tagDetail: pageBackdrop('tag-detail'),
-  notice: pageBackdrop(
-    'notice',
-    'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/category_backgrounds/20261102',
-  ),
   game: pageBackdrop(
     'game',
     'https://zlhimage.oss-cn-guangzhou.aliyuncs.com/personal_website_picture/category_backgrounds/20261103',

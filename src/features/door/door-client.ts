@@ -10,14 +10,13 @@ boot?.reach(0.45, 0.66);
 function pick<T extends Element>(selector: string): T {
   return requireElement<T>(document, selector);
 }
+const loaderRoot = pick<HTMLElement>('[data-warp]');
 const loaderUI = {
-  root: pick<HTMLElement>('[data-warp]'),
+  root: loaderRoot,
+  art: loaderRoot.querySelector<SVGSVGElement>('[data-loader-art]'),
   fill: pick<HTMLElement>('[data-warp-fill]'),
   label: pick<HTMLElement>('[data-warp-label]'),
   pct: pick<HTMLElement>('[data-warp-pct]'),
-  stage: pick<HTMLElement>('[data-warp-stage]'),
-  telemetry: pick<HTMLElement>('[data-warp-telemetry]'),
-  status: pick<HTMLElement>('[data-warp-status]'),
 };
 const tag = (id: string) => ({
   line: pick<SVGPolylineElement>(`[data-tag-line="${id}"]`),
@@ -56,17 +55,11 @@ if (supportsWebGL2()) {
       scaleTrack: pick<HTMLElement>('[data-starmap-track]'),
       scaleThumb: pick<HTMLElement>('[data-starmap-thumb]'),
       scalePill: document.querySelector<HTMLElement>('[data-starmap-pill]') ?? undefined,
-      barCode: pick<HTMLElement>('[data-star-bar-code]'),
       barTitle: pick<HTMLElement>('[data-star-bar-title]'),
-      barMeta: pick<HTMLElement>('[data-star-bar-meta]'),
+      barTitleSvg: pick<SVGSVGElement>('[data-star-bar-svg]'),
     },
     loader: loaderUI,
     hud: {
-      distance: pick<HTMLElement>('[data-distance]'),
-      heading: pick<HTMLElement>('[data-heading]'),
-      view: pick<HTMLElement>('[data-view]'),
-      headingTape: pick<HTMLElement>('[data-heading-tape]'),
-      pitchTape: pick<HTMLElement>('[data-pitch-tape]'),
       guide: pick<HTMLElement>('[data-guide]'),
     },
     onProgress: (floor, cap) => boot?.reach(floor, cap),
@@ -74,6 +67,11 @@ if (supportsWebGL2()) {
   });
   window.addEventListener('pagehide', (event) => {
     if (!event.persisted) controller.dispose();
+  });
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted && !loaderRoot.hidden) {
+      location.reload();
+    }
   });
 } else {
   document.documentElement.classList.add('flat');

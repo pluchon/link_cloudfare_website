@@ -10,9 +10,19 @@ void main() {
   float d2 = dot(p, p);
   if (d2 > 0.25) discard;
 
+  // 纯圆润各向同性星际尘埃微团（无扁平方向，转动视角绝不显旋转或线条感）
+  if (vFlare < -0.5) {
+    float r2 = d2 * 4.0;
+    float edge = 1.0 - smoothstep(0.18, 1.0, r2);
+    float puff = exp(-r2 * 3.1) * 0.22 + exp(-r2 * 11.5) * 0.1;
+    float a = clamp(puff * edge * vAlpha, 0.0, 0.3);
+    gl_FragColor = vec4(vColor * a, a);
+    return;
+  }
+
   float r = sqrt(d2) * 2.0;
-  float core = exp(-r * r * 38.0) * 1.45;
-  float halo = exp(-r * 6.5) * 0.2;
+  float core = exp(-r * r * 36.0) * 1.48;
+  float halo = exp(-r * 6.0) * 0.24;
   float shape = (core + halo) * (1.0 - smoothstep(0.65, 1.0, r));
 
   if (vFlare > 0.5) {

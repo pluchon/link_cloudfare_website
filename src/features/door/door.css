@@ -29,107 +29,60 @@
 
 .copy {
   position: fixed;
-  left: clamp(1.5rem, 6vw, 6rem);
-  top: clamp(4rem, 12vh, 8rem);
+  left: clamp(1.5rem, 6vw, 5.6rem);
+  top: clamp(3.6rem, 11vh, 7.2rem);
+  width: fit-content;
+  max-width: min(36rem, calc(100vw - 19rem));
   pointer-events: none;
 }
 
-/* 右上角实时微缩星图窗：独立深空黑底展示斯隆长城空间（不带蓝卡片底纹，也不透出背景眩光） */
+/* 右上角无框悬浮斯隆长城星盘视窗：去除黑底硬框与角标，星云与黄金星盘直接浮于深空且四边不截断 */
 .starmap-mini {
+  --mini-scale: 1;
+  --mini-alpha: 1;
   position: fixed;
-  right: 2.55rem;
-  top: 2.15rem;
+  right: 1.65rem;
+  top: 0.95rem;
   z-index: 3;
-  width: 10.6rem;
-  padding: 0.42rem 0.5rem;
+  width: 15.6rem;
+  padding: 0.15rem 0.25rem 0.3rem;
   display: flex;
   flex-direction: column;
-  gap: 0.36rem;
+  gap: 0.1rem;
   color: var(--door-ink);
-  text-align: left;
+  text-align: center;
   font-family: inherit;
-  border: 1px solid rgba(143, 212, 255, 0.24);
-  background: rgba(2, 3, 9, 0.94);
+  border: 0;
+  background: radial-gradient(
+    closest-side at 50% 48%,
+    rgba(2, 4, 12, 0.56) 0%,
+    rgba(2, 4, 12, 0.22) 56%,
+    rgba(2, 3, 8, 0) 98%
+  );
+  transform-origin: top right;
+  transform: scale(var(--mini-scale));
   cursor: pointer;
   transition:
     width var(--door-dur) cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform var(--door-dur) cubic-bezier(0.2, 0.8, 0.2, 1),
     opacity var(--door-dur),
-    border-color var(--door-dur);
+    filter var(--door-dur);
 }
 
 .starmap-mini:hover,
 .starmap-mini:focus-visible {
-  border-color: rgba(143, 212, 255, 0.65);
+  filter: drop-shadow(0 0 18px rgba(143, 212, 255, 0.22));
   outline: none;
-}
-
-.starmap-mini__corner {
-  position: absolute;
-  width: 0.45rem;
-  height: 0.45rem;
-  border: 0 solid rgba(143, 212, 255, 0.8);
-  pointer-events: none;
-}
-
-.starmap-mini__corner--tl {
-  left: -1px;
-  top: -1px;
-  border-left-width: 1px;
-  border-top-width: 1px;
-}
-.starmap-mini__corner--tr {
-  right: -1px;
-  top: -1px;
-  border-right-width: 1px;
-  border-top-width: 1px;
-}
-.starmap-mini__corner--bl {
-  left: -1px;
-  bottom: -1px;
-  border-left-width: 1px;
-  border-bottom-width: 1px;
-}
-.starmap-mini__corner--br {
-  right: -1px;
-  bottom: -1px;
-  border-right-width: 1px;
-  border-bottom-width: 1px;
-}
-
-.starmap-mini__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  font-family: var(--door-din);
-  font-size: 0.54rem;
-  letter-spacing: 0.2em;
-  color: rgba(143, 212, 255, 0.78);
-}
-
-.starmap-mini__code {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-
-.starmap-mini__dot {
-  width: 4px;
-  height: 4px;
-  background: #8fd4ff;
-}
-
-.starmap-mini__arrow {
-  font-family: var(--door-mono);
-  color: rgba(143, 212, 255, 0.75);
 }
 
 .starmap-mini__canvas {
   width: 100%;
-  height: 4.1rem;
+  height: 7.4rem;
   display: block;
   border: 0;
   background: transparent;
+  -webkit-mask-image: radial-gradient(ellipse 94% 92% at 50% 52%, #000 72%, transparent 100%);
+  mask-image: radial-gradient(ellipse 94% 92% at 50% 52%, #000 72%, transparent 100%);
   transition: height var(--door-dur);
 }
 
@@ -138,24 +91,37 @@
   display: none;
   align-items: center;
   justify-content: center;
-  gap: 0.45rem;
+  gap: 0.5rem;
   width: 100%;
-  padding-top: 0.34rem;
-  margin-top: 0.04rem;
-  border-top: 1px solid rgba(143, 212, 255, 0.2);
+  padding-top: 0.12rem;
   font-family: var(--door-serif);
   font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.18em;
+  font-weight: 400;
+  letter-spacing: 0.24em;
+  white-space: nowrap;
   text-align: center;
-  color: rgba(242, 239, 248, 0.9);
-  transition:
-    color var(--door-dur),
-    border-color var(--door-dur);
+  color: rgba(238, 236, 246, 0.82);
+  text-shadow: 0 1px 10px rgba(2, 4, 12, 0.9);
+  transition: color var(--door-dur);
 }
 
 .starmap-mini__enter-line {
   display: flex;
+}
+
+.starmap-mini__enter-text {
+  display: inline-block;
+  margin-right: -0.24em;
+}
+
+.starmap-mini__enter-arrow {
+  flex: none;
+  font-family: var(--door-mono);
+  letter-spacing: 0;
+  color: rgba(162, 214, 255, 0.82);
+  transition:
+    transform var(--door-dur) cubic-bezier(0.2, 0.8, 0.2, 1),
+    color var(--door-dur);
 }
 
 .starmap-mini__enter-line::before,
@@ -163,68 +129,130 @@
 .starmap-mini__back-line::before,
 .starmap-mini__back-line::after {
   content: "";
-  flex: 1;
-  max-width: 1.1rem;
+  width: 1.35rem;
   height: 1px;
-  background: rgba(143, 212, 255, 0.35);
-  transition: background-color var(--door-dur);
+  transition:
+    width var(--door-dur) cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity var(--door-dur);
+}
+
+.starmap-mini__enter-line::before,
+.starmap-mini__back-line::before {
+  background: linear-gradient(to right, transparent, rgba(162, 214, 255, 0.58));
+}
+
+.starmap-mini__enter-line::after,
+.starmap-mini__back-line::after {
+  background: linear-gradient(to left, transparent, rgba(162, 214, 255, 0.58));
 }
 
 .starmap-mini:hover .starmap-mini__enter-line,
 .starmap-mini:focus-visible .starmap-mini__enter-line {
-  color: #8fd4ff;
-  border-color: rgba(143, 212, 255, 0.45);
+  color: #f6dcb2;
+}
+
+.starmap-mini:hover .starmap-mini__enter-arrow,
+.starmap-mini:focus-visible .starmap-mini__enter-arrow {
+  color: #f6dcb2;
+  transform: translateX(3px);
 }
 
 .starmap-mini:hover .starmap-mini__enter-line::before,
 .starmap-mini:hover .starmap-mini__enter-line::after,
 .starmap-mini:focus-visible .starmap-mini__enter-line::before,
 .starmap-mini:focus-visible .starmap-mini__enter-line::after {
-  background: rgba(143, 212, 255, 0.8);
+  width: 2.2rem;
 }
 
-/* 脱离甲板自由巡航时，右上角星图预览窗舒展放大 */
+/* 脱离甲板自由巡航时，右上角无框星盘视窗舒展放大，并随连续尺度实时向右上角等比例收拢淡出 */
+.starmap-mini[data-mode="free"] {
+  opacity: var(--mini-alpha);
+  transition:
+    width var(--door-dur) cubic-bezier(0.2, 0.8, 0.2, 1),
+    filter var(--door-dur);
+}
+
 .starmap-mini[data-mode="free"],
-.starmap-mini[data-mode="leaving"] {
-  width: min(21rem, 27vw);
-  padding: 0.5rem 0.6rem;
+.starmap-mini[data-mode="leaving"],
+.starmap-mini[data-mode="starmap"] {
+  width: min(22.5rem, 29vw);
+  padding: 0.2rem 0.35rem 0.35rem;
 }
 
 .starmap-mini[data-mode="free"] .starmap-mini__canvas,
-.starmap-mini[data-mode="leaving"] .starmap-mini__canvas {
-  height: 8.2rem;
+.starmap-mini[data-mode="leaving"] .starmap-mini__canvas,
+.starmap-mini[data-mode="starmap"] .starmap-mini__canvas {
+  height: 10.6rem;
 }
 
-/* 在画廊/游戏星系黑洞核内：透明融于深空，只保留星图与位置标注，下方居中衬线体「← 返回斯隆长城」 */
+.starmap-mini[data-mode="free"] .starmap-mini__enter-line,
+.starmap-mini[data-mode="leaving"] .starmap-mini__enter-line,
+.starmap-mini[data-mode="starmap"] .starmap-mini__enter-line {
+  font-size: 0.74rem;
+  letter-spacing: 0.28em;
+}
+
+.starmap-mini[data-mode="free"] .starmap-mini__enter-text,
+.starmap-mini[data-mode="leaving"] .starmap-mini__enter-text,
+.starmap-mini[data-mode="starmap"] .starmap-mini__enter-text {
+  margin-right: -0.28em;
+}
+
+/* 在外围星系黑洞核内：无框轻盈悬浮，定位当前所在星系，并同基地一样随尺度拉远向右上角实时收拢淡出 */
 .starmap-mini[data-mode="galaxy"] {
-  width: 13.4rem;
-  padding: 0.45rem 0.55rem 0.48rem;
+  width: 15.6rem;
+  padding: 0.15rem 0.25rem 0.3rem;
+  opacity: var(--mini-alpha);
+  transition:
+    width var(--door-dur) cubic-bezier(0.2, 0.8, 0.2, 1),
+    filter var(--door-dur);
 }
 
-.starmap-mini[data-mode="galaxy"] .starmap-mini__head,
 .starmap-mini[data-mode="galaxy"] .starmap-mini__enter-line {
   display: none;
 }
 
 .starmap-mini[data-mode="galaxy"] .starmap-mini__canvas {
-  height: 4.9rem;
+  height: 7.4rem;
 }
 
 .starmap-mini[data-mode="galaxy"] .starmap-mini__back-line {
   display: flex;
 }
 
+/* 甲板直接点击进入斯隆长城：原地保持紧凑尺寸向右上角等比例缩小，不先膨胀 */
+.starmap-mini[data-mode="free"][data-compact="1"],
+.starmap-mini[data-mode="leaving"][data-compact="1"] {
+  width: 15.6rem;
+  padding: 0.15rem 0.25rem 0.3rem;
+}
+
+.starmap-mini[data-mode="free"][data-compact="1"] .starmap-mini__canvas,
+.starmap-mini[data-mode="leaving"][data-compact="1"] .starmap-mini__canvas {
+  height: 7.4rem;
+}
+
+.starmap-mini[data-mode="free"][data-compact="1"] .starmap-mini__enter-line,
+.starmap-mini[data-mode="leaving"][data-compact="1"] .starmap-mini__enter-line {
+  font-size: 0.7rem;
+  letter-spacing: 0.24em;
+}
+
+.starmap-mini[data-mode="free"][data-compact="1"] .starmap-mini__enter-text,
+.starmap-mini[data-mode="leaving"][data-compact="1"] .starmap-mini__enter-text {
+  margin-right: -0.24em;
+}
+
 .starmap-mini[data-mode="galaxy"]:hover .starmap-mini__back-line,
 .starmap-mini[data-mode="galaxy"]:focus-visible .starmap-mini__back-line {
-  color: #8fd4ff;
-  border-color: rgba(143, 212, 255, 0.45);
+  color: #f6dcb2;
 }
 
 .starmap-mini[data-mode="galaxy"]:hover .starmap-mini__back-line::before,
 .starmap-mini[data-mode="galaxy"]:hover .starmap-mini__back-line::after,
 .starmap-mini[data-mode="galaxy"]:focus-visible .starmap-mini__back-line::before,
 .starmap-mini[data-mode="galaxy"]:focus-visible .starmap-mini__back-line::after {
-  background: rgba(143, 212, 255, 0.8);
+  width: 2.2rem;
 }
 
 /* 斯隆长城主星图视图右上角留空；其余过渡/停靠/跃迁/书房状态收起微缩窗 */
@@ -386,19 +414,16 @@
   background: #8fd4ff;
 }
 
-/* 左上角无框位置铭牌：展示当前所处星域/黑洞位置（斯隆长城 / 诺诺的画廊 / 游戏大厅） */
+/* 左上角星蚀碑铭位置标题（斯隆长城 / 星系奇点通用，等宽星蚀横线，无副标题小字） */
 .starmap-plaque {
   position: fixed;
-  left: clamp(1.5rem, 6vw, 4.5rem);
-  top: clamp(3.8rem, 9vh, 5.6rem);
+  left: clamp(1.5rem, 6vw, 4.8rem);
+  top: clamp(2.8rem, 7.5vh, 4.6rem);
+  width: fit-content;
+  max-width: calc(100vw - 4rem);
   pointer-events: none;
   opacity: 0;
   transition: opacity var(--door-dur);
-}
-
-.starmap-plaque :where(p) {
-  margin: 0;
-  white-space: nowrap;
 }
 
 .starmap-layer[data-mode="starmap"] .starmap-plaque,
@@ -406,142 +431,73 @@
   opacity: 1;
 }
 
-.starmap-plaque__eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-  font-family: var(--door-din);
-  font-size: 0.64rem;
-  letter-spacing: 0.36em;
-  color: rgba(143, 212, 255, 0.85);
-}
-
-.starmap-plaque__eyebrow i {
-  width: 3rem;
-  height: 1px;
-  background: linear-gradient(to right, rgba(143, 212, 255, 0.65), transparent);
-}
-
-.starmap-plaque__title {
-  margin: 0.7rem 0 0;
-  font-family: var(--door-serif);
-  font-size: clamp(1.45rem, 2.8vw, 2.5rem);
-  font-weight: 600;
-  letter-spacing: 0.22em;
-  line-height: 1.25;
-  background: linear-gradient(180deg, #f6f3fb 15%, #d9dcef 55%, #e8c894 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-.starmap-plaque__meta {
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-  margin-top: 0.85rem;
-  font-family: var(--door-mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.18em;
-  color: rgba(255, 198, 124, 0.76);
-}
-
-.starmap-plaque__meta i {
-  width: 2.2rem;
-  height: 1px;
-  background: rgba(233, 230, 240, 0.38);
-}
-
-.copy :where(p) {
+.starmap-plaque__title,
+.copy__title {
   margin: 0;
-  white-space: nowrap;
+  line-height: 1;
 }
 
-.copy :where(p) span {
+/* 星蚀碑铭矢量艺术字：ExtraLight 200 雕版骨相 + 深渊下沉影 + 冷银至蚀金纵深切层 */
+.monument-svg {
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.92))
+    drop-shadow(0 0 18px rgba(174, 206, 255, 0.14));
+}
+
+.monument-svg--deck {
+  height: clamp(1.45rem, 2.75vw, 2.55rem);
+  width: auto;
+  max-width: 100%;
+}
+
+.monument-svg--wall {
+  height: clamp(1.75rem, 3.1vw, 2.9rem);
+  width: auto;
+  max-width: 100%;
+}
+
+.monument-svg__shadow {
+  fill: rgba(2, 4, 14, 0.88);
+}
+
+/* 碑铭下方星蚀横光丝：严格跟随上方标题文字总宽 100% 舒展（短金起笔 → 45° 空心星菱 → 通长渐隐冷银光丝） */
+.eclipse-rule {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  margin-top: 0.95rem;
+}
+
+.eclipse-rule i {
+  display: block;
+  height: 1px;
+}
+
+.eclipse-rule i:first-child {
+  flex: 0 0 14%;
+  min-width: 1.4rem;
+  background: linear-gradient(90deg, transparent, rgba(232, 198, 138, 0.78));
+}
+
+.eclipse-rule b {
+  display: block;
+  width: 5px;
+  height: 5px;
+  transform: rotate(45deg);
+  border: 1px solid rgba(238, 206, 152, 0.86);
   flex: none;
 }
 
-/* 眉题：英文 · 一段细线 · 中文编号 */
-.copy__eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 0.9rem;
-  font-family: var(--door-din);
-  font-size: 0.68rem;
-  letter-spacing: 0.42em;
-  color: rgba(143, 212, 255, 0.85);
-}
-
-.copy__eyebrow i {
-  width: 3.5rem;
-  height: 1px;
-  background: linear-gradient(to right, rgba(143, 212, 255, 0.7), rgba(143, 212, 255, 0.1));
-}
-
-.copy__eyebrow span:where(:last-child) {
-  letter-spacing: 0.3em;
-  color: rgba(233, 230, 240, 0.6);
-}
-
-/* 标题：冷白到淡金的渐变字，一层很淡的辉光；就绪揭开时即完全清晰到位 */
-.copy__title {
-  margin: 1.1rem 0 0;
-  white-space: nowrap;
-  font-family: var(--door-serif);
-  font-size: clamp(1.35rem, 3.3vw, 3.1rem);
-  font-weight: 600;
-  letter-spacing: 0.2em;
-  line-height: 1.25;
-  filter: drop-shadow(0 0 18px rgba(255, 214, 170, 0.18));
-}
-
-.copy__title span {
-  display: inline-block;
-  background: linear-gradient(180deg, #f6f3fb 15%, #d9dcef 55%, #e8c894 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-/* 分割线里的标语：长线 · 字 · 短线 */
-.copy__rule {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  margin-top: 1.2rem;
-  font-size: clamp(0.82rem, 1.05vw, 0.98rem);
-  letter-spacing: 0.4em;
-  color: rgba(233, 230, 240, 0.82);
-}
-
-.copy__rule i {
-  height: 1px;
-  background: rgba(233, 230, 240, 0.45);
-}
-
-.copy__rule i:first-child {
-  width: 2.8rem;
-}
-
-.copy__rule i:last-child {
-  width: 5rem;
-  background: linear-gradient(to right, rgba(233, 230, 240, 0.45), transparent);
-}
-
-.copy__en {
-  margin-top: 1.4rem;
-  font-family: var(--door-din);
-  font-size: 0.62rem;
-  letter-spacing: 0.5em;
-  color: rgba(233, 230, 240, 0.5);
-}
-
-.copy__coord {
-  margin-top: 0.5rem;
-  font-family: var(--door-mono);
-  font-size: 0.6rem;
-  letter-spacing: 0.16em;
-  color: rgba(255, 196, 120, 0.6);
+.eclipse-rule i:last-child {
+  flex: 1;
+  background: linear-gradient(
+    90deg,
+    rgba(214, 226, 248, 0.62) 0%,
+    rgba(168, 212, 255, 0.28) 68%,
+    transparent 100%
+  );
 }
 
 /* 引线 */
@@ -615,246 +571,24 @@
   outline: none;
 }
 
-/* 开场加载画面「校准星图」：构建期静态深空星野 + 天体测量网格 + 双弧黑洞校准仪 */
+/* 开场加载画面「古典黄金星穹 · 日蚀黑洞星图」：五层铜版星图随真实进度逐笔勾勒 + 底部极简发丝线进度舞台 */
 .boot {
+  --atlas-gold: #dfc088;
+  --atlas-gold-bright: #f4d8a0;
+  --atlas-silver: #bfd4ec;
+  --atlas-cool: #7e9ec9;
+  --atlas-muted: #586f94;
+  --atlas-dust: rgba(126, 158, 201, 0.048);
   position: fixed;
   inset: 0;
   z-index: 2147483600;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.68rem;
-  /* 与真场景色调呼应的银道星云微光（静态渐变，零 GPU 额外开销） */
-  background:
-    radial-gradient(62% 52% at 14% 76%, rgba(92, 34, 56, 0.22), transparent 68%),
-    radial-gradient(46% 24% at 50% 48%, rgba(176, 108, 48, 0.14), transparent 72%),
-    radial-gradient(54% 48% at 84% 24%, rgba(34, 78, 128, 0.2), transparent 70%),
-    radial-gradient(ellipse at center, #080d1b 0%, #020308 76%);
-  transition: opacity 700ms ease;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .boot {
-    transition-duration: 120ms;
-  }
-}
-
-.boot__cosmos {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-
-.boot__dec {
-  fill: none;
-  stroke: rgba(143, 212, 255, 0.11);
-  stroke-width: 0.75;
-}
-
-.boot__dec--dash {
-  stroke: rgba(143, 212, 255, 0.08);
-  stroke-dasharray: 3 6;
-}
-
-.boot__ra {
-  stroke: rgba(143, 212, 255, 0.065);
-  stroke-width: 0.65;
-}
-
-.boot__ra--major {
-  stroke: rgba(143, 212, 255, 0.115);
-  stroke-dasharray: 4 7;
-}
-
-.boot__ra-label,
-.boot__dec-label {
-  font-family: var(--door-mono);
-  font-size: 9px;
-  letter-spacing: 0.14em;
-  fill: rgba(143, 212, 255, 0.4);
-}
-
-.boot__ra-label {
-  text-anchor: middle;
-}
-
-.boot__dec-label {
-  fill: rgba(255, 196, 120, 0.42);
-}
-
-.boot__ecliptic {
-  fill: none;
-  stroke: rgba(255, 196, 120, 0.18);
-  stroke-width: 0.85;
-  stroke-dasharray: 8 6;
-}
-
-.boot__ecliptic--ticks {
-  stroke: rgba(255, 196, 120, 0.14);
-  stroke-width: 3.5;
-  stroke-dasharray: 0.8 14;
-}
-
-.boot__const-name {
-  font-family: var(--door-din);
-  font-size: 9.5px;
-  letter-spacing: 0.2em;
-  fill: rgba(143, 212, 255, 0.48);
-}
-
-.boot__const-line {
-  stroke: rgba(143, 212, 255, 0.24);
-  stroke-width: 0.85;
-}
-
-.boot__const-ring {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 0.65;
-  opacity: 0.42;
-}
-
-.boot__const-star {
-  opacity: 0.88;
-}
-
-.boot__const-bayer {
-  font-family: var(--door-serif);
-  font-size: 8.5px;
-  fill: rgba(255, 224, 178, 0.56);
-}
-
-.boot__frame {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  font-family: var(--door-din);
-  font-size: 0.6rem;
-  letter-spacing: 0.32em;
-  color: rgba(233, 230, 240, 0.45);
-}
-
-.boot__corner {
-  position: absolute;
-  width: 1.4rem;
-  height: 1.4rem;
-  border: 0 solid rgba(233, 230, 240, 0.4);
-}
-
-.boot__corner--tl {
-  left: 1.25rem;
-  top: 1.25rem;
-  border-left-width: 1px;
-  border-top-width: 1px;
-}
-.boot__corner--tr {
-  right: 1.25rem;
-  top: 1.25rem;
-  border-right-width: 1px;
-  border-top-width: 1px;
-}
-.boot__corner--bl {
-  left: 1.25rem;
-  bottom: 1.25rem;
-  border-left-width: 1px;
-  border-bottom-width: 1px;
-}
-.boot__corner--br {
-  right: 1.25rem;
-  bottom: 1.25rem;
-  border-right-width: 1px;
-  border-bottom-width: 1px;
-}
-
-/* 刻度带：长短刻度交替，两头渐隐 */
-.boot__tape {
-  position: absolute;
-  background-repeat: repeat;
-}
-
-.boot__tape--top {
-  left: 50%;
-  top: 1.25rem;
-  width: min(28rem, 60vw);
-  height: 0.7rem;
-  transform: translateX(-50%);
-  background-image:
-    linear-gradient(to right, rgba(233, 230, 240, 0.4) 1px, transparent 1px),
-    linear-gradient(to right, rgba(233, 230, 240, 0.18) 1px, transparent 1px);
-  background-size:
-    40px 100%,
-    8px 45%;
-  background-repeat: repeat-x;
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 20%, #000 80%, transparent);
-  mask-image: linear-gradient(to right, transparent, #000 20%, #000 80%, transparent);
-}
-
-.boot__tape--left {
-  left: 1.25rem;
-  top: 50%;
-  width: 0.7rem;
-  height: min(20rem, 40vh);
-  transform: translateY(-50%);
-  background-image:
-    linear-gradient(to bottom, rgba(233, 230, 240, 0.4) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(233, 230, 240, 0.18) 1px, transparent 1px);
-  background-size:
-    100% 40px,
-    45% 8px;
-  background-repeat: repeat-y;
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 25%, #000 75%, transparent);
-  mask-image: linear-gradient(to bottom, transparent, #000 25%, #000 75%, transparent);
-}
-
-.boot__tag {
-  position: absolute;
-  white-space: nowrap;
-}
-
-.boot__tag--tl {
-  left: 3.25rem;
-  top: 1.45rem;
-  color: rgba(143, 212, 255, 0.7);
-}
-.boot__tag--tr {
-  right: 3.25rem;
-  top: 1.45rem;
-}
-.boot__tag--bl {
-  left: 3.25rem;
-  bottom: 1.4rem;
-  font-family: var(--door-mono);
-  letter-spacing: 0.12em;
-  color: rgba(255, 196, 120, 0.55);
-}
-.boot__tag--br {
-  right: 3.25rem;
-  bottom: 1.4rem;
-  color: rgba(143, 212, 255, 0.65);
-}
-
-@media (max-width: 40rem) {
-  .boot__tape--top,
-  .boot__tape--left,
-  .boot__tag--bl,
-  .boot__const-name,
-  .boot__const-bayer,
-  .boot__dec-label,
-  .boot__ra-label {
-    display: none;
-  }
-
-  .boot__tag--tl {
-    left: 2.65rem;
-  }
-  .boot__tag--tr,
-  .boot__tag--br {
-    right: 2.65rem;
-  }
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #04060c;
+  color: #e9e6f0;
+  user-select: none;
+  transition: opacity 600ms ease;
 }
 
 .boot[data-state="done"] {
@@ -862,320 +596,358 @@
   pointer-events: none;
 }
 
-.boot p {
-  position: relative;
-  z-index: 1;
-  margin: 0;
-}
-
-.boot__chart {
-  position: relative;
-  z-index: 1;
-  width: min(30rem, 90vw);
-  height: auto;
-  overflow: visible;
-}
-
-.boot__cross {
-  fill: none;
-  stroke: rgba(143, 212, 255, 0.22);
-  stroke-width: 0.75;
-}
-
-.boot__ring {
-  fill: none;
-  stroke: rgba(143, 212, 255, 0.16);
-  stroke-width: 0.75;
-}
-
-.boot__lines {
-  fill: none;
-  stroke: rgba(143, 212, 255, 0.42);
-  stroke-width: 0.9;
-  stroke-dasharray: 3 4;
-}
-
-.boot__sightline {
-  stroke: var(--probe-tint);
-  stroke-width: 0.65;
-  opacity: 0.16;
-  transition: opacity 320ms ease;
-}
-
-.boot__node-ring {
-  fill: none;
-  stroke: var(--probe-tint);
-  stroke-width: 0.75;
-  opacity: 0.24;
-  transition: opacity 320ms ease;
-}
-
-.boot__star {
-  fill: var(--probe-tint);
-  opacity: 0.34;
-  transition:
-    opacity 320ms ease,
-    filter 320ms ease;
-}
-
-.boot__node-code {
-  font-family: var(--door-mono);
-  font-size: 7.5px;
-  letter-spacing: 0.14em;
-  fill: rgba(233, 230, 240, 0.42);
-  transition: fill 320ms ease;
-}
-
-.boot__orbit-node.on .boot__sightline {
-  opacity: 0.56;
-}
-
-.boot__orbit-node.on .boot__node-ring {
-  opacity: 0.9;
-}
-
-.boot__orbit-node.on .boot__star {
-  opacity: 1;
-  filter: drop-shadow(0 0 4px var(--probe-tint));
-}
-
-.boot__orbit-node.on .boot__node-code {
-  fill: var(--probe-tint);
-}
-
-.boot__dial {
-  fill: none;
-  stroke: rgba(233, 230, 240, 0.16);
-  stroke-width: 0.9;
-}
-
-/* 60 格主刻度（r=60 -> 周长 376.99 / 60 = 6.283） */
-.boot__ticks {
-  fill: none;
-  stroke: rgba(233, 230, 240, 0.34);
-  stroke-width: 4;
-  stroke-dasharray: 0.75 5.533;
-}
-
-.boot__arc {
-  fill: none;
-  stroke: #ffc27a;
-  stroke-width: 1.65;
-  stroke-linecap: round;
-  filter: drop-shadow(0 0 3px rgba(255, 194, 122, 0.85));
-}
-
-.boot__glow {
-  fill: none;
-  stroke: rgba(255, 214, 160, 0.34);
-  stroke-width: 5;
-  filter: blur(4px);
-}
-
-.boot__horizon {
-  fill: #000;
-  stroke: rgba(255, 228, 190, 0.88);
-  stroke-width: 1;
-}
-
-.boot__label {
-  font-size: 0.86rem;
-  letter-spacing: 0.32em;
-  color: rgba(233, 230, 240, 0.88);
-}
-
-.boot__label span {
-  font-family: var(--door-mono);
-  letter-spacing: 0.12em;
-  color: #ffc27a;
-}
-
-.boot__sub {
-  font-family: var(--door-din);
-  font-size: 0.6rem;
-  letter-spacing: 0.5em;
-  color: rgba(143, 212, 255, 0.62);
-}
-
-.boot__stage {
-  font-family: var(--door-mono);
-  font-size: 0.64rem;
-  letter-spacing: 0.16em;
-  color: rgba(255, 206, 138, 0.72);
-}
-
-/* 穿过视界后的跃迁画面：静态深空繁星 + 居中 1px 水平精密导轨，到达 100% 后淡出面板保留底图无缝跳页 */
-.warp {
-  position: fixed;
-  inset: 0;
-  z-index: 2147483645;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  transition: opacity var(--door-dur);
-}
-
-.warp[hidden] {
+.boot[hidden] {
   display: none;
 }
 
-.warp[data-state] {
-  opacity: 1;
-}
-
-.warp__cosmos {
-  position: fixed;
+.boot__atlas {
+  --p1: 0;
+  --p2: 0;
+  --p3: 0;
+  --p4: 0;
+  --p5: 0;
+  position: absolute;
   inset: 0;
-  z-index: 2;
   width: 100%;
   height: 100%;
+  z-index: 1;
   pointer-events: none;
-  transition: opacity var(--door-dur);
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.warp__frame {
-  position: fixed;
-  inset: 0;
-  z-index: 3;
-  pointer-events: none;
-  font-family: var(--door-din);
-  font-size: 0.6rem;
-  letter-spacing: 0.32em;
-  color: rgba(233, 230, 240, 0.45);
-  transition: opacity var(--door-dur);
+.boot__atlas :where(path, line, circle, ellipse) {
+  vector-effect: non-scaling-stroke;
 }
 
-/* 居中三行精密网格排版，使中间 1px 导轨严格对齐视口 50% 垂直中线（与 warp.css 无缝重合） */
-.warp__panel {
+.boot__atlas mask,
+.boot__atlas mask *,
+.boot__atlas clipPath,
+.boot__atlas clipPath * {
+  stroke: none;
+  stroke-dasharray: none;
+  stroke-dashoffset: 0;
+}
+
+/* 五层渐进进度变量映射 */
+.boot__atlas .atlas-l1 {
+  --lp: var(--p1, 0);
+}
+.boot__atlas .atlas-l2 {
+  --lp: var(--p2, 0);
+}
+.boot__atlas .atlas-l3 {
+  --lp: var(--p3, 0);
+}
+.boot__atlas .atlas-l4 {
+  --lp: var(--p4, 0);
+}
+.boot__atlas .atlas-l5 {
+  --lp: var(--p5, 0);
+}
+
+.boot__atlas .atlas-draw {
+  opacity: min(1, calc(var(--lp, 0) * 16));
+}
+
+.boot__atlas .atlas-draw :where(path, line, circle, ellipse) {
+  stroke-dasharray: 1.02 1.04;
+  stroke-dashoffset: calc((1 - var(--lp, 0)) * 1.02);
+}
+
+.boot__atlas .atlas-reveal-h {
+  clip-path: inset(0 calc((1 - var(--lp, 0)) * 50%) 0 calc((1 - var(--lp, 0)) * 50%));
+  opacity: min(1, calc(var(--lp, 0) * 3));
+}
+
+.boot__atlas .atlas-reveal-fade {
+  opacity: var(--lp, 0);
+}
+
+/* 铜版线型与星穹色彩层次 */
+.boot__atlas .atlas-dashed {
+  stroke-dasharray: 5 6;
+}
+
+.boot__atlas .atlas-stipple {
+  stroke-dasharray: 0.7 6.2;
+  stroke-linecap: round;
+}
+
+.boot__atlas .atlas-dust-wash {
+  fill: var(--atlas-dust);
+  stroke: none;
+}
+
+.boot__atlas .atlas-dust-stipple {
+  stroke: var(--atlas-gold);
+  stroke-width: 1.05;
+  opacity: 0.3;
+}
+
+.boot__atlas .atlas-armillary-back {
+  stroke: var(--atlas-cool);
+  stroke-width: 0.72;
+  opacity: min(0.32, calc(var(--lp, 0) * 1.2));
+}
+
+.boot__atlas .atlas-ring-cool {
+  stroke: var(--atlas-cool);
+  stroke-width: 0.92;
+  opacity: min(0.68, calc(var(--lp, 0) * 14));
+}
+
+.boot__atlas .atlas-ring-gold {
+  stroke: var(--atlas-gold);
+  stroke-width: 1.18;
+  opacity: min(0.84, calc(var(--lp, 0) * 14));
+}
+
+.boot__atlas .atlas-rays {
+  stroke: var(--atlas-silver);
+  stroke-width: 0.85;
+  opacity: min(0.7, calc(var(--lp, 0) * 14));
+}
+
+.boot__atlas .atlas-finial {
+  fill: rgba(191, 212, 236, 0.14);
+}
+
+.boot__atlas .atlas-pointer {
+  stroke: var(--atlas-gold-bright);
+  stroke-width: 1.08;
+  opacity: min(0.88, calc(var(--lp, 0) * 14));
+}
+
+.boot__atlas .atlas-const-lines {
+  stroke: var(--atlas-silver);
+  stroke-width: 0.78;
+  opacity: min(0.42, calc(var(--lp, 0) * 12));
+}
+
+.boot__atlas .atlas-const-ring {
+  fill: none;
+  stroke-width: 0.65;
+  opacity: 0.44;
+}
+
+.boot__atlas .atlas-const-dot {
+  opacity: 0.9;
+}
+
+.boot__atlas .atlas-ticks {
+  stroke: var(--atlas-silver);
+  stroke-width: 0.78;
+  opacity: min(0.56, calc(var(--lp, 0) * 12));
+}
+
+/* 中心「日蚀黑洞」：纯黑视界圆 + 引力透镜新月金弧 + 前后双层吸积尘环 */
+.boot__atlas .atlas-horizon-fill {
+  fill: #020307;
+  stroke: none;
+}
+
+.boot__atlas .atlas-lensing-crescent {
+  fill: var(--atlas-gold-bright);
+  stroke: none;
+  opacity: 0.86;
+}
+
+.boot__atlas .atlas-photon-ring {
+  stroke: #f6e6c4;
+  stroke-width: 1.05;
+  opacity: min(0.82, calc(var(--lp, 0) * 14));
+}
+
+.boot__atlas .atlas-acc-back {
+  stroke: var(--atlas-gold);
+  stroke-width: 0.8;
+  stroke-dasharray: 4 5;
+  opacity: 0.42;
+}
+
+.boot__atlas .atlas-acc-front {
+  stroke: var(--atlas-gold-bright);
+  stroke-width: 1.25;
+  opacity: min(0.88, calc(var(--lp, 0) * 14));
+}
+
+.boot__atlas .atlas-acc-dust {
+  stroke: var(--atlas-gold);
+  stroke-width: 0.95;
+  opacity: 0.46;
+}
+
+.boot__atlas .atlas-glints {
+  opacity: min(0.88, calc(var(--lp, 0) * 1.4));
+}
+
+/* 四角 1px 精密发丝线角标（零多余装饰文字与刻度带） */
+.boot__frame {
+  position: absolute;
+  inset: 1.25rem;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.boot__corner {
+  position: absolute;
+  width: 1.4rem;
+  height: 1.4rem;
+  border: 0 solid rgba(223, 192, 136, 0.34);
+}
+
+.boot__corner--tl {
+  left: 0;
+  top: 0;
+  border-left-width: 1px;
+  border-top-width: 1px;
+}
+.boot__corner--tr {
+  right: 0;
+  top: 0;
+  border-right-width: 1px;
+  border-top-width: 1px;
+}
+.boot__corner--bl {
+  left: 0;
+  bottom: 0;
+  border-left-width: 1px;
+  border-bottom-width: 1px;
+}
+.boot__corner--br {
+  right: 0;
+  bottom: 0;
+  border-right-width: 1px;
+  border-bottom-width: 1px;
+}
+
+/* 底部深空极简进度舞台（与书房加载页统一秩序：纯中文叙事阶段 + 百分比 + 1px 精密刻度线） */
+.boot__panel {
   position: relative;
-  z-index: 4;
-  width: min(24rem, 72vw);
+  z-index: 3;
+  align-self: end;
+  margin-bottom: clamp(2.4rem, 7.5vh, 4.4rem);
+  width: min(26rem, 74vw);
   display: grid;
-  grid-template-rows: 1.4rem 1px 1.4rem;
-  align-items: center;
-  gap: 0.7rem;
-  transition: opacity var(--door-dur);
+  grid-template-rows: 1.45rem 1px;
+  row-gap: 0.5rem;
 }
 
-.warp__head,
-.warp__foot {
+.boot__head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 0.85rem;
-  min-width: 0;
+  gap: 0.75rem;
+  height: 1.4rem;
+  line-height: 1.4rem;
 }
 
-.warp__label {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 0.82rem;
+.boot__label {
+  font-family: var(--door-serif);
+  font-size: 0.84rem;
   letter-spacing: 0.16em;
-  color: rgba(233, 230, 240, 0.9);
+  color: rgba(236, 234, 242, 0.9);
+  white-space: nowrap;
 }
 
-.warp__pct {
-  flex: none;
+.boot__pct {
   font-family: var(--door-mono);
-  font-size: 0.8rem;
+  font-size: 0.72rem;
   letter-spacing: 0.1em;
-  color: #8fd4ff;
+  color: var(--atlas-gold-bright);
+  font-variant-numeric: tabular-nums;
 }
 
-.warp__track {
+.boot__track {
   position: relative;
   width: 100%;
   height: 1px;
-  background: rgba(233, 230, 240, 0.18);
+  background: rgba(191, 212, 236, 0.18);
 }
 
-.warp__stop,
-.warp__tick {
+.boot__stop,
+.boot__tick {
   position: absolute;
+  top: 50%;
   width: 1px;
-  pointer-events: none;
+  background: rgba(223, 192, 136, 0.45);
+  transform: translateY(-50%);
 }
 
-.warp__stop {
-  top: -3px;
+.boot__stop {
   height: 7px;
-  background: rgba(233, 230, 240, 0.56);
 }
-
-.warp__stop--l {
+.boot__stop--l {
   left: 0;
 }
-
-.warp__stop--r {
+.boot__stop--r {
   right: 0;
 }
 
-.warp__tick {
-  top: -2px;
+.boot__tick {
   height: 5px;
-  background: rgba(143, 212, 255, 0.36);
+  opacity: 0.72;
 }
-
-.warp__tick--q1 {
+.boot__tick--q1 {
   left: 25%;
 }
-
-.warp__tick--q2 {
+.boot__tick--q2 {
   left: 50%;
 }
-
-.warp__tick--q3 {
+.boot__tick--q3 {
   left: 75%;
 }
 
-.warp__fill {
+.boot__fill {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, rgba(143, 212, 255, 0.94), #ffd9a0);
+  background: var(--atlas-gold-bright);
   transform-origin: left center;
   transform: scaleX(0);
+  will-change: transform;
 }
 
-.warp__sub {
-  flex: none;
-  font-family: var(--door-din);
-  font-size: 0.58rem;
-  letter-spacing: 0.34em;
-  color: rgba(143, 212, 255, 0.62);
-}
-
-.warp__stage {
-  flex: 1;
-  min-width: 0;
-  text-align: right;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: var(--door-mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.1em;
-  color: rgba(255, 206, 138, 0.8);
-}
-
-@media (max-width: 40rem) {
-  .warp__label {
-    font-size: 0.74rem;
-    letter-spacing: 0.08em;
-  }
-
-  .warp__sub {
-    letter-spacing: 0.2em;
+@media (max-aspect-ratio: 4 / 5) {
+  .boot__atlas {
+    inset: auto;
+    top: 44%;
+    left: 50%;
+    width: 220vw;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    transform: translate(-50%, -50%);
   }
 }
 
-.warp[data-state="done"] .warp__cosmos,
-.warp[data-state="done"] .warp__frame,
-.warp[data-state="done"] .warp__panel {
-  opacity: 0;
+@media (max-width: 30rem) {
+  .boot__frame {
+    inset: 0.85rem;
+  }
+
+  .boot__panel {
+    margin-bottom: clamp(2.1rem, 7vh, 3.4rem);
+    width: min(20rem, 82vw);
+  }
+
+  .boot__label {
+    font-size: 0.78rem;
+    letter-spacing: 0.12em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot {
+    transition-duration: 120ms;
+  }
+
+  .boot__atlas {
+    --p1: 1;
+    --p2: 1;
+    --p3: 1;
+    --p4: 1;
+    --p5: 1;
+  }
 }
 
 /* 探测器终端：停靠后从左侧（探测器那边）展开 */
@@ -1467,342 +1239,88 @@
   color: var(--probe-tint);
 }
 
-/* 四周装饰 */
+/* 极简纯净画幅：仅保留底部一条轻若星丝的纯中文操作微提示，把 95% 视界还给宇宙 */
 .hud {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  font-family: var(--door-mono);
-  font-size: 0.7rem;
-  letter-spacing: 0.14em;
 }
 
-.hud__corner {
-  position: absolute;
-  width: 1.4rem;
-  height: 1.4rem;
-  border: 0 solid var(--door-line);
-}
-
-.hud__corner--tl {
-  left: 1.25rem;
-  top: 1.25rem;
-  border-left-width: 1px;
-  border-top-width: 1px;
-}
-
-.hud__corner--tr {
-  right: 1.25rem;
-  top: 1.25rem;
-  border-right-width: 1px;
-  border-top-width: 1px;
-}
-
-.hud__corner--bl {
-  left: 1.25rem;
-  bottom: 1.25rem;
-  border-left-width: 1px;
-  border-bottom-width: 1px;
-}
-
-.hud__corner--br {
-  right: 1.25rem;
-  bottom: 1.25rem;
-  border-right-width: 1px;
-  border-bottom-width: 1px;
-}
-
-/* 方位刻度带：长短刻度交替，背景位置跟着镜头方位滑动 */
-.hud__tape--heading {
-  position: absolute;
-  left: 50%;
-  top: 1.25rem;
-  width: min(28rem, 60vw);
-  height: 0.7rem;
-  transform: translateX(-50%);
-  background-image:
-    linear-gradient(to right, var(--door-line) 1px, transparent 1px),
-    linear-gradient(to right, rgba(233, 230, 240, 0.18) 1px, transparent 1px);
-  background-size:
-    40px 100%,
-    8px 45%;
-  background-repeat: repeat-x;
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 20%, #000 80%, transparent);
-  mask-image: linear-gradient(to right, transparent, #000 20%, #000 80%, transparent);
-}
-
-.hud__caret {
-  position: absolute;
-  left: 50%;
-  top: 2.3rem;
-  width: 0;
-  height: 0.5rem;
-  border-left: 1px solid var(--door-ink);
-}
-
-/* 俯仰刻度：贴着左边 */
-.hud__tape--pitch {
-  position: absolute;
-  left: 1.25rem;
-  top: 50%;
-  width: 0.7rem;
-  height: min(20rem, 40vh);
-  transform: translateY(-50%);
-  background-image:
-    linear-gradient(to bottom, var(--door-line) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(233, 230, 240, 0.18) 1px, transparent 1px);
-  background-size:
-    100% 40px,
-    45% 8px;
-  background-repeat: repeat-y;
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 25%, #000 75%, transparent);
-  mask-image: linear-gradient(to bottom, transparent, #000 25%, #000 75%, transparent);
-}
-
-.hud__read {
-  position: absolute;
-  opacity: 0.6;
-  white-space: nowrap;
-}
-
-.hud__read--tr {
-  left: 3.25rem;
-  top: 1.45rem;
-}
-
-.hud__read--bl {
-  left: 3.25rem;
-  bottom: 1.4rem;
-}
-
-.hud__read--br {
-  right: 3.25rem;
-  bottom: 1.4rem;
-}
-
-/* 操作引导：三块遥测仪表小面板，带角标、通道编号与扫描线底纹，随当前视角状态联动 */
 .guide {
   position: absolute;
   left: 50%;
-  bottom: 1.25rem;
-  width: min(44.5rem, calc(100vw - 4.5rem));
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.65rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  bottom: 1.45rem;
   transform: translateX(-50%);
+  padding: 0.34rem 1.4rem;
+  white-space: nowrap;
+  font-family: var(--door-serif);
+  font-size: 0.72rem;
+  letter-spacing: 0.24em;
+  color: rgba(226, 232, 246, 0.58);
+  text-shadow: 0 1px 12px rgba(2, 4, 12, 0.92);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(3, 6, 16, 0.42) 22%,
+    rgba(3, 6, 16, 0.42) 78%,
+    transparent 100%
+  );
   transition: opacity var(--door-dur);
 }
 
-/* 穿越视界时不留在画面上 */
+.guide::before,
+.guide::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(162, 210, 255, 0.2) 30%,
+    rgba(162, 210, 255, 0.2) 70%,
+    transparent 100%
+  );
+}
+
+.guide::before {
+  top: 0;
+}
+
+.guide::after {
+  bottom: 0;
+}
+
 .guide[data-mode="diving"],
-.guide[data-mode="warping"] {
+.guide[data-mode="warping"],
+.guide[data-mode="docking"],
+.guide[data-mode="docked"],
+.guide[data-mode="starmap"],
+.guide[data-mode="enteringMap"],
+.guide[data-mode="leavingStudyToMap"],
+.guide[data-mode="galaxy"],
+.guide[data-mode="flyingGalaxy"],
+.guide[data-mode="leavingGalaxy"],
+.guide[data-mode="flyingStudyToBh"] {
   opacity: 0;
   pointer-events: none;
 }
 
-.guide__item {
-  position: relative;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-  padding: 0.55rem 0.85rem 0.65rem;
-  border: 1px solid rgba(143, 212, 255, 0.32);
-  background:
-    repeating-linear-gradient(to bottom, rgba(143, 212, 255, 0.032) 0 1px, transparent 1px 3px),
-    rgba(4, 10, 20, 0.72);
-  transition:
-    opacity var(--door-dur),
-    border-color var(--door-dur);
-}
-
-/* 对角精密 L 型角标 */
-.guide__item::before,
-.guide__item::after {
-  content: "";
-  position: absolute;
-  width: 0.45rem;
-  height: 0.45rem;
-  border: 0 solid rgba(143, 212, 255, 0.75);
-  pointer-events: none;
-}
-
-.guide__item::before {
-  left: -1px;
-  top: -1px;
-  border-left-width: 1px;
-  border-top-width: 1px;
-}
-
-.guide__item::after {
-  right: -1px;
-  bottom: -1px;
-  border-right-width: 1px;
-  border-bottom-width: 1px;
-}
-
-/* 甲板模式下尚未离开甲板，第三块「双击飞回甲板」处于半透明待命态；离开甲板或对接后高亮激活 */
-.guide[data-mode="deck"] .guide__item--recall {
-  opacity: 0.52;
-}
-
-/* 操作引导文字随当前模式切换（基地 / 深空星图 / 星系黑洞） */
-.guide__desc--map,
-.guide__desc--galaxy,
-.guide__title--map,
-.guide__title--galaxy {
-  display: none;
-}
-
-.guide[data-mode="starmap"] .guide__desc--base,
-.guide[data-mode="enteringMap"] .guide__desc--base,
-.guide[data-mode="leavingStudyToMap"] .guide__desc--base,
-.guide[data-mode="starmap"] .guide__title--base,
-.guide[data-mode="enteringMap"] .guide__title--base,
-.guide[data-mode="leavingStudyToMap"] .guide__title--base,
-.guide[data-mode="galaxy"] .guide__desc--base,
-.guide[data-mode="flyingGalaxy"] .guide__desc--base,
-.guide[data-mode="flyingStudyToBh"] .guide__desc--base,
-.guide[data-mode="galaxy"] .guide__title--base,
-.guide[data-mode="flyingGalaxy"] .guide__title--base,
-.guide[data-mode="flyingStudyToBh"] .guide__title--base {
-  display: none;
-}
-
-.guide[data-mode="starmap"] .guide__desc--map,
-.guide[data-mode="enteringMap"] .guide__desc--map,
-.guide[data-mode="leavingStudyToMap"] .guide__desc--map,
-.guide[data-mode="starmap"] .guide__title--map,
-.guide[data-mode="enteringMap"] .guide__title--map,
-.guide[data-mode="leavingStudyToMap"] .guide__title--map {
-  display: block;
-}
-
-.guide[data-mode="galaxy"] .guide__desc--galaxy,
-.guide[data-mode="flyingGalaxy"] .guide__desc--galaxy,
-.guide[data-mode="flyingStudyToBh"] .guide__desc--galaxy,
-.guide[data-mode="galaxy"] .guide__title--galaxy,
-.guide[data-mode="flyingGalaxy"] .guide__title--galaxy,
-.guide[data-mode="flyingStudyToBh"] .guide__title--galaxy {
-  display: block;
-}
-
-.guide[data-mode="free"] .guide__item--recall,
-.guide[data-mode="leaving"] .guide__item--recall,
-.guide[data-mode="docked"] .guide__item--recall,
-.guide[data-mode="starmap"] .guide__item--recall,
-.guide[data-mode="galaxy"] .guide__item--recall {
-  border-color: rgba(255, 196, 120, 0.55);
-}
-
-.guide__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding-bottom: 0.35rem;
-  border-bottom: 1px solid rgba(143, 212, 255, 0.16);
-  font-family: var(--door-din);
-  font-size: 0.56rem;
-  letter-spacing: 0.22em;
-  color: rgba(143, 212, 255, 0.72);
-}
-
-.guide__code {
+.guide__line {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  justify-content: center;
+  gap: 0.9rem;
 }
 
-.guide__dot {
-  width: 4px;
-  height: 4px;
-  background: rgba(143, 212, 255, 0.85);
-}
-
-.guide__state {
-  padding: 0.05rem 0.32rem;
-  border: 1px solid rgba(143, 212, 255, 0.28);
-  font-family: var(--door-mono);
-  font-size: 0.52rem;
-  letter-spacing: 0.14em;
-  color: rgba(233, 230, 240, 0.72);
-}
-
-.guide[data-mode="free"] .guide__item--recall .guide__dot,
-.guide[data-mode="leaving"] .guide__item--recall .guide__dot,
-.guide[data-mode="docked"] .guide__item--recall .guide__dot,
-.guide[data-mode="starmap"] .guide__item--recall .guide__dot,
-.guide[data-mode="galaxy"] .guide__item--recall .guide__dot {
-  background: #ffc27a;
-}
-
-.guide[data-mode="free"] .guide__item--recall .guide__state,
-.guide[data-mode="leaving"] .guide__item--recall .guide__state,
-.guide[data-mode="docked"] .guide__item--recall .guide__state,
-.guide[data-mode="starmap"] .guide__item--recall .guide__state,
-.guide[data-mode="galaxy"] .guide__item--recall .guide__state {
-  color: #ffc27a;
-  border-color: rgba(255, 194, 122, 0.45);
-}
-
-.guide__body {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  min-width: 0;
-}
-
-.guide__icon {
+.guide__sep {
+  display: block;
+  width: 3px;
+  height: 3px;
+  transform: rotate(45deg);
+  background: rgba(162, 214, 255, 0.48);
   flex: none;
-  width: 1.5rem;
-  height: 1.5rem;
-  fill: none;
-  stroke: rgba(143, 212, 255, 0.92);
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.guide__text {
-  display: flex;
-  flex-direction: column;
-  gap: 0.16rem;
-  min-width: 0;
-}
-
-.guide__title {
-  font-family: var(--door-serif);
-  font-size: 0.96rem;
-  letter-spacing: 0.08em;
-  white-space: nowrap;
-  color: var(--door-ink);
-}
-
-.guide__desc {
-  font-family: var(--door-serif);
-  font-size: 0.72rem;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: rgba(233, 230, 240, 0.66);
-}
-
-/* 再窄就会撞上左右两个读数，整排抬到读数上面 */
-@media (max-width: 75rem) {
-  .guide {
-    bottom: 3.2rem;
-  }
-}
-
-@media (max-width: 46rem) {
-  .guide__desc-extra {
-    display: none;
-  }
 }
 
 /* 不支持 WebGL2：没有场景，黑洞引线的文字原地变成进入链接 */
@@ -1816,122 +1334,96 @@
 }
 
 @media (max-width: 40rem) {
-  .hud__tape--pitch {
-    display: none;
-  }
-
-  .hud__tape--heading {
-    width: min(13rem, 38vw);
-  }
-
-  .hud__read {
-    font-size: 0.64rem;
-    letter-spacing: 0.1em;
-  }
-
-  .hud__read--tr {
-    left: 2.65rem;
-    top: 1.38rem;
-  }
-
-  .hud__read--bl {
-    left: 2.65rem;
-    bottom: 1.35rem;
-  }
-
-  .hud__read--br {
-    right: 2.65rem;
-    bottom: 1.35rem;
-  }
-
-  /* 手机上三块面板等宽并排，图标在上；终端从底部展开时收起，免得从它下面露出来 */
   .guide {
-    bottom: 3.1rem;
-    width: calc(100vw - 2.5rem);
-    gap: 0.55rem;
+    bottom: 1.15rem;
+    padding: 0.28rem 0.9rem;
+    font-size: 0.64rem;
+    letter-spacing: 0.14em;
   }
 
-  .guide[data-mode="docking"],
-  .guide[data-mode="docked"] {
-    opacity: 0;
-  }
-
-  .guide__head {
-    display: none;
-  }
-
-  .guide__item {
-    padding: 0.6rem 0.4rem 0.65rem;
-  }
-
-  .guide__body {
-    flex-direction: column;
-    gap: 0.38rem;
-    text-align: center;
-  }
-
-  .guide__text {
-    width: 100%;
-    align-items: center;
-  }
-
-  .guide__icon {
-    width: 1.25rem;
-    height: 1.25rem;
-  }
-
-  .guide__title {
-    font-size: 0.8rem;
-    letter-spacing: 0.04em;
-  }
-
-  .guide__desc {
-    width: 100%;
-    font-size: 0.65rem;
-    letter-spacing: 0.02em;
-  }
-
-  .guide__desc-extra {
-    display: none;
+  .guide__line {
+    gap: 0.58rem;
   }
 
   .starmap-mini {
-    right: 1.05rem;
+    right: 0.7rem;
     left: auto;
-    top: 2.15rem;
-    width: 6.9rem;
-    padding: 0.28rem 0.36rem;
-    gap: 0.24rem;
+    top: 0.65rem;
+    width: 11rem;
+    max-width: calc(100vw - 1.4rem);
+    padding: 0.12rem 0.18rem 0.2rem;
+    gap: 0.08rem;
   }
 
   .starmap-mini[data-mode="free"],
-  .starmap-mini[data-mode="leaving"] {
-    width: min(12.5rem, 50vw);
+  .starmap-mini[data-mode="leaving"],
+  .starmap-mini[data-mode="starmap"] {
+    width: min(14.4rem, 60vw);
   }
 
   .starmap-mini[data-mode="galaxy"] {
-    width: 8.4rem;
-    padding: 0.32rem 0.4rem;
+    width: 11rem;
+    padding: 0.12rem 0.18rem 0.2rem;
   }
 
   .starmap-mini__canvas {
-    height: 2.15rem;
+    height: 4.8rem;
   }
 
   .starmap-mini[data-mode="free"] .starmap-mini__canvas,
-  .starmap-mini[data-mode="leaving"] .starmap-mini__canvas {
-    height: 4.2rem;
+  .starmap-mini[data-mode="leaving"] .starmap-mini__canvas,
+  .starmap-mini[data-mode="starmap"] .starmap-mini__canvas {
+    height: 6.4rem;
   }
 
   .starmap-mini[data-mode="galaxy"] .starmap-mini__canvas {
-    height: 3rem;
+    height: 4.8rem;
   }
 
   .starmap-mini__enter-line,
-  .starmap-mini__back-line {
-    font-size: 0.56rem;
-    letter-spacing: 0.1em;
-    padding-top: 0.22rem;
+  .starmap-mini__back-line,
+  .starmap-mini[data-mode="free"] .starmap-mini__enter-line,
+  .starmap-mini[data-mode="leaving"] .starmap-mini__enter-line,
+  .starmap-mini[data-mode="starmap"] .starmap-mini__enter-line {
+    font-size: 0.58rem;
+    letter-spacing: 0.14em;
+    gap: 0.32rem;
+  }
+
+  .starmap-mini__enter-text,
+  .starmap-mini[data-mode="free"] .starmap-mini__enter-text,
+  .starmap-mini[data-mode="leaving"] .starmap-mini__enter-text,
+  .starmap-mini[data-mode="starmap"] .starmap-mini__enter-text {
+    margin-right: -0.14em;
+  }
+
+  .starmap-mini__enter-line::before,
+  .starmap-mini__enter-line::after,
+  .starmap-mini__back-line::before,
+  .starmap-mini__back-line::after {
+    width: 0.75rem;
+  }
+
+  .starmap-mini[data-mode="free"][data-compact="1"],
+  .starmap-mini[data-mode="leaving"][data-compact="1"] {
+    width: 11rem;
+    padding: 0.12rem 0.18rem 0.2rem;
+  }
+
+  .starmap-mini[data-mode="free"][data-compact="1"] .starmap-mini__canvas,
+  .starmap-mini[data-mode="leaving"][data-compact="1"] .starmap-mini__canvas {
+    height: 4.8rem;
+  }
+
+  .starmap-mini[data-mode="free"][data-compact="1"] .starmap-mini__enter-line,
+  .starmap-mini[data-mode="leaving"][data-compact="1"] .starmap-mini__enter-line {
+    font-size: 0.58rem;
+    letter-spacing: 0.14em;
+  }
+
+  .starmap-mini[data-mode="free"][data-compact="1"] .starmap-mini__enter-text,
+  .starmap-mini[data-mode="leaving"][data-compact="1"] .starmap-mini__enter-text {
+    margin-right: -0.14em;
   }
 
   .starmap-scale {
@@ -1945,58 +1437,33 @@
   }
 
   .starmap-plaque {
-    left: 1.2rem;
-    top: 3.6rem;
+    left: 1.25rem;
+    top: 2.1rem;
+    max-width: calc(100vw - 2.5rem);
   }
 
-  .starmap-plaque__eyebrow {
-    font-size: 0.52rem;
-    letter-spacing: 0.2em;
-  }
-
-  .starmap-plaque__title {
-    margin-top: 0.4rem;
-    font-size: 1.24rem;
-    letter-spacing: 0.14em;
-  }
-
-  .starmap-plaque__meta {
-    margin-top: 0.5rem;
-    font-size: 0.52rem;
-    letter-spacing: 0.1em;
+  .monument-svg--wall {
+    height: 1.55rem;
   }
 
   .copy {
-    top: 7.4rem;
-    right: 1.5rem;
+    left: 1.25rem;
+    top: 8.1rem;
+    max-width: calc(100vw - 2.5rem);
   }
 
-  .copy__title {
-    letter-spacing: 0.1em;
+  .monument-svg--deck {
+    width: min(20rem, calc(100vw - 2.5rem));
+    height: auto;
   }
 
-  .copy__eyebrow {
-    gap: 0.6rem;
-    letter-spacing: 0.28em;
+  .eclipse-rule {
+    margin-top: 0.62rem;
+    gap: 0.45rem;
   }
 
-  .copy__eyebrow i,
-  .copy__rule i:first-child {
-    width: 1.5rem;
-  }
-
-  .copy__rule {
-    gap: 0.7rem;
-    letter-spacing: 0.22em;
-  }
-
-  .copy__rule i:last-child {
-    width: 2.5rem;
-  }
-
-  .copy__en,
-  .copy__coord {
-    display: none;
+  .eclipse-rule i:first-child {
+    min-width: 1rem;
   }
 
   /* 手机上终端从底部展开，占满宽度 */

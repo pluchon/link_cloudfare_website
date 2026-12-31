@@ -244,121 +244,129 @@
   }
 
   vec3 sky(vec3 d) {
-    // 按所在星域参数化切换星系盘倾角、星云色温与邻域星系（基地/画廊/游戏/标签/关于共用同一套精简分支，避免着色器编译膨胀）
-    float t0 = 1.0 - step(0.5, uHoleTheme);
-    float t1 = step(0.5, uHoleTheme) * (1.0 - step(1.5, uHoleTheme));
-    float t2 = step(1.5, uHoleTheme) * (1.0 - step(2.5, uHoleTheme));
-    float t3 = step(2.5, uHoleTheme) * (1.0 - step(3.5, uHoleTheme));
-    float t4 = step(3.5, uHoleTheme);
-
     float galacticMask = 1.0 - uCosmosMix * 0.96;
-    vec3 n = normalize(
-      t0 * vec3(0.4197, 0.8994, 0.1199)
-      + t1 * vec3(-0.5784, 0.5983, 0.5544)
-      + t2 * vec3(0.2400, 0.8800, -0.4100)
-      + t3 * vec3(0.3800, 0.8400, 0.3900)
-      + t4 * vec3(-0.4600, 0.7200, -0.5200)
-    );
-    vec3 core = normalize(
-      t0 * vec3(-0.3507, 0.1603, -0.9227)
-      + t1 * vec3(0.6800, 0.2800, 0.6776)
-      + t2 * vec3(0.5200, -0.1400, 0.8426)
-      + t3 * vec3(-0.5600, 0.3200, -0.7640)
-      + t4 * vec3(0.7100, -0.1800, -0.6810)
-    );
+    float galKeep = 1.0 - smoothstep(0.35, 0.92, uCosmosMix);
+    vec3 col = vec3(0.0007, 0.0012, 0.0028);
+    float band = 0.0;
 
-    float lat = dot(d, n);
-    float band = exp(-lat * lat * (t0 * 32.0 + t1 * 24.0 + t2 * 28.0 + t3 * 26.0 + t4 * 25.0));
-    float coreDot = max(dot(d, core), 0.0);
-    float coreGlow = coreDot * coreDot * coreDot * coreDot * coreDot;
+    if (galacticMask > 0.32 || galKeep > 0.005 || uCosmosMix < 0.995) {
+      // 按所在星域参数化切换星系盘倾角、星云色温与邻域星系（斯隆长城全景跳过全段主题权重与归一化，省全屏算力）
+      float t0 = 1.0 - step(0.5, uHoleTheme);
+      float t1 = step(0.5, uHoleTheme) * (1.0 - step(1.5, uHoleTheme));
+      float t2 = step(1.5, uHoleTheme) * (1.0 - step(2.5, uHoleTheme));
+      float t3 = step(2.5, uHoleTheme) * (1.0 - step(3.5, uHoleTheme));
+      float t4 = step(3.5, uHoleTheme);
 
-    vec3 bgBase = t0 * vec3(0.0012, 0.0018, 0.0038)
-      + t1 * vec3(0.0022, 0.0010, 0.0030)
-      + t2 * vec3(0.0008, 0.0022, 0.0044)
-      + t3 * vec3(0.0008, 0.0024, 0.0028)
-      + t4 * vec3(0.0024, 0.0012, 0.0028);
-    vec3 col = mix(bgBase, vec3(0.0007, 0.0012, 0.0028), uCosmosMix);
+      vec3 bgBase = t0 * vec3(0.0012, 0.0018, 0.0038)
+        + t1 * vec3(0.0022, 0.0010, 0.0030)
+        + t2 * vec3(0.0008, 0.0022, 0.0044)
+        + t3 * vec3(0.0008, 0.0024, 0.0028)
+        + t4 * vec3(0.0024, 0.0012, 0.0028);
+      col = mix(bgBase, vec3(0.0007, 0.0012, 0.0028), uCosmosMix);
 
-    if (band > 0.008 && galacticMask > 0.32) {
-      #ifdef STUDY_FAST
-      float clouds = fbm3lo(d * 3.4);
-      #else
-      float clouds = fbm3(d * 3.4);
-      #endif
-      float grain = fbm3lo(d * 15.0 + 3.0);
-      float dust = smoothstep(0.38, 0.66, fbm3lo(d * 6.8 + 9.0)) * exp(-lat * lat * 210.0);
-      float milky = band * (0.14 + 0.86 * clouds * clouds) * (0.45 + 0.55 * grain) * (1.0 - 0.86 * dust) * (0.38 + 1.12 * coreGlow);
-      vec3 bandEdge = t0 * vec3(0.52, 0.64, 0.92) + t1 * vec3(0.66, 0.44, 0.84) + t2 * vec3(0.30, 0.72, 1.0)
-        + t3 * vec3(0.24, 0.84, 0.68) + t4 * vec3(0.58, 0.46, 0.92);
-      vec3 bandCore = t0 * vec3(1.0, 0.82, 0.62) + t1 * vec3(1.0, 0.56, 0.74) + t2 * vec3(0.84, 0.96, 1.0)
-        + t3 * vec3(0.86, 1.0, 0.88) + t4 * vec3(1.0, 0.76, 0.60);
-      col += mix(bandEdge, bandCore, coreGlow) * milky * (t0 * 0.18 + (1.0 - t0) * 0.19) * galacticMask;
+      if (galacticMask > 0.32) {
+        vec3 n = normalize(
+          t0 * vec3(0.4197, 0.8994, 0.1199)
+          + t1 * vec3(-0.5784, 0.5983, 0.5544)
+          + t2 * vec3(0.2400, 0.8800, -0.4100)
+          + t3 * vec3(0.3800, 0.8400, 0.3900)
+          + t4 * vec3(-0.4600, 0.7200, -0.5200)
+        );
+        vec3 core = normalize(
+          t0 * vec3(-0.3507, 0.1603, -0.9227)
+          + t1 * vec3(0.6800, 0.2800, 0.6776)
+          + t2 * vec3(0.5200, -0.1400, 0.8426)
+          + t3 * vec3(-0.5600, 0.3200, -0.7640)
+          + t4 * vec3(0.7100, -0.1800, -0.6810)
+        );
+
+        float lat = dot(d, n);
+        band = exp(-lat * lat * (t0 * 32.0 + t1 * 24.0 + t2 * 28.0 + t3 * 26.0 + t4 * 25.0));
+        float coreDot = max(dot(d, core), 0.0);
+        float coreGlow = coreDot * coreDot * coreDot * coreDot * coreDot;
+
+        if (band > 0.008) {
+          #ifdef STUDY_FAST
+          float clouds = fbm3lo(d * 3.4);
+          #else
+          float clouds = fbm3(d * 3.4);
+          #endif
+          float grain = fbm3lo(d * 15.0 + 3.0);
+          float dust = smoothstep(0.38, 0.66, fbm3lo(d * 6.8 + 9.0)) * exp(-lat * lat * 210.0);
+          float milky = band * (0.14 + 0.86 * clouds * clouds) * (0.45 + 0.55 * grain) * (1.0 - 0.86 * dust) * (0.38 + 1.12 * coreGlow);
+          vec3 bandEdge = t0 * vec3(0.52, 0.64, 0.92) + t1 * vec3(0.66, 0.44, 0.84) + t2 * vec3(0.30, 0.72, 1.0)
+            + t3 * vec3(0.24, 0.84, 0.68) + t4 * vec3(0.58, 0.46, 0.92);
+          vec3 bandCore = t0 * vec3(1.0, 0.82, 0.62) + t1 * vec3(1.0, 0.56, 0.74) + t2 * vec3(0.84, 0.96, 1.0)
+            + t3 * vec3(0.86, 1.0, 0.88) + t4 * vec3(1.0, 0.76, 0.60);
+          col += mix(bandEdge, bandCore, coreGlow) * milky * (t0 * 0.18 + (1.0 - t0) * 0.19) * galacticMask;
+        }
+
+        #ifndef STUDY_FAST
+        vec3 nebD1 = normalize(
+          t0 * vec3(-0.7035, 0.3518, -0.6172)
+          + t1 * vec3(0.58, 0.36, 0.73)
+          + t2 * vec3(0.44, 0.28, 0.85)
+          + t3 * vec3(-0.48, 0.42, 0.77)
+          + t4 * vec3(0.62, -0.32, -0.71)
+        );
+        vec3 nebA1 = t0 * vec3(0.95, 0.25, 0.35) + t1 * vec3(0.96, 0.36, 0.64) + t2 * vec3(0.20, 0.82, 1.0)
+          + t3 * vec3(0.20, 0.92, 0.64) + t4 * vec3(1.0, 0.48, 0.32);
+        vec3 nebB1 = t0 * vec3(0.30, 0.75, 0.90) + t1 * vec3(0.62, 0.48, 0.95) + t2 * vec3(0.98, 0.66, 0.28)
+          + t3 * vec3(0.46, 0.84, 1.0) + t4 * vec3(0.56, 0.52, 0.96);
+
+        vec3 nebD2 = normalize(
+          t0 * vec3(0.7412, -0.1977, -0.6424)
+          + t1 * vec3(-0.72, 0.18, -0.67)
+          + t2 * vec3(-0.68, -0.22, 0.70)
+          + t3 * vec3(0.70, -0.26, -0.66)
+          + t4 * vec3(-0.64, 0.30, 0.71)
+        );
+        vec3 nebA2 = t0 * vec3(0.25, 0.55, 0.95) + t1 * vec3(0.88, 0.54, 0.38) + t2 * vec3(0.32, 0.56, 1.0)
+          + t3 * vec3(0.92, 0.84, 0.42) + t4 * vec3(0.76, 0.44, 0.94);
+        vec3 nebB2 = t0 * vec3(0.95, 0.50, 0.30) + t1 * vec3(0.82, 0.35, 0.78) + t2 * vec3(0.38, 0.94, 0.88)
+          + t3 * vec3(0.24, 0.76, 0.72) + t4 * vec3(0.96, 0.62, 0.44);
+
+        vec3 nebD3 = normalize(
+          t0 * vec3(0.0995, 0.5970, 0.7960)
+          + t1 * vec3(-0.22, -0.64, 0.73)
+          + t2 * vec3(0.18, -0.58, -0.79)
+          + t3 * vec3(-0.34, 0.58, -0.74)
+          + t4 * vec3(0.28, 0.64, -0.71)
+        );
+        vec3 nebA3 = t0 * vec3(0.75, 0.30, 0.80) + t1 * vec3(0.55, 0.42, 0.94) + t2 * vec3(0.95, 0.62, 0.24)
+          + t3 * vec3(0.34, 0.86, 0.96) + t4 * vec3(0.94, 0.42, 0.48);
+        vec3 nebB3 = t0 * vec3(0.40, 0.80, 0.70) + t1 * vec3(0.95, 0.62, 0.78) + t2 * vec3(0.28, 0.78, 1.0)
+          + t3 * vec3(0.68, 0.96, 0.62) + t4 * vec3(0.64, 0.72, 1.0);
+
+        col += nebula(d, nebD1, nebA1, nebB1, t0 * 3.0 + t1 * 5.0 + t2 * 7.0 + t3 * 9.0 + t4 * 12.0) * galacticMask;
+        col += nebula(d, nebD2, nebA2, nebB2, t0 * 11.0 + t1 * 14.0 + t2 * 19.0 + t3 * 21.0 + t4 * 25.0) * galacticMask;
+        col += nebula(d, nebD3, nebA3, nebB3, t0 * 23.0 + t1 * 27.0 + t2 * 29.0 + t3 * 33.0 + t4 * 37.0) * galacticMask;
+        #ifndef LITE
+        col += nebula(d, vec3(-0.3002, -0.2502, 0.9207), nebA1 * 0.9 + 0.1, nebB2, 31.0) * galacticMask * 0.85;
+        #endif
+        #endif
+      }
+
+      // 宿主星系邻域伴星系：仅在深入该星系晕内显现，斯隆长城共享空间中零跳变
+      if (galKeep > 0.005) {
+        vec3 galD1 = normalize(
+          t0 * vec3(-0.4491, 0.2794, -0.8483)
+          + t1 * vec3(-0.32, 0.44, -0.84)
+          + t2 * vec3(0.64, 0.24, 0.73)
+          + t3 * vec3(-0.62, 0.26, 0.74)
+          + t4 * vec3(0.42, -0.44, -0.79)
+        );
+        vec3 galD2 = normalize(
+          t0 * vec3(0.6178, 0.1196, 0.7772)
+          + t1 * vec3(0.54, -0.26, 0.80)
+          + t2 * vec3(-0.48, 0.32, -0.82)
+          + t3 * vec3(0.58, 0.38, -0.72)
+          + t4 * vec3(-0.52, -0.28, 0.81)
+        );
+        col += galaxy(d, galD1, 0.028, 0.56, 2.4, 0.24) * galKeep;
+        col += barredGalaxy(d, galD2, 0.036, -0.52, 1.6, 0.25) * galKeep;
+      }
     }
-
-    #ifndef STUDY_FAST
-    if (galacticMask > 0.32) {
-      vec3 nebD1 = normalize(
-        t0 * vec3(-0.7035, 0.3518, -0.6172)
-        + t1 * vec3(0.58, 0.36, 0.73)
-        + t2 * vec3(0.44, 0.28, 0.85)
-        + t3 * vec3(-0.48, 0.42, 0.77)
-        + t4 * vec3(0.62, -0.32, -0.71)
-      );
-      vec3 nebA1 = t0 * vec3(0.95, 0.25, 0.35) + t1 * vec3(0.96, 0.36, 0.64) + t2 * vec3(0.20, 0.82, 1.0)
-        + t3 * vec3(0.20, 0.92, 0.64) + t4 * vec3(1.0, 0.48, 0.32);
-      vec3 nebB1 = t0 * vec3(0.30, 0.75, 0.90) + t1 * vec3(0.62, 0.48, 0.95) + t2 * vec3(0.98, 0.66, 0.28)
-        + t3 * vec3(0.46, 0.84, 1.0) + t4 * vec3(0.56, 0.52, 0.96);
-
-      vec3 nebD2 = normalize(
-        t0 * vec3(0.7412, -0.1977, -0.6424)
-        + t1 * vec3(-0.72, 0.18, -0.67)
-        + t2 * vec3(-0.68, -0.22, 0.70)
-        + t3 * vec3(0.70, -0.26, -0.66)
-        + t4 * vec3(-0.64, 0.30, 0.71)
-      );
-      vec3 nebA2 = t0 * vec3(0.25, 0.55, 0.95) + t1 * vec3(0.88, 0.54, 0.38) + t2 * vec3(0.32, 0.56, 1.0)
-        + t3 * vec3(0.92, 0.84, 0.42) + t4 * vec3(0.76, 0.44, 0.94);
-      vec3 nebB2 = t0 * vec3(0.95, 0.50, 0.30) + t1 * vec3(0.82, 0.35, 0.78) + t2 * vec3(0.38, 0.94, 0.88)
-        + t3 * vec3(0.24, 0.76, 0.72) + t4 * vec3(0.96, 0.62, 0.44);
-
-      vec3 nebD3 = normalize(
-        t0 * vec3(0.0995, 0.5970, 0.7960)
-        + t1 * vec3(-0.22, -0.64, 0.73)
-        + t2 * vec3(0.18, -0.58, -0.79)
-        + t3 * vec3(-0.34, 0.58, -0.74)
-        + t4 * vec3(0.28, 0.64, -0.71)
-      );
-      vec3 nebA3 = t0 * vec3(0.75, 0.30, 0.80) + t1 * vec3(0.55, 0.42, 0.94) + t2 * vec3(0.95, 0.62, 0.24)
-        + t3 * vec3(0.34, 0.86, 0.96) + t4 * vec3(0.94, 0.42, 0.48);
-      vec3 nebB3 = t0 * vec3(0.40, 0.80, 0.70) + t1 * vec3(0.95, 0.62, 0.78) + t2 * vec3(0.28, 0.78, 1.0)
-        + t3 * vec3(0.68, 0.96, 0.62) + t4 * vec3(0.64, 0.72, 1.0);
-
-      col += nebula(d, nebD1, nebA1, nebB1, t0 * 3.0 + t1 * 5.0 + t2 * 7.0 + t3 * 9.0 + t4 * 12.0) * galacticMask;
-      col += nebula(d, nebD2, nebA2, nebB2, t0 * 11.0 + t1 * 14.0 + t2 * 19.0 + t3 * 21.0 + t4 * 25.0) * galacticMask;
-      col += nebula(d, nebD3, nebA3, nebB3, t0 * 23.0 + t1 * 27.0 + t2 * 29.0 + t3 * 33.0 + t4 * 37.0) * galacticMask;
-      #ifndef LITE
-      col += nebula(d, vec3(-0.3002, -0.2502, 0.9207), nebA1 * 0.9 + 0.1, nebB2, 31.0) * galacticMask * 0.85;
-      #endif
-    }
-    #endif
-
-    // 远处伴星系（依星域变换方向与形态，保持着色器体积极简）
-    vec3 galD1 = normalize(
-      t0 * vec3(-0.4491, 0.2794, -0.8483)
-      + t1 * vec3(-0.32, 0.44, -0.84)
-      + t2 * vec3(0.64, 0.24, 0.73)
-      + t3 * vec3(-0.62, 0.26, 0.74)
-      + t4 * vec3(0.42, -0.44, -0.79)
-    );
-    vec3 galD2 = normalize(
-      t0 * vec3(0.6178, 0.1196, 0.7772)
-      + t1 * vec3(0.54, -0.26, 0.80)
-      + t2 * vec3(-0.48, 0.32, -0.82)
-      + t3 * vec3(0.58, 0.38, -0.72)
-      + t4 * vec3(-0.52, -0.28, 0.81)
-    );
-    col += galaxy(d, galD1, 0.028, 0.56, 2.4, 0.24);
-    col += barredGalaxy(d, galD2, 0.036, -0.52, 1.6, 0.25);
     #if !defined(LITE) && !defined(STUDY_FAST)
     col += ringGalaxy(d, vec3(-0.3714, 0.4457, 0.8146), 0.022, 0.42, 1.5, 0.25);
     col += galaxy(d, vec3(0.2981, -0.3875, 0.8724), 0.036, 0.28, 5.8, 0.21);
@@ -558,155 +566,165 @@
     float holeScale = max(uHoleScale, 1e-4);
     vec3 origRd = normalize(rd);
     bool hideHole = uHoleAlpha <= 0.005;
-    vec3 pos = (uCamPos - uHoleCenter) / holeScale;
-    vec3 h = cross(pos, rd);
-    float h2 = dot(h, h);
 
     vec3 col = vec3(0.0);
     float alpha = 0.0;
     vec3 haze = vec3(0.0);
     vec3 jet = vec3(0.0);
     float minR = 1e4;
-    vec3 closestPos = pos;
+    vec3 closestPos = vec3(0.0);
     bool swallowed = false;
     float hitDist = -1.0;
 
-    float b = sqrt(h2);
-    float r0 = length(pos);
-    float tailBend = 0.0;
-    vec3 tailPerp = vec3(0.0);
-    bool away = r0 > 16.5 && dot(pos, rd) >= 0.0;
-    bool far = hideHole || b > 16.5 || away;
-    if (!hideHole && far) {
-      vec3 toHole = normalize(-pos);
-      float c = dot(rd, toHole);
-      float u0 = clamp(-c, -1.0, 1.0);
-      float bend = (1.0 - 0.5 * u0 * (3.0 - u0 * u0)) / max(b, 1e-4);
-      vec3 perp = toHole - rd * c;
-      float pl = length(perp);
-      if (pl > 1e-5) rd = normalize(rd * cos(bend) + perp / pl * sin(bend));
-      minR = away ? r0 : b;
-    }
-
-    // 解析边界球快进：若摄像机在 16.5 Rs 强引力球外，直接沿射线跳到球面入口并累计解析入界偏折，保证 b = 16.5 处 C¹ 连续无接缝
-    if (!far && r0 > 16.5) {
-      vec3 toHole0 = normalize(-pos);
-      float c0 = dot(rd, toHole0);
-      float u0 = clamp(-c0, -1.0, 1.0);
-      float sIn = -sqrt(max(16.5 * 16.5 - h2, 0.0));
-      float uIn = clamp(sIn / 16.5, -1.0, 1.0);
-      tailBend = 0.5 * (uIn * (3.0 - uIn * uIn) - u0 * (3.0 - u0 * u0)) / max(b, 1e-4);
-      vec3 p0 = toHole0 - rd * c0;
-      float pl0 = length(p0);
-      if (pl0 > 1e-5) tailPerp = p0 / pl0;
-      float tEnter = max(-dot(pos, rd) + sIn, 0.0);
-      pos += rd * tEnter;
-    }
-
-    for (int i = 0; i < STEPS; i++) {
-      if (far) break;
-      float r2 = dot(pos, pos);
-      float invR = inversesqrt(r2);
-      float r = r2 * invR;
-      if (r < minR) {
-        minR = r;
-        closestPos = pos;
-      }
-      #ifdef STUDY_FAST
-      float dt = r > 12.0 ? clamp(0.14 * r, 0.65, 3.2) : clamp(0.088 * r, 0.035, 1.6);
-      #else
-      float dt = r > 14.5 ? clamp(0.12 * r, 0.5, 4.5) : clamp(0.068 * r, 0.02, 1.6);
-      #endif
-      vec3 next = pos + rd * dt;
-      float invR2 = invR * invR;
-      rd += -1.5 * h2 * pos * (invR2 * invR2 * invR) * dt;
-
-      float d0 = dot(pos, uDiskN);
-      float d1 = dot(next, uDiskN);
-      if (d0 * d1 < 0.0) {
-        vec3 hit = mix(pos, next, d0 / (d0 - d1));
-        vec4 dc = disk(hit, normalize(rd));
-        col += (1.0 - alpha) * dc.rgb * dc.a;
-        bool wasClear = hitDist < 0.0;
-        alpha += (1.0 - alpha) * dc.a;
-        if (wasClear && alpha >= 0.08) hitDist = length(hit - (uCamPos - uHoleCenter) / holeScale);
+    if (!hideHole) {
+      vec3 pos = (uCamPos - uHoleCenter) / holeScale;
+      closestPos = pos;
+      vec3 h = cross(pos, rd);
+      float h2 = dot(h, h);
+      float b = sqrt(h2);
+      float r0 = length(pos);
+      float tailBend = 0.0;
+      vec3 tailPerp = vec3(0.0);
+      bool away = r0 > 16.5 && dot(pos, rd) >= 0.0;
+      bool far = b > 16.5 || away;
+      if (far) {
+        vec3 toHole = normalize(-pos);
+        float c = dot(rd, toHole);
+        float u0 = clamp(-c, -1.0, 1.0);
+        float bend = (1.0 - 0.5 * u0 * (3.0 - u0 * u0)) / max(b, 1e-4);
+        vec3 perp = toHole - rd * c;
+        float pl = length(perp);
+        if (pl > 1e-5) rd = normalize(rd * cos(bend) + perp / pl * sin(bend));
+        minR = away ? r0 : b;
       }
 
-      float rr = length(pos - uDiskN * d0);
-      float ad = abs(d0);
-
-      float thick = 0.2 + 0.05 * rr;
-      if (ad < thick * 3.2 && rr < 13.5) {
-        float fog = exp(-d0 * d0 / (thick * thick)) * smoothstep(RIN, RIN + 0.9, rr) * exp(-rr * 0.34);
-        haze += (1.0 - alpha) * fog * dt;
+      // 解析边界球快进：若摄像机在 16.5 Rs 强引力球外，直接沿射线跳到球面入口并累计解析入界偏折，保证 b = 16.5 处 C¹ 连续无接缝
+      if (!far && r0 > 16.5) {
+        vec3 toHole0 = normalize(-pos);
+        float c0 = dot(rd, toHole0);
+        float u0 = clamp(-c0, -1.0, 1.0);
+        float sIn = -sqrt(max(16.5 * 16.5 - h2, 0.0));
+        float uIn = clamp(sIn / 16.5, -1.0, 1.0);
+        tailBend = 0.5 * (uIn * (3.0 - uIn * uIn) - u0 * (3.0 - u0 * u0)) / max(b, 1e-4);
+        vec3 p0 = toHole0 - rd * c0;
+        float pl0 = length(p0);
+        if (pl0 > 1e-5) tailPerp = p0 / pl0;
+        float tEnter = max(-dot(pos, rd) + sIn, 0.0);
+        pos += rd * tEnter;
       }
 
-      float width = 0.12 + 0.03 * ad;
-      if (ad > 1.4 && rr < width * 3.2) {
-        float beam = exp(-rr * rr / (width * width)) * smoothstep(1.4, 4.0, ad) * exp(-ad * 0.11);
-        float knots = 0.65 + 0.35 * sin(ad * 1.1 - uTime * 7.0);
-        jet += (1.0 - alpha) * beam * knots * dt;
-      }
-
-      pos = next;
-      if (dot(pos, pos) < 1.0) {
-        swallowed = true;
-        break;
-      }
-      #if defined(STUDY_FAST) || defined(LITE)
-      float escR = 17.5;
-      #else
-      float escR = 19.5;
-      #endif
-      if (r > escR && dot(pos, rd) > 0.0 && rr > width * 3.5) {
-        break;
-      }
-      if (alpha > 0.96) break;
-    }
-
-    // 逃逸尾部解析偏折补偿（与 b = 16.5 解析公式精确衔接，消除双圈断层）
-    if (!far && !swallowed) {
-      vec3 rdN = normalize(rd);
-      float rOut = length(pos);
-      if (rOut > 12.0 && dot(pos, rdN) > 0.0) {
-        vec3 toHoleOut = -pos / rOut;
-        float cOut = dot(rdN, toHoleOut);
-        float uOut = clamp(-cOut, -1.0, 1.0);
-        float bOut = length(cross(pos, rdN));
-        float bendOut = (1.0 - 0.5 * uOut * (3.0 - uOut * uOut)) / max(bOut, 1e-4);
-        vec3 pOut = toHoleOut - rdN * cOut;
-        float plOut = length(pOut);
-        if (plOut > 1e-5) {
-          rdN = normalize(rdN * cos(bendOut) + (pOut / plOut) * sin(bendOut));
+      for (int i = 0; i < STEPS; i++) {
+        if (far) break;
+        float r2 = dot(pos, pos);
+        float invR = inversesqrt(r2);
+        float r = r2 * invR;
+        if (r < minR) {
+          minR = r;
+          closestPos = pos;
         }
-      }
-      if (tailBend > 1e-5 && dot(tailPerp, tailPerp) > 0.5) {
-        vec3 pIn = tailPerp - rdN * dot(rdN, tailPerp);
-        float plIn = length(pIn);
-        if (plIn > 1e-5) {
-          rdN = normalize(rdN * cos(tailBend) + (pIn / plIn) * sin(tailBend));
+        #ifdef STUDY_FAST
+        float dt = r > 12.0 ? clamp(0.14 * r, 0.65, 3.2) : clamp(0.088 * r, 0.035, 1.6);
+        #else
+        float dt = r > 14.5 ? clamp(0.12 * r, 0.5, 4.5) : clamp(0.068 * r, 0.02, 1.6);
+        #endif
+        vec3 next = pos + rd * dt;
+        float invR2 = invR * invR;
+        rd += -1.5 * h2 * pos * (invR2 * invR2 * invR) * dt;
+
+        float d0 = dot(pos, uDiskN);
+        float d1 = dot(next, uDiskN);
+        if (d0 * d1 < 0.0) {
+          vec3 hit = mix(pos, next, d0 / (d0 - d1));
+          vec4 dc = disk(hit, normalize(rd));
+          col += (1.0 - alpha) * dc.rgb * dc.a;
+          bool wasClear = hitDist < 0.0;
+          alpha += (1.0 - alpha) * dc.a;
+          if (wasClear && alpha >= 0.08) hitDist = length(hit - (uCamPos - uHoleCenter) / holeScale);
         }
+
+        float rr = length(pos - uDiskN * d0);
+        float ad = abs(d0);
+
+        float thick = 0.2 + 0.05 * rr;
+        if (ad < thick * 3.2 && rr < 13.5) {
+          float fog = exp(-d0 * d0 / (thick * thick)) * smoothstep(RIN, RIN + 0.9, rr) * exp(-rr * 0.34);
+          haze += (1.0 - alpha) * fog * dt;
+        }
+
+        float width = 0.12 + 0.03 * ad;
+        if (ad > 1.4 && rr < width * 3.2) {
+          float beam = exp(-rr * rr / (width * width)) * smoothstep(1.4, 4.0, ad) * exp(-ad * 0.11);
+          float knots = 0.65 + 0.35 * sin(ad * 1.1 - uTime * 7.0);
+          jet += (1.0 - alpha) * beam * knots * dt;
+        }
+
+        pos = next;
+        if (dot(pos, pos) < 1.0) {
+          swallowed = true;
+          break;
+        }
+        #if defined(STUDY_FAST) || defined(LITE)
+        float escR = 17.5;
+        #else
+        float escR = 19.5;
+        #endif
+        if (r > escR && dot(pos, rd) > 0.0 && rr > width * 3.5) {
+          break;
+        }
+        if (alpha > 0.96) break;
       }
-      rd = rdN;
+
+      // 逃逸尾部解析偏折补偿（与 b = 16.5 解析公式精确衔接，消除双圈断层）
+      if (!far && !swallowed) {
+        vec3 rdN = normalize(rd);
+        float rOut = length(pos);
+        if (rOut > 12.0 && dot(pos, rdN) > 0.0) {
+          vec3 toHoleOut = -pos / rOut;
+          float cOut = dot(rdN, toHoleOut);
+          float uOut = clamp(-cOut, -1.0, 1.0);
+          float bOut = length(cross(pos, rdN));
+          float bendOut = (1.0 - 0.5 * uOut * (3.0 - uOut * uOut)) / max(bOut, 1e-4);
+          vec3 pOut = toHoleOut - rdN * cOut;
+          float plOut = length(pOut);
+          if (plOut > 1e-5) {
+            rdN = normalize(rdN * cos(bendOut) + (pOut / plOut) * sin(bendOut));
+          }
+        }
+        if (tailBend > 1e-5 && dot(tailPerp, tailPerp) > 0.5) {
+          vec3 pIn = tailPerp - rdN * dot(rdN, tailPerp);
+          float plIn = length(pIn);
+          if (plIn > 1e-5) {
+            rdN = normalize(rdN * cos(tailBend) + (pIn / plIn) * sin(tailBend));
+          }
+        }
+        rd = rdN;
+      }
     }
 
     float keep = swallowed ? alpha : 1.0;
-    float t0 = 1.0 - step(0.5, uHoleTheme);
-    float t1 = step(0.5, uHoleTheme) * (1.0 - step(1.5, uHoleTheme));
-    float t2 = step(1.5, uHoleTheme) * (1.0 - step(2.5, uHoleTheme));
-    float t3 = step(2.5, uHoleTheme) * (1.0 - step(3.5, uHoleTheme));
-    float t4 = step(3.5, uHoleTheme);
-    vec3 hazeTint = t0 * vec3(1.0, 0.58, 0.32)
-      + t1 * vec3(0.95, 0.45, 0.78)
-      + t2 * vec3(0.32, 0.82, 1.0)
-      + t3 * vec3(0.28, 0.92, 0.66)
-      + t4 * vec3(1.0, 0.46, 0.30);
-    vec3 jetTint = t0 * vec3(0.45, 0.62, 1.0)
-      + t1 * vec3(0.76, 0.52, 1.0)
-      + t2 * vec3(1.0, 0.72, 0.32)
-      + t3 * vec3(0.46, 0.82, 1.0)
-      + t4 * vec3(0.62, 0.72, 1.0);
+    float t0 = 0.0;
+    float t1 = 0.0;
+    float t2 = 0.0;
+    float t3 = 0.0;
+    float t4 = 0.0;
+    vec3 hazeTint = vec3(0.0);
+    vec3 jetTint = vec3(0.0);
     if (!hideHole) {
+      t0 = 1.0 - step(0.5, uHoleTheme);
+      t1 = step(0.5, uHoleTheme) * (1.0 - step(1.5, uHoleTheme));
+      t2 = step(1.5, uHoleTheme) * (1.0 - step(2.5, uHoleTheme));
+      t3 = step(2.5, uHoleTheme) * (1.0 - step(3.5, uHoleTheme));
+      t4 = step(3.5, uHoleTheme);
+      hazeTint = t0 * vec3(1.0, 0.58, 0.32)
+        + t1 * vec3(0.95, 0.45, 0.78)
+        + t2 * vec3(0.32, 0.82, 1.0)
+        + t3 * vec3(0.28, 0.92, 0.66)
+        + t4 * vec3(1.0, 0.46, 0.30);
+      jetTint = t0 * vec3(0.45, 0.62, 1.0)
+        + t1 * vec3(0.76, 0.52, 1.0)
+        + t2 * vec3(1.0, 0.72, 0.32)
+        + t3 * vec3(0.46, 0.82, 1.0)
+        + t4 * vec3(0.62, 0.72, 1.0);
       col += haze * hazeTint * 0.085 * keep * (1.0 + uDive * 2.5);
       col += jet * jetTint * 0.115 * keep * (1.0 + uDive * 2.0);
     }

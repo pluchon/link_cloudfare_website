@@ -1,10 +1,8 @@
 ---
 import { nav, palettes, site } from '../config/site';
-import { getLatestNotice } from '../lib/content';
 import KindIcon from './KindIcon.astro';
 
 const path = Astro.url.pathname;
-const latestNotice = await getLatestNotice();
 
 // 顶级路径高亮：/project/xxx/ 也算命中 /project/
 function isActive(href: string): boolean {
@@ -54,18 +52,6 @@ function isActive(href: string): boolean {
         aria-current={isActive('/game/') ? 'page' : undefined}
       >
         <KindIcon name="game" />
-      </a>
-
-      <!-- 公告栏：最新一条发布 24 小时内亮红点，不显示数量。亮不亮由 data-new-since 按访问时刻算 -->
-      <a
-        class="icon-btn bell"
-        href="/notice/"
-        aria-label="公告栏"
-        title="公告栏"
-        aria-current={isActive('/notice/') ? 'page' : undefined}
-      >
-        <KindIcon name="notice" />
-        {latestNotice && <span class="bell__dot" data-new-since={latestNotice.data.publishedAt.toISOString()} hidden />}
       </a>
 
       <span class="tools__sep" aria-hidden="true"></span>

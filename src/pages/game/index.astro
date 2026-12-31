@@ -1,6 +1,6 @@
 ---
 import '../../styles/prose.css';
-import '../../styles/notice.css';
+import '../../styles/embeds.css';
 import KindIcon from '../../components/KindIcon.astro';
 import PageBackdrop from '../../components/PageBackdrop.astro';
 import PixelBackdrop from '../../components/PixelBackdrop.astro';
@@ -190,7 +190,7 @@ const items =
                         ×
                       </button>
                     </header>
-                    <div class="prose notice__prose game-rules-modal__body" set:html={item.rulesHtml} />
+                    <div class="prose game-rules-modal__body" set:html={item.rulesHtml} />
                   </div>
                 </dialog>
               )}
@@ -762,11 +762,6 @@ const items =
   /* 小萌提示框自带的上边距叠在内边距上太空，弹窗里第一个元素贴着内边距 */
   .game-rules-modal__body > :global(:first-child) {
     margin-top: 0;
-  }
-
-  .game-rules-modal__body :global(.notice__tip) {
-    margin-bottom: 0.85rem;
-    padding-block: 0.55rem;
   }
 
   .game-rules-modal__body :global(ul) {
