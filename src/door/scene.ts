@@ -765,7 +765,7 @@ export function mountDoor(options: DoorOptions): DoorController {
   }
 
   // 俯冲进黑洞：基地黑洞去首页，探测器去对应分类，外围四系中心黑洞去画廊/游戏/标签/关于
-  const diveTo = { href: target, title: '正在穿越视界 · 前往基地' };
+  const diveTo = { href: target, title: '正在推开书房大门' };
   function startDive(href: string, title: string) {
     diveTo.href = href;
     diveTo.title = title;
@@ -787,13 +787,10 @@ export function mountDoor(options: DoorOptions): DoorController {
     closeTerminal();
     if (holeAlpha < 0.5) return;
     if (activeHub.id !== 'base' && activeHub.href) {
-      startDive(
-        activeHub.href,
-        `正在穿越视界 · 前往「${activeHub.targetLabel ?? activeHub.name}」`,
-      );
+      startDive(activeHub.href, `正在前往「${activeHub.targetLabel ?? activeHub.name}」`);
       return;
     }
-    startDive(target, '正在穿越视界 · 前往基地');
+    startDive(target, '正在推开书房大门');
   }
 
   // ---- 五大星系共享同一片连续尺度三维空间：沿当前视角无跳变切入任意星系，并从各自真实坐标直退回斯隆长城 ----
@@ -1775,7 +1772,7 @@ export function mountDoor(options: DoorOptions): DoorController {
         camera.position.copy(dockPos);
         controls.target.copy(dockLook);
         if (mode === 'warping' && t >= FOLD_MS)
-          startDive(docked.href, `正在穿越视界 · 前往「${docked.label}」`);
+          startDive(docked.href, `正在前往「${docked.label}」`);
       }
     } else if (mode === 'diving') {
       // 先平滑转正对准当前黑洞中心，再沿测地线加速冲进视界；后半段速度接近光速，星空往前方收拢成隧道

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  getPortalLoaderLabel,
   getRuinLayerProgress,
   getStudyLoaderLabel,
   getStudyLoaderPercent,
@@ -30,6 +31,20 @@ describe('study-room loader progression', () => {
     expect(getStudyLoaderPercent(1, true)).toBe(100);
     expect(getStudyLoaderLabel(1, true)).toBe('准备完毕');
     expect(STUDY_LOADER_STAGES).toHaveLength(6);
+  });
+
+  it('reuses study-room stages for / and concise destination labels for other routes', () => {
+    expect(getPortalLoaderLabel(0.2, false, '/', '正在推开书房大门')).toBe('正在整理书架');
+    expect(getPortalLoaderLabel(1, true, '/', '正在推开书房大门')).toBe('准备完毕');
+
+    expect(getPortalLoaderLabel(0.1, false, '/tool/', '正在前往「工具」')).toBe('正在前往「工具」');
+    expect(getPortalLoaderLabel(0.71, false, '/tool/', '正在前往「工具」')).toBe(
+      '正在前往「工具」',
+    );
+    expect(getPortalLoaderLabel(0.72, false, '/tool/', '正在前往「工具」')).toBe('快好了');
+    expect(getPortalLoaderLabel(0.88, false, '/tool/', '正在前往「工具」')).toBe('再等等');
+    expect(getPortalLoaderLabel(0.99, true, '/gallery/', '正在前往「诺诺的画廊」')).toBe('再等等');
+    expect(getPortalLoaderLabel(1, true, '/gallery/', '正在前往「诺诺的画廊」')).toBe('准备完毕');
   });
 
   it('clamps non-finite or out-of-range inputs safely', () => {

@@ -1,19 +1,19 @@
 ---
-import '@features/door/door.css';
 import { DOOR_BOOT_STAGES } from '@features/door/boot-progress';
 import DoorBootArt from '@features/door/DoorBootArt.astro';
+import '@features/door/door.css';
 import { layoutMonumentTitle } from '@features/door/monument-titles';
+import StudyLoaderArt from '@features/study-room/StudyLoaderArt.astro';
 import { AZIMUTH_LABELS, DOOR_STAR_NODES } from '@shared/cosmos/nodes';
+import '@shared/styles/ruin-loader.css';
 // 门户页：站在绕黑洞公转的空间站观景甲板上望向黑洞。按住拖动可以 360° 看，一拖动镜头就慢慢退出
 // 空间站、变成绕黑洞的自由视角（可以一直转到正上方俯视）；双击回到甲板。
 // 点黑洞（或引线上的文字）俯冲进去，落到思维导图首页；五个分类各是一个绕黑洞运行的探测器，点了直接去那个分类。
 // 每个会话第一次打开首页时会被送到这里（判断写在 BaseLayout 的首帧脚本里）
 import { branches, site } from '../config/site';
 import { SCALE_TICKS } from '../door/constants';
-import { type ContentKind, entryCover, formatDate, getPublished, thumbUrl } from '../lib/content';
-import '../styles/warp.css';
-
 import { probeMeta } from '../door/probes';
+import { type ContentKind, entryCover, formatDate, getPublished, thumbUrl } from '../lib/content';
 
 // 终端屏幕：点探测器后镜头飞过去停靠，屏幕上是这个分类此刻的样子。
 // 内容在构建时取，和分类页本身同一份数据——站点只在推送时构建，所以它和真实页面一样「实时」。
@@ -49,54 +49,6 @@ const tags = [
 // 门户双场景「星蚀碑铭」矢量艺术标题布局（Noto Serif SC ExtraLight 200 静态路径，零 Web 字体）
 const deckMonument = layoutMonumentTitle(site.name, 62);
 const wallMonument = layoutMonumentTitle('斯隆长城', 84);
-
-const bootSpectra = ['#f4f1ea', '#b9deff', '#ffd59e'];
-
-// 穿过视界后的跃迁深空背景数据（构建期静态 SVG 生成，零外部请求、运行期零重绘）
-const warpRng = ((seed: number) => {
-  let s = seed >>> 0;
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-})(19151125);
-
-const warpStars = Array.from({ length: 185 }, (_, i) => {
-  const x = 24 + warpRng() * 1552;
-  const bandY = 450 + (x - 800) * -0.22;
-  const inBand = i % 10 < 7;
-  let y = inBand ? bandY + (warpRng() + warpRng() - 1) * 225 : 24 + warpRng() * 852;
-  // 给正中央水平进度条与上下标题栏让出一块干净留白
-  if (Math.abs(x - 800) < 235 && Math.abs(y - 450) < 58) {
-    y = y < 450 ? 450 - 72 - warpRng() * 80 : 450 + 72 + warpRng() * 80;
-  }
-  const mag = warpRng();
-  const r = Number((0.55 + mag ** 2.3 * 1.2).toFixed(2));
-  const o = Number((0.22 + mag * 0.62).toFixed(2));
-  const c = bootSpectra[Math.floor(warpRng() * bootSpectra.length)];
-  return { x: Math.round(x), y: Math.round(Math.min(Math.max(y, 18), 882)), r, o, c };
-});
-
-// 10 颗带 1px 四芒星衍射十字丝的深空亮星（避开中央区域）
-const warpBrightStars = [
-  { x: 240, y: 310, r: 2.3, arm: 10, c: '#b9deff' },
-  { x: 430, y: 170, r: 2.0, arm: 9, c: '#f6f3fb' },
-  { x: 520, y: 690, r: 2.2, arm: 10, c: '#ffd59e' },
-  { x: 310, y: 620, r: 1.9, arm: 8, c: '#b9deff' },
-  { x: 740, y: 185, r: 2.1, arm: 9, c: '#f6f3fb' },
-  { x: 930, y: 740, r: 2.0, arm: 9, c: '#ffd59e' },
-  { x: 1120, y: 195, r: 2.2, arm: 10, c: '#b9deff' },
-  { x: 1365, y: 390, r: 2.4, arm: 11, c: '#ffd59e' },
-  { x: 1330, y: 585, r: 2.0, arm: 8, c: '#f6f3fb' },
-  { x: 640, y: 295, r: 1.9, arm: 8, c: '#b9deff' },
-];
-
-// 3 处远景微缩星系核球（纯多层透明椭圆叠画，无滤镜模糊开销）
-const warpGalaxies = [
-  { x: 290, y: 215, rx: 26, ry: 7, rot: -28, c: '#ffd59e' },
-  { x: 1270, y: 250, rx: 22, ry: 6, rot: 22, c: '#8fd4ff' },
-  { x: 1190, y: 695, rx: 20, ry: 5.5, rot: -36, c: '#ffc5b5' },
-];
 ---
 <!doctype html>
 <html lang={site.lang}>
@@ -115,9 +67,15 @@ const warpGalaxies = [
         /* 隐私模式写不进去也无妨，最多下次再看一遍门户 */
       }
       try {
+        var savedTheme = localStorage.getItem('nn-theme');
+        document.documentElement.dataset.theme =
+          savedTheme === 'dark' || (!savedTheme && matchMedia('(prefers-color-scheme: dark)').matches)
+            ? 'dark'
+            : 'light';
         var savedPal = localStorage.getItem('nn-palette');
         document.documentElement.dataset.palette = savedPal || 'ink';
       } catch (e) {
+        document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         document.documentElement.dataset.palette = 'ink';
       }
     </script>
@@ -546,60 +504,50 @@ const warpGalaxies = [
 
     <div class="veil" data-veil aria-hidden="true"></div>
 
-    <!-- 穿过视界之后的跃迁加载画面：深空银道繁星场景 + 居中 1px 精密水平导轨（底图与导轨线在 warp.css 中和目标页首帧共用） -->
-    <div class="warp" data-warp hidden role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-live="polite">
-      <div class="warp__base"></div>
-      <div class="warp__floor"></div>
-      <svg class="warp__cosmos" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        {
-          warpGalaxies.map((g) => (
-            <g transform={`translate(${g.x} ${g.y}) rotate(${g.rot})`} style={`color: ${g.c}`}>
-              <ellipse rx={g.rx} ry={g.ry} fill="currentColor" opacity="0.06" />
-              <ellipse rx={g.rx * 0.52} ry={g.ry * 0.56} fill="currentColor" opacity="0.14" />
-              <ellipse rx={g.rx * 0.18} ry={g.ry * 0.28} fill="currentColor" opacity="0.38" />
-              <circle r="1.2" fill="#f6f3fb" opacity="0.88" />
-            </g>
-          ))
-        }
-        {warpStars.map((s) => <circle cx={s.x} cy={s.y} r={s.r} fill={s.c} opacity={s.o} />)}
-        {
-          warpBrightStars.map((s) => (
-            <g transform={`translate(${s.x} ${s.y})`} style={`color: ${s.c}`}>
-              <circle r="5.5" fill="currentColor" opacity="0.12" />
-              <path
-                d={`M -${s.arm} 0 H ${s.arm} M 0 -${s.arm} V ${s.arm}`}
-                fill="none"
-                stroke="currentColor"
-                stroke-width="0.65"
-                opacity="0.46"
-              />
-              <circle r={s.r} fill="#f6f3fb" opacity="0.92" />
-            </g>
-          ))
-        }
-      </svg>
-      <div class="warp__frame" aria-hidden="true">
-        <span class="boot__tag boot__tag--tl">TRANSIT · 视界跃迁</span>
-        <span class="boot__tag boot__tag--tr">GEODESIC · LOCK</span>
-        <span class="boot__tag boot__tag--bl" data-warp-telemetry>R = 1.50 Rs · γ = 1.05</span>
-        <span class="boot__tag boot__tag--br" data-warp-status>GEODESIC · SYNC</span>
+    <!-- 穿过视界返回站内（书房 / 分类 / 画廊 / 游戏 / 标签 / 关于）的加载画面：
+         直接复用书房昼夜中世纪遗迹五层渐进线条画（跟随全站深浅模式与四套配色），100% 淡出后由目标页双开幕帘无接缝承接 -->
+    <div
+      class="study-loader study-loader--warp"
+      data-warp
+      hidden
+      role="progressbar"
+      aria-labelledby="door-warp-label"
+      aria-valuemin="0"
+      aria-valuemax="100"
+      aria-valuenow="0"
+    >
+      <div class="study-loader__veil study-loader__veil--l" aria-hidden="true"></div>
+      <div class="study-loader__veil study-loader__veil--r" aria-hidden="true"></div>
+
+      <StudyLoaderArt />
+
+      <div class="study-loader__frame" aria-hidden="true">
+        <span class="study-loader__corner study-loader__corner--tl"></span>
+        <span class="study-loader__corner study-loader__corner--tr"></span>
+        <span class="study-loader__corner study-loader__corner--bl"></span>
+        <span class="study-loader__corner study-loader__corner--br"></span>
       </div>
-      <div class="warp__panel">
-        <div class="warp__head">
-          <span class="warp__label" data-warp-label></span>
-          <span class="warp__pct" data-warp-pct>0%</span>
+
+      <div class="study-loader__panel">
+        <div class="study-loader__head">
+          <span
+            id="door-warp-label"
+            class="study-loader__label"
+            data-warp-label
+            role="status"
+            aria-live="polite"
+          >
+            正在推开书房大门
+          </span>
+          <span class="study-loader__pct" data-warp-pct>0%</span>
         </div>
-        <div class="warp__track">
-          <span class="warp__stop warp__stop--l" aria-hidden="true"></span>
-          <span class="warp__tick warp__tick--q1" aria-hidden="true"></span>
-          <span class="warp__tick warp__tick--q2" aria-hidden="true"></span>
-          <span class="warp__tick warp__tick--q3" aria-hidden="true"></span>
-          <span class="warp__stop warp__stop--r" aria-hidden="true"></span>
-          <span class="warp__fill" data-warp-fill></span>
-        </div>
-        <div class="warp__foot">
-          <span class="warp__sub">HORIZON TRANSIT</span>
-          <span class="warp__stage" data-warp-stage>锁定测地线航道</span>
+        <div class="study-loader__track">
+          <span class="study-loader__stop study-loader__stop--l" aria-hidden="true"></span>
+          <span class="study-loader__tick study-loader__tick--q1" aria-hidden="true"></span>
+          <span class="study-loader__tick study-loader__tick--q2" aria-hidden="true"></span>
+          <span class="study-loader__tick study-loader__tick--q3" aria-hidden="true"></span>
+          <span class="study-loader__stop study-loader__stop--r" aria-hidden="true"></span>
+          <span class="study-loader__fill" data-warp-fill></span>
         </div>
       </div>
     </div>

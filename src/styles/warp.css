@@ -1,75 +1,52 @@
 /* ============================================================
-   跃迁加载画面：深空银道星海 + 居中 1px 精密导轨，与目标页首帧完全对齐
+   门户跳回站内承接幕帘（与共用中世纪遗迹加载页双开底幕完全一致）
 
-   两边共用同一组图层规则：
-   - 门户页（door.astro）是真实元素 .warp__base / .warp__floor，包裹在 .warp 内
-   - 目标页（BaseLayout 打上 html[data-arrive]）是 html 的两个伪元素
-   门户页加载到达 100% 后，星野、边角文字与面板渐隐，留下与目标页第一帧完全一致的底图与 1px 导轨线，切页零接缝
+   - 门户页（door.astro）复用 .study-loader 走完 100% 后，先 260ms 淡出版画与进度条，
+     留下纯色 var(--bg) 左/右双幕并写入 sessionStorage['nn-arrive'] 跳页
+   - 目标页（BaseLayout 首帧打上 html[data-arrive="in"]）立即以同样 50.2% 左/右 var(--bg)
+     伪元素零接缝承接，待页面就绪后向两侧拉开揭幕，昼夜模式与四套配色完全同步
    ============================================================ */
 
-.warp__base,
+html[data-arrive]::before,
 html[data-arrive]::after {
   content: "";
   position: fixed;
-  inset: 0;
-  pointer-events: none;
-  background:
-    /* 四角 1px 线框：每个角一横一竖 */
-    linear-gradient(rgba(233, 230, 240, 0.4), rgba(233, 230, 240, 0.4)) left 1.25rem top 1.25rem /
-    1.4rem 1px no-repeat,
-    linear-gradient(rgba(233, 230, 240, 0.4), rgba(233, 230, 240, 0.4)) left 1.25rem top 1.25rem /
-    1px 1.4rem no-repeat,
-    linear-gradient(rgba(233, 230, 240, 0.4), rgba(233, 230, 240, 0.4)) right 1.25rem top 1.25rem /
-    1.4rem 1px no-repeat,
-    linear-gradient(rgba(233, 230, 240, 0.4), rgba(233, 230, 240, 0.4)) right 1.25rem top 1.25rem /
-    1px 1.4rem no-repeat,
-    linear-gradient(rgba(233, 230, 240, 0.4), rgba(233, 230, 240, 0.4)) left 1.25rem bottom 1.25rem
-    / 1.4rem 1px no-repeat,
-    linear-gradient(rgba(233, 230, 240, 0.4), rgba(233, 230, 240, 0.4)) left 1.25rem bottom 1.25rem
-    / 1px 1.4rem no-repeat,
-    linear-gradient(rgba(233, 230, 240, 0.4), rgba(233, 230, 240, 0.4)) right 1.25rem bottom 1.25rem
-    / 1.4rem 1px no-repeat,
-    linear-gradient(rgba(233, 230, 240, 0.4), rgba(233, 230, 240, 0.4)) right 1.25rem bottom 1.25rem
-    / 1px 1.4rem no-repeat,
-    /* 与门户 3D 场景呼应的深空银道星云静态渐变（零额外纹理/重绘开销） */
-    radial-gradient(66% 52% at 24% 26%, rgba(40, 86, 148, 0.18), transparent 68%),
-    radial-gradient(58% 42% at 44% 52%, rgba(168, 92, 62, 0.15), transparent 66%),
-    radial-gradient(56% 48% at 78% 72%, rgba(44, 52, 112, 0.16), transparent 70%),
-    radial-gradient(ellipse at center, rgba(14, 24, 46, 0.38) 0%, #020308 78%),
-    #020308;
-}
-
-.warp__base {
-  z-index: 0;
-}
-
-html[data-arrive]::after {
+  top: 0;
+  bottom: 0;
+  width: 50.2%;
   z-index: 2147483646;
-}
-
-/* 居中 1px 水平导轨底线：与 .warp__track 像素级对齐，切页后渐隐 */
-.warp__floor,
-html[data-arrive]::before {
-  content: "";
-  position: fixed;
-  inset: 0;
   pointer-events: none;
-  background:
-    linear-gradient(to right, rgba(143, 212, 255, 0.72), rgba(255, 217, 160, 0.72)) center /
-    min(24rem, 72vw) 1px no-repeat;
-}
-
-.warp__floor {
-  z-index: 1;
+  background: var(--bg);
+  transition: transform 440ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
 }
 
 html[data-arrive]::before {
-  z-index: 2147483647;
+  left: 0;
 }
 
-/* 目标页：先盖着，页面就绪后整张画面渐隐 */
-html[data-arrive="out"]::before,
+html[data-arrive]::after {
+  right: 0;
+}
+
+html[data-arrive="out"]::before {
+  transform: translateX(-100%);
+}
+
 html[data-arrive="out"]::after {
-  opacity: 0;
-  transition: opacity calc(var(--dur-3, 520ms) * 1.6) ease;
+  transform: translateX(100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-arrive]::before,
+  html[data-arrive]::after {
+    transition: opacity 140ms ease;
+    will-change: opacity;
+  }
+
+  html[data-arrive="out"]::before,
+  html[data-arrive="out"]::after {
+    transform: none;
+    opacity: 0;
+  }
 }

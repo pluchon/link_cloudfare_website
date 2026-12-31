@@ -33,6 +33,13 @@ export function initStudyRoomPage(): () => void {
   const loaderPct = loader?.querySelector<HTMLElement>('[data-loader-pct]') ?? null;
   const loaderLabel = loader?.querySelector<HTMLElement>('[data-loader-label]') ?? null;
 
+  // 若刚从门户（基地星系 / 斯隆长城）完成同一套中世纪遗迹 100% 加载进入书房，
+  // 此时 html[data-arrive="in"] 已以同色双开幕帘无接缝承接，隐藏站内重复进度条，
+  // 待 3D 书房首帧出画后直接拉开双幕，避免连播两遍进度条。
+  if (document.documentElement.dataset.arrive === 'in' && loader) {
+    loader.hidden = true;
+  }
+
   const releaseArrive = () => {
     const w = window as Window & { __releaseArrive?: () => void };
     w.__releaseArrive?.();

@@ -10,14 +10,13 @@ boot?.reach(0.45, 0.66);
 function pick<T extends Element>(selector: string): T {
   return requireElement<T>(document, selector);
 }
+const loaderRoot = pick<HTMLElement>('[data-warp]');
 const loaderUI = {
-  root: pick<HTMLElement>('[data-warp]'),
+  root: loaderRoot,
+  art: loaderRoot.querySelector<SVGSVGElement>('[data-loader-art]'),
   fill: pick<HTMLElement>('[data-warp-fill]'),
   label: pick<HTMLElement>('[data-warp-label]'),
   pct: pick<HTMLElement>('[data-warp-pct]'),
-  stage: pick<HTMLElement>('[data-warp-stage]'),
-  telemetry: pick<HTMLElement>('[data-warp-telemetry]'),
-  status: pick<HTMLElement>('[data-warp-status]'),
 };
 const tag = (id: string) => ({
   line: pick<SVGPolylineElement>(`[data-tag-line="${id}"]`),
@@ -68,6 +67,11 @@ if (supportsWebGL2()) {
   });
   window.addEventListener('pagehide', (event) => {
     if (!event.persisted) controller.dispose();
+  });
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted && !loaderRoot.hidden) {
+      location.reload();
+    }
   });
 } else {
   document.documentElement.classList.add('flat');
