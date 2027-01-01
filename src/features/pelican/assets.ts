@@ -10,23 +10,17 @@ export interface PelicanGltfLoaderBundle {
   dispose(): void;
 }
 
-const MANIFEST: Readonly<Record<string, string>> = pelicanAssets;
 const DRACO_DECODER_PATH = '/room/draco/';
 
-/**
- * Resolve a Pelican 3D island asset URL:
- * - In local `astro dev`, serves directly from `/__pelican_dev/<filename>` (avoiding OSS hotlink checks).
- * - In production builds, resolves to the OSS URL from `pelican-assets.json` (with dev fallback if unset).
- */
-export function pelicanAssetUrl(filename: PelicanAssetFilename | (string & {})): string {
-  if (import.meta.env.DEV) {
-    return `/__pelican_dev/${filename}`;
-  }
-  const ossUrl = MANIFEST[filename];
-  if (typeof ossUrl === 'string' && ossUrl.length > 0) {
-    return ossUrl;
-  }
-  return `/__pelican_dev/${filename}`;
+// 飞览的 next_* 只在本地导出。正式骑行的文件名必须来自发布清单。
+export function pelicanAssetUrl(filename: PelicanAssetFilename | `next_${string}`): string {
+  if (import.meta.env.DEV) return `/__pelican_dev/${filename}`;
+  if (!isPublishedAsset(filename)) throw new Error(`Missing Pelican asset: ${filename}`);
+  return pelicanAssets[filename];
+}
+
+function isPublishedAsset(filename: string): filename is PelicanAssetFilename {
+  return Object.hasOwn(pelicanAssets, filename);
 }
 
 /**

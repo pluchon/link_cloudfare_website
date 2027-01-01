@@ -65,7 +65,7 @@ export default defineConfig({
   integrations: [
     preact(),
     sitemap({
-      filter: (page) => !page.includes('/gate/'),
+      filter: (page) => !page.includes('/gate/') && !page.includes('/game/pelican-earth-preview/'),
     }),
   ],
   server: {

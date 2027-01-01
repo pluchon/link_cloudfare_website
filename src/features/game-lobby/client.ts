@@ -1,32 +1,25 @@
-function wireGameModals() {
-  document
-    .querySelectorAll<HTMLButtonElement>('[data-open-rules], [data-open-album]')
-    .forEach((btn) => {
-      if (btn.dataset.wired) return;
-      btn.dataset.wired = '1';
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const id = btn.dataset.openRules || btn.dataset.openAlbum;
-        const dialog = id ? (document.getElementById(id) as HTMLDialogElement | null) : null;
-        dialog?.showModal();
-      });
-    });
+import { onPageMount } from '@shared/utils/lifecycle';
 
-  document
-    .querySelectorAll<HTMLDialogElement>('.game-rules-modal, .game-album-modal')
-    .forEach((dialog) => {
-      if (dialog.dataset.wired) return;
-      dialog.dataset.wired = '1';
-      dialog.addEventListener('click', (e) => {
-        if (
-          e.target === dialog ||
-          (e.target as HTMLElement).closest('[data-close-rules], [data-close-album]')
-        ) {
-          dialog.close();
-        }
-      });
-    });
-}
-
-wireGameModals();
-document.addEventListener('astro:page-load', wireGameModals);
+onPageMount(() => {
+  const lobby = document.querySelector('.game-body');
+  if (!lobby) return;
+  const onClick = (event: Event) => {
+    if (!(event.target instanceof Element)) return;
+    const opener = event.target.closest<HTMLElement>('[data-open-rules], [data-open-album]');
+    if (opener) {
+      event.stopPropagation();
+      const id = opener.dataset.openRules || opener.dataset.openAlbum;
+      const dialog = id && document.getElementById(id);
+      if (dialog instanceof HTMLDialogElement && !dialog.open) dialog.showModal();
+      return;
+    }
+    const dialog = event.target.closest('dialog');
+    if (
+      dialog &&
+      (event.target === dialog || event.target.closest('[data-close-rules],[data-close-album]'))
+    )
+      dialog.close();
+  };
+  lobby.addEventListener('click', onClick);
+  return () => lobby.removeEventListener('click', onClick);
+}, '.game-body');

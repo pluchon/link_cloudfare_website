@@ -1,4 +1,4 @@
-"""PBR material registry preserving all src/room/textures.ts material slot names."""
+"""PBR material registry preserving all src/features/study-room/textures.ts material slot names."""
 from __future__ import annotations
 
 import bpy

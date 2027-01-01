@@ -626,6 +626,14 @@
   will-change: transform;
 }
 
+.study-loader[data-returning]
+  :is(.study-loader__panel, .study-loader__frame, .study-loader__blueprint) {
+  transition-duration: 90ms;
+}
+.study-loader[data-returning] .study-loader__veil {
+  transition-duration: 160ms;
+}
+
 /* 层叠退场：260ms 淡出文字与矢量线 -> 向两侧揭开主遮罩底色 */
 .study-loader[data-state="clearing"] .study-loader__panel,
 .study-loader[data-state="clearing"] .study-loader__frame,

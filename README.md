@@ -22,15 +22,14 @@
 └── src/
     ├── config/          # 站点配置与分类定义
     ├── content/         # 零 frontmatter Markdown 内容源
-    ├── door/            # 门户 3D 场景与轨道计算
     ├── features/        # 页面交互岛与客户端模块（搜索、主题切换、3D 书房、门户、鹈鹕骑车）
-    ├── game/            # 内置小游戏模块（果冻 2048、鹈鹕骑车音频与动作等）
+    ├── game/            # 果冻 2048 和游戏音频缓存
     ├── layouts/         # 页面布局
     ├── lib/             # 内容读取与检索引擎
     ├── loaders/         # 自定义 Markdown 加载器与元信息解析
     ├── pages/           # 静态路由与动态分类路由
     ├── plugins/         # Remark 插件
-    ├── room/            # 首页 3D 书房场景、镜头与昼夜光照切换
+    ├── room/            # 书房构建管线写入的资源清单和书脊色表
     └── shared/          # 公共工具、OSS 辅助、共享 3D 底座与 Tailwind 变量
 ```
 
@@ -52,7 +51,7 @@
 ```
 
 - 第一个 `#` 为标题，紧跟的 `>` 为简介，所在目录名即分类，文件名以 `_` 开头表示草稿。
-- 完整格式说明见：[文章](./src/content/content_format.md) · [关于](./src/content/profile_format.md) · [公告](./src/content/notice_format.md) · [游戏](./src/content/game_format.md)。
+- 完整格式说明见：[文章](./src/content/content_format.md) · [关于](./src/content/profile_format.md) · [游戏](./src/content/game_format.md)。
 
 ## 本地运行与构建
 

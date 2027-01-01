@@ -18,3 +18,28 @@ it('disposes the previous page once on swap or repeated mount', () => {
     vi.unstubAllGlobals();
   }
 });
+
+it('mounts late scripts immediately and replaces only a changed root', () => {
+  let root: object | null = {};
+  const events = Object.assign(new EventTarget(), { body: {}, querySelector: () => root });
+  vi.stubGlobal('document', events);
+  try {
+    const dispose = vi.fn();
+    const setup = vi.fn(() => dispose);
+    onPageMount(setup, 'main');
+    expect(setup).toHaveBeenCalledTimes(1);
+    const load = () => events.dispatchEvent(new Event('astro:page-load'));
+    load();
+    expect(setup).toHaveBeenCalledTimes(1);
+    root = {};
+    load();
+    expect(dispose).toHaveBeenCalledTimes(1);
+    expect(setup).toHaveBeenCalledTimes(2);
+    root = null;
+    load();
+    events.dispatchEvent(new Event('astro:before-swap'));
+    expect(dispose).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

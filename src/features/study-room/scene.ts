@@ -1,27 +1,6 @@
-import { resolveHotspotId } from '@features/study-room/hotspots';
-import { applyLightmap } from '@features/study-room/lightmap';
-import { loadRoomAssets } from '@features/study-room/load-assets';
-import curtainVertex from '@features/study-room/shaders/curtain.glsl?raw';
-import { createRoomCulling } from '@features/study-room/static-culling';
 import { RenderScale } from '@shared/utils/render-scale';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import {
-  evaluateShadowRefresh,
-  getAtmosphereState,
-  getLampIntensity,
-  getLightmapBlend,
-  getWindowGoboSweep,
-  isNightHour,
-  type LampOverride,
-  type LightmapKey,
-  normalizeHour,
-} from '../features/study-room/lighting';
-import shaftFrag from '../features/study-room/shaders/shaft.frag.glsl';
-import shaftVert from '../features/study-room/shaders/shaft.vert.glsl';
-import skylightFrag from '../features/study-room/shaders/skylight.frag.glsl';
-import windowSkyFrag from '../features/study-room/shaders/window-sky.frag.glsl';
-import windowSkyVert from '../features/study-room/shaders/window-sky.vert.glsl';
 import { buildBookshelfBooks } from './books';
 import {
   type CameraPreset,
@@ -44,6 +23,27 @@ import {
   SCOPE_EYEPIECE_PRESET,
   wrapAngleRad,
 } from './camera';
+import {
+  evaluateShadowRefresh,
+  getAtmosphereState,
+  getLampIntensity,
+  getLightmapBlend,
+  getWindowGoboSweep,
+  isNightHour,
+  type LampOverride,
+  type LightmapKey,
+  normalizeHour,
+} from './lighting';
+import { applyLightmap } from './lightmap';
+import { loadRoomAssets } from './load-assets';
+import { createModelParts } from './model-parts';
+import curtainVertex from './shaders/curtain.glsl?raw';
+import shaftFrag from './shaders/shaft.frag.glsl';
+import shaftVert from './shaders/shaft.vert.glsl';
+import skylightFrag from './shaders/skylight.frag.glsl';
+import windowSkyFrag from './shaders/window-sky.frag.glsl';
+import windowSkyVert from './shaders/window-sky.vert.glsl';
+import { createRoomCulling } from './static-culling';
 import {
   createCalendarTexture,
   createCorkBoardTexture,
@@ -500,11 +500,7 @@ export function createStandaloneStudyRoom(
   });
   scene.add(books.group);
 
-  const hotspotPickMeshes: THREE.Object3D[] = [];
-  const curtainPickMeshes: THREE.Object3D[] = [];
-  const opaqueRoomMeshes: THREE.Object3D[] = [];
-  let curtainLeft: THREE.Object3D | null = null;
-  let curtainRight: THREE.Object3D | null = null;
+  const parts = createModelParts(canvas, camera);
   let curtainClosed = 0;
   let curtainTarget = 0;
   let curtainVel = 0;
@@ -517,9 +513,6 @@ export function createStandaloneStudyRoom(
   const uCurtainClosed = { value: 0 };
   const uCurtainPhase = { value: 0 };
 
-  let wallClockHourHand: THREE.Object3D | null = null;
-  let wallClockMinuteHand: THREE.Object3D | null = null;
-  let wallClockSecondHand: THREE.Object3D | null = null;
   const clockInitWallMs = Date.now();
   const updateWallClockHands = () => {
     const elapsedHours = (Date.now() - clockInitWallMs) / 3_600_000;
@@ -529,13 +522,12 @@ export function createStandaloneStudyRoom(
     const mins = totalMinutes % 60;
     const hrs12 = liveHour % 12;
     // Looking at +X wall from inside the room: +rotation.x tilts +Y toward +Z (left), so clockwise is negative rotation.x
-    if (wallClockSecondHand) wallClockSecondHand.rotation.x = -(totalSeconds / 60) * Math.PI * 2;
-    if (wallClockMinuteHand) wallClockMinuteHand.rotation.x = -(mins / 60) * Math.PI * 2;
-    if (wallClockHourHand) wallClockHourHand.rotation.x = -(hrs12 / 12) * Math.PI * 2;
+    if (parts.hands.second) parts.hands.second.rotation.x = -(totalSeconds / 60) * Math.PI * 2;
+    if (parts.hands.minute) parts.hands.minute.rotation.x = -(mins / 60) * Math.PI * 2;
+    if (parts.hands.hour) parts.hands.hour.rotation.x = -(hrs12 / 12) * Math.PI * 2;
   };
   const edgeMats = new Map<HotspotId, THREE.LineBasicMaterial>();
   const edgeLinesByHotspot = new Map<HotspotId, THREE.LineSegments[]>();
-  const hotspotMeshesById = new Map<HotspotId, THREE.Mesh[]>();
   const hotspotEdgeAlpha = new Map<HotspotId, number>();
 
   const getEdgeMaterial = (id: HotspotId): THREE.LineBasicMaterial => {
@@ -557,7 +549,7 @@ export function createStandaloneStudyRoom(
   // 按需延迟生成 EdgesGeometry：指针初次 Hover 到该交互热区时才构建并缓存
   const ensureHotspotEdges = (id: HotspotId) => {
     if (edgeLinesByHotspot.has(id)) return;
-    const meshes = hotspotMeshesById.get(id);
+    const meshes = parts.hotspotMeshesById.get(id);
     if (!meshes || meshes.length === 0) return;
     const mat = getEdgeMaterial(id);
     const lines: THREE.LineSegments[] = [];
@@ -920,13 +912,12 @@ export function createStandaloneStudyRoom(
 
         if (mesh.name === 'Mesh_WindowGlass') {
           mesh.material = windowSkyMat;
-          opaqueRoomMeshes.push(mesh);
+          parts.register(mesh, gltf.scene);
           return;
         }
         if (mesh.name === 'Mesh_SkylightGlass') {
           mesh.material = skylightMat;
-          mesh.userData.hotspotId = 'scope-door' satisfies HotspotId;
-          hotspotPickMeshes.push(mesh);
+          parts.register(mesh, gltf.scene);
           return;
         }
 
@@ -1078,78 +1069,7 @@ export function createStandaloneStudyRoom(
         });
         mesh.material = Array.isArray(mesh.material) ? nextMats : nextMats[0];
 
-        const firstMatName =
-          (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material)?.name || '';
-        const isGlassOrGlow =
-          firstMatName === 'Mat_Glass' ||
-          firstMatName === 'Mat_WarmGlow' ||
-          firstMatName === 'Mat_LampShade';
-        const isCurtainOrShade =
-          mesh.name === 'Curtain_Left' ||
-          mesh.name === 'Curtain_Right' ||
-          mesh.parent?.name === 'Curtain_Left' ||
-          mesh.parent?.name === 'Curtain_Right' ||
-          mesh.name === 'Mesh_LampShade' ||
-          mesh.name === 'FL_Shade';
-        const isSurfaceOnly =
-          mesh.name.startsWith('Arch_Room') ||
-          firstMatName === 'Mat_Floor' ||
-          firstMatName === 'Mat_Rug' ||
-          firstMatName === 'Mat_MandalaRug';
-        mesh.receiveShadow = !isGlassOrGlow;
-        mesh.castShadow = !isGlassOrGlow && !isSurfaceOnly && !isCurtainOrShade;
-
-        if (mesh.name === 'Wall_Clock_HourHand') {
-          mesh.geometry.computeBoundingBox();
-          const box = mesh.geometry.boundingBox;
-          if (box && Math.abs(box.min.y + box.max.y) < 0.01) mesh.geometry.translate(0, 0.034, 0);
-          wallClockHourHand = mesh;
-          mesh.userData.hotspotId = 'clock-time' satisfies HotspotId;
-          hotspotPickMeshes.push(mesh);
-          return;
-        }
-        if (mesh.name === 'Wall_Clock_MinuteHand') {
-          mesh.geometry.computeBoundingBox();
-          const box = mesh.geometry.boundingBox;
-          if (box && Math.abs(box.min.y + box.max.y) < 0.01) mesh.geometry.translate(0, 0.05, 0);
-          wallClockMinuteHand = mesh;
-          mesh.userData.hotspotId = 'clock-time' satisfies HotspotId;
-          hotspotPickMeshes.push(mesh);
-          return;
-        }
-        if (mesh.name === 'Wall_Clock_SecondHand') {
-          mesh.geometry.computeBoundingBox();
-          const box = mesh.geometry.boundingBox;
-          if (box && Math.abs(box.min.y + box.max.y) < 0.01) mesh.geometry.translate(0, 0.054, 0);
-          wallClockSecondHand = mesh;
-          mesh.userData.hotspotId = 'clock-time' satisfies HotspotId;
-          hotspotPickMeshes.push(mesh);
-          return;
-        }
-
-        if (mesh.name === 'Curtain_Left' || mesh.parent?.name === 'Curtain_Left') {
-          curtainLeft = mesh.name === 'Curtain_Left' ? mesh : mesh.parent;
-          mesh.userData.isCurtain = true;
-          curtainPickMeshes.push(mesh);
-          return;
-        }
-        if (mesh.name === 'Curtain_Right' || mesh.parent?.name === 'Curtain_Right') {
-          curtainRight = mesh.name === 'Curtain_Right' ? mesh : mesh.parent;
-          mesh.userData.isCurtain = true;
-          curtainPickMeshes.push(mesh);
-          return;
-        }
-
-        const hotspotId = resolveHotspotId(mesh, glbRoot);
-        if (hotspotId) {
-          mesh.userData.hotspotId = hotspotId;
-          hotspotPickMeshes.push(mesh);
-          const list = hotspotMeshesById.get(hotspotId) ?? [];
-          list.push(mesh);
-          hotspotMeshesById.set(hotspotId, list);
-        } else if (mesh.name.startsWith('Arch_Room') || mesh.name.startsWith('Arch_Bookcase')) {
-          opaqueRoomMeshes.push(mesh);
-        }
+        parts.register(mesh, gltf.scene);
       });
 
       applyThemeToMaterials(activeTheme);
@@ -1175,47 +1095,17 @@ export function createStandaloneStudyRoom(
         scheduleFrame();
       }
     } catch (err) {
-      onError?.(err);
+      if (!disposed) onError?.(err);
     }
   };
 
   // ---- 射线拾取 & 交互 ----
-  const raycaster = new THREE.Raycaster();
-  const pointerNdc = new THREE.Vector2();
   let pointerDown = false;
   let movedPx = 0;
   let lastX = 0;
   let lastY = 0;
   let hoveredFurniture: HotspotId | null = null;
   let hoveredBookId: string | null = null;
-
-  const pickAt = (
-    clientX: number,
-    clientY: number,
-  ): { bookId?: string; furnitureId?: HotspotId; isCurtain?: boolean } => {
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return {};
-    pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-    pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-    raycaster.setFromCamera(pointerNdc, camera);
-
-    const targets: THREE.Object3D[] = [
-      ...(books.getActiveBook() ? [] : books.hitMeshes),
-      ...curtainPickMeshes,
-      ...hotspotPickMeshes,
-      ...opaqueRoomMeshes,
-    ];
-    const hits = raycaster.intersectObjects(targets, false);
-    if (hits.length > 0) {
-      const first = hits[0].object;
-      if (first.userData.isCurtain) return { isCurtain: true };
-      const bookId = first.userData.bookId as string | undefined;
-      if (bookId && !books.getActiveBook()) return { bookId };
-      const furnitureId = first.userData.hotspotId as HotspotId | undefined;
-      if (furnitureId) return { furnitureId };
-    }
-    return {};
-  };
 
   const clearHover = () => {
     if (!hoveredBookId && !hoveredFurniture) return;
@@ -1470,7 +1360,7 @@ export function createStandaloneStudyRoom(
       canvas.style.cursor = 'grab';
       return;
     }
-    const hit = pickAt(e.clientX, e.clientY);
+    const hit = parts.pickAt(books, e.clientX, e.clientY);
     if (hit.isCurtain) {
       hoveredBookId = null;
       hoveredFurniture = null;
@@ -1548,7 +1438,7 @@ export function createStandaloneStudyRoom(
     if (!wasDragging || wasPinch || movedPx >= tapSlop || modalOpen || inScope || enteringScope)
       return;
 
-    const hit = pickAt(e.clientX, e.clientY);
+    const hit = parts.pickAt(books, e.clientX, e.clientY);
     if (hit.isCurtain) {
       clearHover();
       curtainTarget = curtainTarget > 0.5 ? 0 : 1;
@@ -1764,8 +1654,7 @@ export function createStandaloneStudyRoom(
         }
       }
       const sx = 1.0 + curtainClosed * 2.05;
-      if (curtainLeft) curtainLeft.scale.x = sx;
-      if (curtainRight) curtainRight.scale.x = sx;
+      parts.scaleCurtains(sx);
       uCurtainVel.value = curtainVel;
       uCurtainSway.value = curtainSway;
       uCurtainScaleX.value = sx;

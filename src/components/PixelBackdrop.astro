@@ -220,6 +220,8 @@ const {
       if (!st) return;
       if (st.frame) cancelAnimationFrame(st.frame);
       window.removeEventListener('resize', st.onResize);
+      document.removeEventListener('visibilitychange', st.redraw);
+      st.motion.removeEventListener('change', st.redraw);
       window.removeEventListener('pointerdown', st.onDown);
       if (st.themeWatcher) st.themeWatcher.disconnect();
       if (st.canvas && st.canvas.parentNode) st.canvas.parentNode.removeChild(st.canvas);
@@ -288,14 +290,14 @@ const {
       var dpr = Math.min(window.devicePixelRatio || 1, 2);
       var basePixel = num('pixelSize', 4);
       var speed = num('speed', 0.5);
-      var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
       var clickPos = new Float32Array(MAX_CLICKS * 2).fill(-1);
       var clickTime = new Float32Array(MAX_CLICKS);
       var clickIx = 0;
       var start = performance.now();
 
-      var state = { gl: gl, canvas: canvas, frame: null, onResize: null, onDown: null, themeWatcher: null };
+      var state = { gl: gl, canvas: canvas, frame: null, motion: motion, redraw: redraw, onResize: null, onDown: null, themeWatcher: null };
 
       function applyTheme() {
         var css = getComputedStyle(document.documentElement);
@@ -303,6 +305,7 @@ const {
         var dark = document.documentElement.dataset.theme === 'dark';
         gl.useProgram(prog);
         gl.uniform3f(u.color, rgb[0], rgb[1], rgb[2]);
+        redraw();
         host.style.opacity = dark ? num('opacityDark', 0.26) : num('opacityLight', 0.22);
       }
 
@@ -320,12 +323,18 @@ const {
         gl.useProgram(prog);
         gl.uniform2f(u.res, w, h);
         gl.uniform1f(u.pixel, basePixel * dpr);
+        redraw();
+      }
+
+      function redraw() {
+        if (!document.hidden && state.frame === null) state.frame = requestAnimationFrame(draw);
       }
 
       function draw(now) {
+        state.frame = null;
         // 标签页在后台时不烧 GPU
         if (!document.hidden) {
-          var t = reduced ? 0 : ((now - start) / 1000) * speed;
+          var t = motion.matches ? 0 : ((now - start) / 1000) * speed;
           gl.useProgram(prog);
           gl.uniform1f(u.time, t);
           gl.uniform2fv(u.clickPos, clickPos);
@@ -334,11 +343,12 @@ const {
           gl.clear(gl.COLOR_BUFFER_BIT);
           gl.drawArrays(gl.TRIANGLES, 0, 3);
         }
-        state.frame = requestAnimationFrame(draw);
+        if (!motion.matches) redraw();
       }
 
       state.onResize = resize;
       state.onDown = function (event) {
+        if (motion.matches) return;
         var rect = host.getBoundingClientRect();
         clickPos[clickIx * 2] = (event.clientX - rect.left) * dpr;
         clickPos[clickIx * 2 + 1] = (rect.height - (event.clientY - rect.top)) * dpr;
@@ -360,14 +370,16 @@ const {
       state.themeWatcher = new MutationObserver(applyTheme);
       state.themeWatcher.observe(document.documentElement, {
         attributes: true,
-        attributeFilter: ['data-theme'],
+        attributeFilter: ['data-theme', 'data-palette'],
       });
 
       host.appendChild(canvas);
       host.dataset.ready = '1';
       window.__nnPixels = state;
 
-      state.frame = requestAnimationFrame(draw);
+      document.addEventListener('visibilitychange', redraw);
+      motion.addEventListener('change', redraw);
+      redraw();
     }
 
     document.addEventListener('astro:page-load', init);

@@ -129,22 +129,12 @@ const summary = entry?.data.summary ?? '';
 <script>
   import { mountJelly } from '../../game/jelly/game';
 
-  let destroy: (() => void) | null = null;
-
-  function boot() {
+  import { onPageMount } from '@shared/utils/lifecycle';
+  onPageMount(() => {
     const root = document.querySelector<HTMLElement>('[data-jelly]');
-    if (!root || root.dataset.mounted) return;
-    root.dataset.mounted = '1';
-    destroy = mountJelly(root);
-  }
-
-  // 这段脚本可能在第一次 astro:page-load 之后才执行，所以先跑一次
-  boot();
-  document.addEventListener('astro:page-load', boot);
-  document.addEventListener('astro:before-swap', () => {
-    destroy?.();
-    destroy = null;
-  });
+    if (!root) return;
+    return mountJelly(root);
+  }, '[data-jelly]');
 </script>
 
 <style>

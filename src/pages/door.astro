@@ -2,17 +2,17 @@
 import { DOOR_BOOT_STAGES } from '@features/door/boot-progress';
 import DoorBootArt from '@features/door/DoorBootArt.astro';
 import '@features/door/door.css';
+import { AZIMUTH_LABELS, DOOR_STAR_NODES } from '@features/door/cosmos/nodes';
 import { layoutMonumentTitle } from '@features/door/monument-titles';
 import StudyLoaderArt from '@features/study-room/StudyLoaderArt.astro';
-import { AZIMUTH_LABELS, DOOR_STAR_NODES } from '@shared/cosmos/nodes';
 import '@shared/styles/ruin-loader.css';
+import { SCALE_TICKS } from '@features/door/constants';
+import { probeMeta } from '@features/door/probes';
 // 门户页：站在绕黑洞公转的空间站观景甲板上望向黑洞。按住拖动可以 360° 看，一拖动镜头就慢慢退出
 // 空间站、变成绕黑洞的自由视角（可以一直转到正上方俯视）；双击回到甲板。
 // 点黑洞（或引线上的文字）俯冲进去，落到思维导图首页；五个分类各是一个绕黑洞运行的探测器，点了直接去那个分类。
 // 每个会话第一次打开首页时会被送到这里（判断写在 BaseLayout 的首帧脚本里）
 import { branches, site } from '../config/site';
-import { SCALE_TICKS } from '../door/constants';
-import { probeMeta } from '../door/probes';
 import { type ContentKind, entryCover, formatDate, getPublished, thumbUrl } from '../lib/content';
 
 // 终端屏幕：点探测器后镜头飞过去停靠，屏幕上是这个分类此刻的样子。
@@ -59,7 +59,6 @@ const wallMonument = layoutMonumentTitle('斯隆长城', 84);
     <meta name="theme-color" content="#020308" />
     <title>{site.name}</title>
     <link rel="icon" href="/icon-64.png" type="image/png" sizes="64x64" />
-    <link rel="prefetch" href="/" />
     <script is:inline>
       try {
         sessionStorage.setItem('nn-entered', '1');
@@ -148,6 +147,7 @@ const wallMonument = layoutMonumentTitle('斯隆长城', 84);
         var cap = 0.22;
         var done = false;
         var finishing = false;
+        var returning = false;
         var lastLabel = labelEl ? labelEl.textContent.trim() : '';
         var lastPct = -1;
         var last = performance.now();
@@ -203,7 +203,7 @@ const wallMonument = layoutMonumentTitle('斯隆长城', 84);
           last = now;
           var ceiling = done ? 1 : Math.min(cap, 0.95);
           var goal = Math.max(floor, shown + (ceiling - shown) * Math.min(dt * (done ? 1.8 : 0.6), 1));
-          shown += (goal - shown) * Math.min(dt * (done ? 10 : 5), 1);
+          shown += (goal - shown) * Math.min(dt * (done ? (returning || reduced ? 24 : 10) : 5), 1);
           if (!done) shown = Math.min(shown, 0.95);
           if (done && 1 - shown < 0.004) {
             shown = 1;
@@ -217,10 +217,10 @@ const wallMonument = layoutMonumentTitle('斯隆长城', 84);
                     function () {
                       root.hidden = true;
                     },
-                    reduced ? 140 : 620,
+                    reduced ? 140 : returning ? 200 : 620,
                   );
                 },
-                reduced ? 40 : 240,
+                returning ? 0 : reduced ? 40 : 240,
               );
             }
             return;
@@ -234,8 +234,10 @@ const wallMonument = layoutMonumentTitle('斯隆长城', 84);
             floor = Math.max(floor, Math.min(value, 0.95));
             cap = Math.max(cap, Math.min(nextCap || value, 0.95));
           },
-          done: function () {
+          done: function (revisit) {
             if (done) return;
+            returning = revisit === true;
+            if (returning && !reduced) root.style.transitionDuration = '180ms';
             floor = 1;
             cap = 1;
             done = true;

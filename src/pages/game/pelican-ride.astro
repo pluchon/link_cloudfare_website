@@ -208,27 +208,18 @@ const summary = entry?.data.summary ?? '';
   import { mountPelican } from '@features/pelican/game-session';
   import { supportsWebGL2 } from '@shared/utils/webgl';
 
-  let destroy: (() => void) | null = null;
-
-  function boot() {
+  import { onPageMount } from '@shared/utils/lifecycle';
+  onPageMount(() => {
     const root = document.querySelector<HTMLElement>('[data-pelican]');
-    if (!root || root.dataset.mounted) return;
-    root.dataset.mounted = '1';
+    if (!root) return;
     if (!supportsWebGL2()) {
       const nogl = root.querySelector<HTMLElement>('[data-nogl]');
       if (nogl) nogl.hidden = false;
       root.dataset.state = 'nogl';
       return;
     }
-    destroy = mountPelican(root);
-  }
-
-  boot();
-  document.addEventListener('astro:page-load', boot);
-  document.addEventListener('astro:before-swap', () => {
-    destroy?.();
-    destroy = null;
-  });
+    return mountPelican(root);
+  }, '[data-pelican]');
 </script>
 
 <style>

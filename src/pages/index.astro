@@ -5,6 +5,7 @@ import TimeDialHost from '@features/study-room/TimeDialHost';
 import '@features/study-room/room-ui.css';
 import { roomAssets as studyAssets } from '@shared/assets/room';
 import '@shared/styles/ruin-loader.css';
+import type { BranchKey, HotspotId, RoomPayload } from '@features/study-room/types';
 import KindIcon from '../components/KindIcon.astro';
 import { branches, games as fallbackGames, palettes, profile, site } from '../config/site';
 import galleryRaw from '../content/gallery.json';
@@ -22,7 +23,6 @@ import {
   thumbUrl,
 } from '../lib/content';
 import bookColorsRaw from '../room/book-colors.json';
-import type { BranchKey, HotspotId, RoomPayload } from '../room/types';
 
 const bookColors = bookColorsRaw as Record<string, string>;
 
@@ -514,7 +514,7 @@ const featureNav: {
             </div>
           </div>
 
-          <a class="room-dock__tool" href="/door/" aria-label="前往斯隆长城星图">
+          <a class="room-dock__tool" href="/door/" data-astro-reload aria-label="前往斯隆长城星图">
             <svg
               viewBox="0 0 24 24"
               fill="none"
@@ -544,6 +544,6 @@ const featureNav: {
     import { initStudyRoomPage } from '@features/study-room/room-client';
 
     import {onPageMount} from '@shared/utils/lifecycle';
-    onPageMount(initStudyRoomPage);
+    onPageMount(initStudyRoomPage, '[data-room-stage]');
   </script>
 </BaseLayout>

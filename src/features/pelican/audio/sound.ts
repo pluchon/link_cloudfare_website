@@ -154,8 +154,6 @@ const NATURE: Record<string, Nature> = {
 export interface Sound {
   // 进页面就调用：开始下载音效，这一步不出声，不需要玩家先点
   preload(): void;
-  // 进页面就调用：音效和全部配乐都下下来（缓存里有的直接拿），progress 报 0 到 1 的进度，全部下完（或者下不了）时兑现
-  preloadAll(progress: (part: number) => void): Promise<void>;
   // 先把这几个场景的配乐下载下来（不出声）
   fetchScenes(names: readonly string[]): void;
   // 必须在点击事件里调用：建音频环境，把下载好的文件解码
@@ -246,15 +244,15 @@ export function createSound(): Sound {
     }
   };
 
-  const fetchSong = (slug: string, progress?: (part: number) => void) => {
+  const fetchSong = (slug: string) => {
     if (!songs[slug]) return null;
-    let file = songFiles.get(slug);
-    if (!file) {
-      file = download(songUrl(slug), progress);
-      songFiles.set(slug, file);
-    } else {
-      void file.then(() => progress?.(1));
-    }
+    const existing = songFiles.get(slug);
+    if (existing) return existing;
+    const file = download(songUrl(slug));
+    songFiles.set(slug, file);
+    void file.then((data) => {
+      if (!data) songFiles.delete(slug);
+    });
     return file;
   };
 
@@ -264,6 +262,9 @@ export function createSound(): Sound {
     if (!buffer && file && context) {
       buffer = decode(file);
       songBuffers.set(slug, buffer);
+      void buffer.then((decoded) => {
+        if (!decoded) songBuffers.delete(slug);
+      });
     }
     return buffer ?? null;
   };
@@ -296,12 +297,13 @@ export function createSound(): Sound {
   };
 
   const follow = () => {
+    if (muted || disposed) return;
     const slug = wanted;
     const buffer = slug ? bufferOf(slug) : null;
     if (!buffer) return;
     void buffer.then((ready) => {
       // 解码完的时候可能已经又换了场景，那就不放这一首了
-      if (ready && wanted === slug) switchTo(slug, ready);
+      if (ready && !disposed && !muted && wanted === slug) switchTo(slug, ready);
     });
   };
 
@@ -519,27 +521,28 @@ export function createSound(): Sound {
     }
   };
 
-  return {
+  let decodingEffects = false;
+  const prepareEffects = () => {
+    if (!context || !sfxFile || effects || muted || decodingEffects) return;
+    decodingEffects = true;
+    void decode(sfxFile).then((buffer) => {
+      if (disposed) return;
+      decodingEffects = false;
+      effects = buffer;
+      if (bellWaiting) sound.play('bell');
+      bellWaiting = false;
+    });
+  };
+
+  const sound: Sound = {
     preload() {
       if (disposed) return;
-      sfxFile ??= download(SFX_URL);
-    },
-    async preloadAll(progress) {
-      if (disposed) return;
+      if (muted || sfxFile) return;
       void dropOldCaches();
-      const slugs = Object.keys(songs);
-      const parts = new Array(slugs.length + 1).fill(0);
-      const report = (index: number) => (part: number) => {
-        parts[index] = part;
-        progress(parts.reduce((sum, value) => sum + value, 0) / parts.length);
-      };
-      sfxFile ??= download(SFX_URL, report(0));
-      const files = [sfxFile, ...slugs.map((slug, i) => fetchSong(slug, report(i + 1)))];
-      await Promise.all(files.map((file) => file ?? Promise.resolve(null)));
-      progress(1);
+      sfxFile = download(SFX_URL);
     },
     fetchScenes(names) {
-      if (disposed) return;
+      if (disposed || muted) return;
       for (const name of names) {
         const slug = sceneSongs[name];
         if (slug) fetchSong(slug);
@@ -596,13 +599,7 @@ export function createSound(): Sound {
       }
       natureTimer = window.setInterval(tickNature, 250);
       this.preload();
-      if (sfxFile) {
-        void decode(sfxFile).then((buffer) => {
-          effects = buffer;
-          if (bellWaiting) this.play('bell');
-          bellWaiting = false;
-        });
-      }
+      prepareEffects();
       follow();
     },
     setScene(name) {
@@ -628,7 +625,7 @@ export function createSound(): Sound {
       extraWind = Math.max(0, Math.min(1, amount));
     },
     play(name, volume = 1) {
-      if (!effects && name === 'bell') bellWaiting = true;
+      if (!muted && !effects && name === 'bell') bellWaiting = true;
       if (!context || !effectBus || !effects || muted) return;
       const now = context.currentTime;
       let part: string = name;
@@ -680,6 +677,11 @@ export function createSound(): Sound {
     },
     setMuted(value) {
       muted = value;
+      if (!muted) {
+        this.preload();
+        prepareEffects();
+        follow();
+      }
       if (master && context) master.gain.setTargetAtTime(value ? 0 : 1, context.currentTime, 0.03);
       writeLocal(STORE_KEY, value ? 'off' : 'on');
     },
@@ -695,4 +697,5 @@ export function createSound(): Sound {
       context = null;
     },
   };
+  return sound;
 }

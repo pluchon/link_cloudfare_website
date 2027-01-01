@@ -1,5 +1,5 @@
-import { STAR_NODES, type StarNodeSpec } from '@shared/cosmos/nodes';
-import type { MiniPoint } from '@shared/cosmos/starmap';
+import { STAR_NODES, type StarNodeSpec } from './cosmos/nodes';
+import type { MiniPoint } from './cosmos/starmap';
 
 export interface MiniMapExtras {
   shipPos?: { x: number; y: number; z: number } | null;

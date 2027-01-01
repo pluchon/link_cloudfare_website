@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import type { HotspotId } from '@/room/types';
+import type { HotspotId } from './types';
 export function resolveHotspotId(
   obj: THREE.Object3D,
   stopAt: THREE.Object3D | null,

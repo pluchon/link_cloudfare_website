@@ -22,6 +22,7 @@ ssl/
 
 # temp
 test-output/
+.wrangler/
 __pycache__/
 *.pyc
 scripts/speech/**/*.mp3

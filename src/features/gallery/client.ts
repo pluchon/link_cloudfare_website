@@ -2,7 +2,7 @@ import { onPageMount } from '@shared/utils/lifecycle';
 
 function wireGallery() {
   const root = document.querySelector<HTMLElement>('[data-gallery-grid]');
-  if (!root || root.dataset.wired) return;
+  if (!root) return;
   const section = root.closest('.gallery-body');
   const foot = section?.querySelector<HTMLElement>('[data-gallery-foot]');
   const more = section?.querySelector<HTMLButtonElement>('[data-gallery-more]');
@@ -29,7 +29,8 @@ function wireGallery() {
   const nextBtn = dialog?.querySelector<HTMLButtonElement>('[data-lb-next]');
   if (!foot || !more || !galleryEnd || !empty || !dialog || !media || !lbStatus || !download)
     return;
-  root.dataset.wired = '1';
+  const events = new AbortController();
+  const options = { signal: events.signal };
 
   const batchSize = 12;
   let matching = cells;
@@ -160,48 +161,71 @@ function wireGallery() {
   }
 
   filterBtns.forEach((button) => {
-    button.addEventListener('click', () => selectCategory(button.dataset.galleryFilter ?? '全部'));
+    button.addEventListener(
+      'click',
+      () => selectCategory(button.dataset.galleryFilter ?? '全部'),
+      options,
+    );
   });
 
-  more.addEventListener('click', () => showBatch());
+  more.addEventListener('click', () => showBatch(), options);
 
-  root.addEventListener('click', (event) => {
-    const hit = (event.target as HTMLElement).closest('[data-open-gallery]');
-    const cell = hit?.closest<HTMLElement>('[data-gallery-item]');
-    if (cell) openAt(matching.indexOf(cell));
-  });
+  root.addEventListener(
+    'click',
+    (event) => {
+      const hit = (event.target as HTMLElement).closest('[data-open-gallery]');
+      const cell = hit?.closest<HTMLElement>('[data-gallery-item]');
+      if (cell) openAt(matching.indexOf(cell));
+    },
+    options,
+  );
 
-  prevBtn?.addEventListener('click', () => step(-1));
-  nextBtn?.addEventListener('click', () => step(1));
+  prevBtn?.addEventListener('click', () => step(-1), options);
+  nextBtn?.addEventListener('click', () => step(1), options);
 
-  dialog.addEventListener('click', (e) => {
-    if (e.target === dialog || (e.target as HTMLElement).closest('[data-lb-close]')) {
-      dialog.close();
-    }
-  });
+  dialog.addEventListener(
+    'click',
+    (e) => {
+      if (e.target === dialog || (e.target as HTMLElement).closest('[data-lb-close]')) {
+        dialog.close();
+      }
+    },
+    options,
+  );
 
-  dialog.addEventListener('close', () => {
-    if (dialog.open) return;
-    imageRequest++;
-    pendingImage?.removeAttribute('src');
-    pendingImage = undefined;
-    media.replaceChildren();
-  });
+  dialog.addEventListener(
+    'close',
+    () => {
+      if (dialog.open) return;
+      imageRequest++;
+      pendingImage?.removeAttribute('src');
+      pendingImage = undefined;
+      media.replaceChildren();
+    },
+    options,
+  );
 
-  dialog.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowLeft') {
-      e.preventDefault();
-      step(-1);
-    } else if (e.key === 'ArrowRight') {
-      e.preventDefault();
-      step(1);
-    }
-  });
+  dialog.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        step(-1);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        step(1);
+      }
+    },
+    options,
+  );
 
   selectCategory('全部');
   return () => {
+    events.abort();
+    imageRequest++;
+    pendingImage?.removeAttribute('src');
     observer?.disconnect();
     if (dialog.open) dialog.close();
   };
 }
-onPageMount(wireGallery);
+onPageMount(wireGallery, '[data-gallery-grid]');

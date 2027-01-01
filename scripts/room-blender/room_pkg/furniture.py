@@ -1,4 +1,4 @@
-"""Furniture, bookshelf (exact src/room/books.ts coords), desk, CRT TV, gallery, and lounge."""
+"""Furniture, bookshelf (exact src/features/study-room/books.ts coords), desk, CRT TV, gallery, and lounge."""
 from __future__ import annotations
 
 import math
@@ -126,7 +126,7 @@ def build_furniture(mats: dict[str, bpy.types.Material], S, D) -> None:
         S("Decor_Lounge", add_box(f"Chair_Back_Wing_{s}", local_pt((chair_cx, 0.74, chair_cz), chair_ry, (s * 0.22, 0.0, 0.19)), (0.085, 0.39, 0.040), mats["wood_light"], bevel=0.012, bevel_segs=2, rot_y=chair_ry - s * 0.42, rot_x=0.12))
     S("Decor_Lounge", add_plush_cushion("Chair_Back_Pad", local_pt((chair_cx, 0.74, chair_cz), chair_ry, (0.0, 0.0, 0.19)), (0.41, 0.36, 0.044), mats["upholstery"], (0.12, 0.0, chair_ry)))
 
-    # 3. 5-Section Oak Bookshelf (EXACT src/room/books.ts coords!)
+    # 3. 5-Section Oak Bookshelf (EXACT src/features/study-room/books.ts coords!)
     S("Arch_Bookcase", add_box("BC_Kick", (-3.15, 0.075, -1.05), (0.42, 0.15, 2.58), mats["wood_mid"], bevel=0.006))
     S("Arch_Bookcase", add_box("BC_Back", (-3.355, 1.40, -1.05), (0.03, 2.56, 2.56), mats["wood_mid"], bevel=0.003))
     S("Arch_Bookcase", add_box("BC_Stile_L", (-3.14, 1.41, -2.33), (0.45, 2.56, 0.045), mats["wood_light"], bevel=0.008))

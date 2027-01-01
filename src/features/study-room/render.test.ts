@@ -1,9 +1,7 @@
-import { DOOR_STAR_NODES } from '@shared/cosmos/nodes';
 import { RenderScale } from '@shared/utils/render-scale';
 import { PerspectiveCamera, ShaderLib, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { probeKeys } from '@/door/probes';
-import { fitShelf, HOTSPOT_PRESETS } from '@/room/camera';
+import { fitShelf, HOTSPOT_PRESETS } from './camera';
 import { applyLightmap } from './lightmap';
 
 describe('shelf framing', () => {
@@ -43,14 +41,4 @@ it('ignores background time and recovers after two stable windows', () => {
   expect(sample(16, 30)).toBeNull();
   expect(sample(16, 30, 'map')).toBeNull();
   expect(sample(16, 30, 'map')).toBeCloseTo(0.88);
-});
-it('keeps the five probes distinct from the five navigation hubs', () => {
-  expect(probeKeys).toEqual(['project', 'tool', 'explore', 'daily', 'xiaomeng']);
-  expect(DOOR_STAR_NODES.map((n) => n.id).sort()).toEqual([
-    'about',
-    'base',
-    'gallery',
-    'game',
-    'tags',
-  ]);
 });

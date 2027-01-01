@@ -1,9 +1,13 @@
-import { AZIMUTH_LABELS, DOOR_STAR_NODES } from '@shared/cosmos/nodes';
 import { requireElement } from '@shared/utils/dom';
-import { probeKeys } from '@/door/probes';
-import { mountDoor, supportsWebGL2 } from '@/door/scene';
+import { readSession, STORAGE_KEYS, writeSession } from '@shared/utils/storage';
+import { AZIMUTH_LABELS, DOOR_STAR_NODES } from './cosmos/nodes';
+import { probeKeys } from './probes';
+import { mountDoor, supportsWebGL2 } from './scene';
 
-type Boot = { reach: (value: number, nextCap?: number) => void; done: () => void };
+type Boot = {
+  reach: (value: number, nextCap?: number) => void;
+  done: (returning?: boolean) => void;
+};
 const boot = (window as unknown as { __boot?: Boot }).__boot;
 boot?.reach(0.45, 0.66);
 
@@ -63,7 +67,11 @@ if (supportsWebGL2()) {
       guide: pick<HTMLElement>('[data-guide]'),
     },
     onProgress: (floor, cap) => boot?.reach(floor, cap),
-    onReady: () => boot?.done(),
+    onReady: () => {
+      const returning = readSession(STORAGE_KEYS.doorReady) === '1';
+      writeSession(STORAGE_KEYS.doorReady, '1');
+      boot?.done(returning);
+    },
   });
   window.addEventListener('pagehide', (event) => {
     if (!event.persisted) controller.dispose();

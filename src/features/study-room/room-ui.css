@@ -547,6 +547,13 @@
     border-color var(--dur-1) var(--ease-out);
 }
 
+/* 展开的右页向前倾斜，外缘高出书脊约 2.4rem，关闭按钮须在纸面前。 */
+@media (width > 52rem) {
+  .book-close-x {
+    transform: translateZ(2.5rem);
+  }
+}
+
 .book-close-x:hover {
   color: var(--room-accent);
   border-color: var(--room-accent);

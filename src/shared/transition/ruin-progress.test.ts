@@ -6,7 +6,7 @@ import {
   getStudyLoaderPercent,
   STUDY_LOADER_DONE_LABEL,
   STUDY_LOADER_STAGES,
-} from './loader-progress';
+} from './ruin-progress';
 
 describe('study-room loader progression', () => {
   it('walks through all 7 narrative stages in order and only enters ready state at 100%', () => {

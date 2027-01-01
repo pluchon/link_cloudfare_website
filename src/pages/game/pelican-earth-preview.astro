@@ -27,11 +27,21 @@ const views = ['全岛', '高桥', '冰洞', '裂谷', '港湾', '红岩'];
 
 <script>
   import { onPageMount } from '@shared/utils/lifecycle';
-  import { mountSurvey } from '@features/pelican/earth-next/preview';
-  onPageMount(() => {
-    const root = document.querySelector<HTMLElement>('[data-survey]');
-    if (root) return mountSurvey(root);
-  });
+  if (import.meta.env.DEV) {
+    onPageMount(() => {
+      const root = document.querySelector<HTMLElement>('[data-survey]');
+      if (!root) return;
+      let active = true;
+      let dispose: (() => void) | undefined;
+      void import('@features/pelican/earth-next/preview').then(({ mountSurvey }) => {
+        if (active && root.isConnected) dispose = mountSurvey(root);
+      });
+      return () => {
+        active = false;
+        dispose?.();
+      };
+    });
+  }
 </script>
 
 <style>

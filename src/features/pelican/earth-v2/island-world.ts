@@ -32,6 +32,7 @@ import {
   type CompanionKind,
   type PaveKind,
 } from './climate-profiles';
+import { disposeObjectSubtree } from './dispose-model';
 import type { PropInstancesData } from './instances';
 import { paveTexture } from './pave';
 import type { SplineFrame, SplineGraph } from './spline-graph';
@@ -385,20 +386,6 @@ function normalizeName(name: string): string {
   return name.toLowerCase().replace(/\.\d+$/, '');
 }
 
-function disposeObjectSubtree(root: THREE.Object3D): void {
-  root.traverse((node) => {
-    if (node instanceof THREE.Mesh || node instanceof THREE.Points || node instanceof THREE.Line) {
-      node.geometry.dispose();
-      const mat = node.material;
-      if (Array.isArray(mat)) {
-        for (const m of mat) m.dispose();
-      } else {
-        mat.dispose();
-      }
-    }
-  });
-}
-
 function createSoftDiscTexture(rgbaInner: string, rgbaOuter: string): THREE.CanvasTexture {
   const size = 256;
   const canvas = document.createElement('canvas');
@@ -692,6 +679,7 @@ function normalizeHue(color: THREE.Color): THREE.Color {
 }
 
 export class IslandWorld {
+  private disposed = false;
   readonly group = new THREE.Group();
   readonly graph: SplineGraph;
   readonly sunLight: THREE.DirectionalLight;
@@ -1072,62 +1060,49 @@ export class IslandWorld {
   ): Promise<void> {
     const terrainGlb = options?.terrainGlb ?? 'island_terrain.glb';
     const includeSilhouette = options?.includeSilhouette ?? terrainGlb === 'island_terrain.glb';
+    if (this.disposed) {
+      if (options?.preloadedTerrainScene) disposeObjectSubtree(options.preloadedTerrainScene);
+      return;
+    }
     const bundle = createPelicanGltfLoader();
+    // Draco 解码可能晚于离岛。只释放这次加载的独占模型，不再修改已卸载的场景。
+    const load = async (file: PelicanAssetFilename, install: (model: THREE.Group) => void) => {
+      if (this.disposed) return false;
+      try {
+        const { scene } = await bundle.loader.loadAsync(pelicanAssetUrl(file));
+        if (this.disposed) {
+          disposeObjectSubtree(scene);
+          return false;
+        }
+        install(scene);
+        return true;
+      } catch {
+        // 各模型独立降级。地形有程序化后备，其他可选模型允许缺失。
+        return false;
+      }
+    };
     try {
-      let terrainLoaded = false;
       if (options?.preloadedTerrainScene) {
         this.installTerrain(options.preloadedTerrainScene);
-        terrainLoaded = true;
       } else {
-        try {
-          const terrainGltf = await bundle.loader.loadAsync(pelicanAssetUrl(terrainGlb));
-          this.installTerrain(terrainGltf.scene);
-          terrainLoaded = true;
-        } catch {
-          // Fallback road/ocean ribbon ensures playable experience even before GLB export finishes
-        }
+        const loaded = await load(terrainGlb, (model) => this.installTerrain(model));
+        if (this.disposed) return;
+        if (!loaded) this.buildFallbackTerrain();
       }
       onProgress?.(0.58);
-
-      if (!terrainLoaded) {
-        this.buildFallbackTerrain();
-      }
-
       if (includeSilhouette) {
-        try {
-          const silGltf = await bundle.loader.loadAsync(pelicanAssetUrl('island2_silhouette.glb'));
-          this.installDistantSilhouette(silGltf.scene);
-        } catch {
-          // Optional distant horizon proxy
-        }
+        await load('island2_silhouette.glb', (model) => this.installDistantSilhouette(model));
       }
-
-      // Ground all procedural landmarks & high-altitude clouds via downward raycast against Island_Terrain
+      if (this.disposed) return;
       this.buildLivingScenery();
-
       if (instances) {
-        try {
-          const propsGltf = await bundle.loader.loadAsync(pelicanAssetUrl('pelican_props.glb'));
-          this.installPropInstances(propsGltf.scene, instances);
-        } catch {
-          // Props GLB optional fallback: island still renders cleanly
-        }
+        await load('pelican_props.glb', (model) => this.installPropInstances(model, instances));
       }
+      if (this.disposed) return;
       onProgress?.(0.8);
-
-      try {
-        const itemsGltf = await bundle.loader.loadAsync(pelicanAssetUrl('pelican_items.glb'));
-        this.installSculptedItems(itemsGltf.scene);
-      } catch {
-        // Procedural collectibles fallback if pelican_items.glb is unavailable
-      }
-      try {
-        const faunaGltf = await bundle.loader.loadAsync(pelicanAssetUrl('pelican_fauna.glb'));
-        this.installFauna(faunaGltf.scene);
-      } catch {
-        // Wildlife GLB optional: island still renders cleanly if unavailable
-      }
-      onProgress?.(1);
+      await load('pelican_items.glb', (model) => this.installSculptedItems(model));
+      await load('pelican_fauna.glb', (model) => this.installFauna(model));
+      if (!this.disposed) onProgress?.(1);
     } finally {
       bundle.dispose();
     }
@@ -4252,6 +4227,8 @@ varying vec3 vWaterToCamW;
   }
 
   dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
     for (const companion of this.companions) {
       companion.dispose();
     }

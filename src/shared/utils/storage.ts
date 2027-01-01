@@ -7,6 +7,8 @@ export const STORAGE_KEYS = {
   palette: 'nn-palette',
   entered: 'nn-entered',
   arrive: 'nn-arrive',
+  studyReady: 'nn-study-ready',
+  doorReady: 'nn-door-ready',
   jelly2048: 'nn-jelly-2048',
   pelicanRide: 'nn-pelican-ride',
   pelicanRider: 'nn-pelican-rider',

@@ -1,7 +1,4 @@
-import corefrag from '@features/door/shaders/core.frag.glsl?raw';
-import corevert from '@features/door/shaders/core.vert.glsl?raw';
-import { AZIMUTH_LABELS, DOOR_STAR_NODES, type StarNodeSpec } from '@shared/cosmos/nodes';
-import { prefetchTargetAssets } from '@shared/transition/portal-loader';
+import { prefetchTargetAssets } from '@shared/transition/prefetch';
 import { RenderScale } from '@shared/utils/render-scale';
 import { supportsWebGL2 } from '@shared/utils/webgl';
 import * as THREE from 'three';
@@ -42,15 +39,17 @@ import {
   U_STARMAP_UI,
   UNDOCK_MS,
 } from './constants';
+import { AZIMUTH_LABELS, DOOR_STAR_NODES, type StarNodeSpec } from './cosmos/nodes';
+import corefrag from './shaders/core.frag.glsl?raw';
+import corevert from './shaders/core.vert.glsl?raw';
 
 export { supportsWebGL2 };
 
-import { renderMiniMap } from '@features/door/mini-map';
-import { updateMonumentSvg } from '@features/door/monument-titles';
-import { buildRocks } from '@shared/cosmos/rocks';
-import { dustFragment, dustVertex, holeFragment, holeVertex } from '@shared/cosmos/shaders';
-import { buildStarMap } from '@shared/cosmos/starmap';
-import { buildStation } from '@shared/cosmos/station';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { buildRocks } from './cosmos/rocks';
+import { dustFragment, dustVertex, holeFragment, holeVertex } from './cosmos/shaders';
+import { buildStarMap } from './cosmos/starmap';
+import { buildStation } from './cosmos/station';
 import {
   lensPoint,
   warpBeta,
@@ -59,17 +58,13 @@ import {
   warpMaterial,
   warpObject,
   warpScale,
-} from '@shared/cosmos/warp';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+} from './cosmos/warp';
+import { createLabelLayout, show, type Tag } from './labels';
 import { type LoaderUI, travel } from './loader';
+import { renderMiniMap } from './mini-map';
+import { updateMonumentSvg } from './monument-titles';
+import { backDestination, type Mode } from './navigation';
 import { buildProbe, orbitFrame, orbitPath, orbitPosition } from './orbits';
-
-// 屏幕上的一组标注：引线、端点圈、文字
-interface Tag {
-  line: SVGPolylineElement;
-  dot: SVGCircleElement;
-  label: HTMLElement;
-}
 
 export interface ProbeSpec {
   key: string;
@@ -127,17 +122,6 @@ export interface DoorController {
   dispose(): void;
   travelTo(href: string, title: string): void;
 }
-
-type Mode =
-  | 'deck'
-  | 'leaving'
-  | 'free'
-  | 'returning'
-  | 'docking'
-  | 'docked'
-  | 'undocking'
-  | 'warping'
-  | 'diving';
 
 export function mountDoor(options: DoorOptions): DoorController {
   const { canvas, target, veil, copy, hud } = options;
@@ -555,7 +539,7 @@ export function mountDoor(options: DoorOptions): DoorController {
     setDiskTilt(rx, rz);
     holeTextEl.textContent =
       node.id === 'base' ? baseHoleText : `进入${node.targetLabel ?? node.name}`;
-    labelWidth.set(options.hole.label, options.hole.label.offsetWidth);
+    measure(options.hole);
   }
 
   function baseFov() {
@@ -568,7 +552,11 @@ export function mountDoor(options: DoorOptions): DoorController {
   }
 
   // 标注文字的宽度：只在启动和窗口变化时量。每帧读 offsetWidth 会逼浏览器每帧重排，开场那点卡顿有一部分就是它
-  const labelWidth = new Map<HTMLElement, number>();
+  const { drawTag, measure, beginFrame } = createLabelLayout(
+    canvas,
+    options.hole,
+    () => Boolean(sm) && mode === 'free',
+  );
   const allTags = [
     options.hole,
     options.base,
@@ -576,7 +564,7 @@ export function mountDoor(options: DoorOptions): DoorController {
     ...(sm ? sm.nodeTags.map((n) => n.tag) : []),
   ];
   function measureLabels() {
-    for (const tag of allTags) labelWidth.set(tag.label, tag.label.offsetWidth);
+    for (const tag of allTags) measure(tag);
   }
 
   function resize() {
@@ -834,7 +822,7 @@ export function mountDoor(options: DoorOptions): DoorController {
         holeTheme = 0;
         setDiskTilt(0, 0);
         holeTextEl.textContent = baseHoleText;
-        labelWidth.set(options.hole.label, options.hole.label.offsetWidth);
+        measure(options.hole);
       }
       const rig = computeScaleRig(scaleU);
       const dir = toDir ? toDir.clone().normalize() : curDir.clone();
@@ -1027,26 +1015,17 @@ export function mountDoor(options: DoorOptions): DoorController {
 
   function goBack() {
     leaveToStarMap = false;
-    if (mode === 'free' && activeHub.id !== 'base' && scaleU < U_STARMAP_UI) {
-      openStarMap();
-      return;
-    }
-    if (mode === 'free' && scaleU > U_FREE + 0.08) {
-      enterHub(baseNode);
-      return;
-    }
-    if (
-      mode === 'free' ||
-      mode === 'leaving' ||
-      mode === 'docked' ||
-      mode === 'docking' ||
-      mode === 'undocking'
-    ) {
-      closeTerminal();
-      scaleFly = null;
-      settleControls();
-      controls.enabled = false;
-      setMode('returning');
+    switch (backDestination(mode, activeHub.id === 'base', scaleU)) {
+      case 'map':
+        return openStarMap();
+      case 'base':
+        return enterHub(baseNode);
+      case 'deck':
+        closeTerminal();
+        scaleFly = null;
+        settleControls();
+        controls.enabled = false;
+        setMode('returning');
     }
   }
 
@@ -1366,15 +1345,6 @@ export function mountDoor(options: DoorOptions): DoorController {
   const right = new THREE.Vector3();
   const rim = new THREE.Vector3();
 
-  function show(tag: Tag, on: boolean) {
-    const v = on ? '1' : '0';
-    if (tag.label.style.opacity === v) return;
-    tag.line.style.opacity = v;
-    tag.dot.style.opacity = v;
-    tag.label.style.opacity = v;
-    tag.label.style.pointerEvents = on ? '' : 'none';
-  }
-
   // 直接将世界坐标投影到屏幕（不经过引力透镜偏移，给星图和黑洞中心用）
   function projectWorld(p: THREE.Vector3) {
     projected.copy(p).project(camera);
@@ -1397,53 +1367,8 @@ export function mountDoor(options: DoorOptions): DoorController {
   // 引线：从端点斜着出去一段，再水平拉到文字下面。右边放不下翻到左边；
   // 两边都放不下（窄屏）就竖直往上引
   const tagPosTmp = new THREE.Vector3();
-  const tagLayoutCache = new WeakMap<Tag, string>();
   const azLabelCache = sm ? sm.azimuthLabels.map(() => '') : [];
   let lastThumbPct = '';
-  let holeLabelTop = Number.NEGATIVE_INFINITY;
-  function drawTag(tag: Tag, axRaw: number, ayRaw: number, rise: number) {
-    const ax = Math.round(axRaw * 10) / 10;
-    const ay = Math.round(ayRaw * 10) / 10;
-    const w = canvas.clientWidth;
-    const labelW = labelWidth.get(tag.label) ?? 120;
-    const run = labelW + 8;
-    const margin = 16;
-    const right = w - (sm && mode === 'free' && w < 600 ? 52 : margin);
-    let points: string;
-    let lx: number;
-    let ly: number;
-    if (ax + rise + run < right || ax - rise - run > margin) {
-      const sx = ax + rise + run < right ? 1 : -1;
-      const bx = Math.round((ax + sx * rise) * 10) / 10;
-      const by = Math.round((ay - rise) * 10) / 10;
-      const ex = Math.round((bx + sx * run) * 10) / 10;
-      points = `${ax},${ay} ${bx},${by} ${ex},${by}`;
-      lx = sx > 0 ? bx + 4 : ex + 4;
-      ly = by - 26;
-    } else {
-      const by = Math.round((ay - rise - 10) * 10) / 10;
-      points = `${ax},${ay} ${ax},${by}`;
-      lx = ax - labelW / 2;
-      ly = by - 28;
-    }
-    lx = Math.round(Math.max(margin, Math.min(lx, right - labelW)) * 10) / 10;
-    ly = Math.round(ly * 10) / 10;
-    if (tag === options.hole) holeLabelTop = ly;
-    else if (w < 600 && Math.abs(ly - holeLabelTop) < 28) {
-      ly = Math.round((holeLabelTop - 30) * 10) / 10;
-      const midY = Math.round((ly + 24) * 10) / 10;
-      const endX = Math.round((lx + labelW / 2) * 10) / 10;
-      points = `${ax},${ay} ${ax},${midY} ${endX},${midY}`;
-    }
-    const cacheKey = `${ax}|${ay}|${lx}|${ly}|${points}`;
-    if (tagLayoutCache.get(tag) === cacheKey) return;
-    tagLayoutCache.set(tag, cacheKey);
-    tag.line.setAttribute('points', points);
-    tag.dot.setAttribute('cx', String(ax));
-    tag.dot.setAttribute('cy', String(ay));
-    tag.label.style.transform = `translate(${lx}px, ${ly}px)`;
-  }
-
   // 黑洞的引线从阴影右上方的边缘引出，返回黑洞是否在画面里
   function placeHoleTag(on: boolean): boolean {
     if (holeAlpha < 0.45) {
@@ -1944,7 +1869,7 @@ export function mountDoor(options: DoorOptions): DoorController {
     const baseTagsOn =
       isBaseNow && (mode === 'deck' || mode === 'leaving' || (mode === 'free' && scaleU < 0.15));
     const outerHoleTagOn = !isBaseNow && mode === 'free' && scaleU < 0.15;
-    holeLabelTop = Number.NEGATIVE_INFINITY;
+    beginFrame();
     const holeOn = placeHoleTag(baseTagsOn || outerHoleTagOn);
     // 横向光晕只属于侧视：越接近俯视越淡，正上方往下看时它就是一道莫名其妙的横线
     const edgeOn =

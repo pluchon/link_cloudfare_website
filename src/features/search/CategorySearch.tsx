@@ -1,5 +1,5 @@
 import { render } from 'preact';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { bindBorderGlow } from '@/lib/border-glow';
 import {
   escapeHtml,
@@ -41,6 +41,18 @@ interface FullRow {
   h: string;
   b: string;
   pb?: string;
+}
+
+function isFullRow(row: unknown): row is FullRow {
+  return (
+    typeof row === 'object' &&
+    row !== null &&
+    'h' in row &&
+    typeof row.h === 'string' &&
+    'b' in row &&
+    typeof row.b === 'string' &&
+    (!('pb' in row) || typeof row.pb === 'string')
+  );
 }
 
 interface SearchHit {
@@ -211,7 +223,7 @@ function SearchResultsList({ hits, parsed }: { hits: SearchHit[]; parsed: Parsed
 export default function CategorySearch({ title, items, fullIndexUrls }: CategorySearchProps) {
   const [query, setQuery] = useState('');
   const [fullMap, setFullMap] = useState<Record<string, PreparedField> | null>(null);
-  const loadingRef = useRef(false);
+  const request = useRef<AbortController | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
 
   const prepared = useMemo<PreparedItem[]>(
@@ -228,27 +240,32 @@ export default function CategorySearch({ title, items, fullIndexUrls }: Category
   );
 
   const loadFull = useCallback(() => {
-    if (fullMap || loadingRef.current || fullIndexUrls.length === 0) return;
-    loadingRef.current = true;
+    if (fullMap || request.current || !fullIndexUrls.length) return;
+    const controller = new AbortController();
+    request.current = controller;
     Promise.all(
-      fullIndexUrls.map((url) =>
-        fetch(url).then((res) => {
-          if (!res.ok) throw new Error(String(res.status));
-          return res.json() as Promise<FullRow[]>;
-        }),
-      ),
+      fullIndexUrls.map(async (url) => {
+        const response = await fetch(url, { signal: controller.signal });
+        if (!response.ok) throw new Error(String(response.status));
+        const rows: unknown = await response.json();
+        if (!Array.isArray(rows) || !rows.every(isFullRow)) throw new Error('Invalid search index');
+        return rows;
+      }),
     )
       .then((parts) => {
+        if (controller.signal.aborted || !boxRef.current?.isConnected) return;
         const map: Record<string, PreparedField> = {};
         for (const rows of parts) {
-          for (const row of rows) {
-            map[row.h] = prepareField(row.b, row.pb || '');
-          }
+          for (const row of rows) map[row.h] = prepareField(row.b, row.pb ?? '');
         }
         setFullMap(map);
       })
       .catch(() => {
-        loadingRef.current = false;
+        // 保留标题和摘要匹配，下一次聚焦可再次尝试全文。
+        controller.abort();
+      })
+      .finally(() => {
+        if (request.current === controller) request.current = null;
       });
   }, [fullIndexUrls, fullMap]);
 
@@ -264,11 +281,14 @@ export default function CategorySearch({ title, items, fullIndexUrls }: Category
     [prepared, fullMap, parsed],
   );
 
-  useEffect(() => {
-    const list = document.querySelector<HTMLElement>('[data-entry-list]');
-    const results = document.querySelector<HTMLElement>('[data-search-results]');
-    const empty = document.querySelector<HTMLElement>('[data-search-empty]');
-    const pagination = document.querySelector<HTMLElement>('[data-pagination]');
+  // 结果容器在岛外。提交本轮 DOM 时同步更新，避免快速输入时在下一轮 Hook 执行中嵌套 render。
+  useLayoutEffect(() => {
+    const main = boxRef.current?.closest('main');
+    if (!main?.isConnected) return;
+    const list = main.querySelector<HTMLElement>('[data-entry-list]');
+    const results = main.querySelector<HTMLElement>('[data-search-results]');
+    const empty = main.querySelector<HTMLElement>('[data-search-empty]');
+    const pagination = main.querySelector<HTMLElement>('[data-pagination]');
     if (!results) return;
 
     if (!parsed.terms.length) {
@@ -294,9 +314,13 @@ export default function CategorySearch({ title, items, fullIndexUrls }: Category
     if (empty) empty.hidden = hits.length > 0;
   }, [hits, parsed, loadFull]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const results = boxRef.current
+      ?.closest('main')
+      ?.querySelector<HTMLElement>('[data-search-results]');
     return () => {
-      const results = document.querySelector<HTMLElement>('[data-search-results]');
+      request.current?.abort();
+      request.current = null;
       if (results) render(null, results);
     };
   }, []);

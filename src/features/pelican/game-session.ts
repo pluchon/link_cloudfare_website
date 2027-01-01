@@ -1,10 +1,11 @@
+import { canPrefetch } from '@shared/utils/network';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { createPelicanGltfLoader, pelicanAssetUrl } from './assets';
+import { pelicanAssetUrl } from './assets';
 import { createSound, type Sound } from './audio/sound';
 import { AutoChaseCamera } from './camera/chase-camera';
 import { DESKTOP_QUALITY_TIERS, MOBILE_QUALITY_TIERS } from './core/quality';
@@ -17,9 +18,12 @@ import {
 } from './core/storage';
 import { CLIMATE_PROFILES } from './earth-v2/climate-profiles';
 import { type PropInstancesData, parsePropInstances } from './earth-v2/instances';
+import { createIslandTransfer } from './earth-v2/island-transfer';
 import { IslandWorld } from './earth-v2/island-world';
 import { SplineGraph } from './earth-v2/spline-graph';
 import { parseRouteSplines, type ZoneSlug } from './earth-v2/spline-schema';
+import { bindRideInput, type SessionState } from './gameplay/input';
+import { RideScore } from './gameplay/score';
 import {
   ENTRANCE_SECONDS,
   ENTRANCES,
@@ -27,7 +31,7 @@ import {
   entrancePose,
   pickOne,
 } from './gameplay/stunts';
-import { PelicanRiderPhysics, RIDER_EFFECT_SECONDS, type RiderEvent } from './rider/rider-physics';
+import { PelicanRiderPhysics, type RiderEvent } from './rider/rider-physics';
 import { CHARACTERS, type CharacterKind, PelicanRiderRig } from './rider/rider-rig';
 import ATMOSPHERE_FRAGMENT from './shaders/atmosphere.frag.glsl?raw';
 import ATMOSPHERE_VERTEX from './shaders/atmosphere.vert.glsl?raw';
@@ -36,17 +40,17 @@ import { StageDirector } from './stages/stage-director';
 import { applyHudTheme, EFFECT_ICONS, hexCss, TOKEN_ICONS } from './ui/hud';
 import { RushOverlay } from './ui/rush-overlay';
 import { attachSpecularBorder } from './ui/specular-border';
+import { createRideStatus } from './ui/status';
 import { scopeLike, ToastStack } from './ui/toasts';
 
-type SessionState = 'loading' | 'ready' | 'playing' | 'paused' | 'finished';
+interface StartingIslandData {
+  graph: SplineGraph;
+  instances: PropInstancesData | null;
+}
 
 const FIXED_TICK = 1 / 120;
-const COMBO_WINDOW_SEC = 2.8;
+
 const SHAKE_SECONDS = 0.28;
-const SPEED_FULL = 34;
-const SWIPE_DISTANCE = 40;
-const LONG_PRESS_MS = 450;
-const AUDIO_PRELOAD_TIMEOUT_MS = 9000;
 const LOADER_PAUSE_99_MS = 480;
 const LOADER_BONUS_SCORE = 100;
 const RESTART_FADE_MS = 190;
@@ -67,14 +71,6 @@ const ATMOSPHERE_SHADER = {
   fragmentShader: ATMOSPHERE_FRAGMENT,
 };
 
-interface TimerSlot {
-  readonly row: HTMLElement;
-  readonly icon: SVGElement;
-  readonly name: HTMLElement;
-  readonly bar: HTMLElement;
-  readonly num: HTMLElement;
-}
-
 export function mountPelican(root: HTMLElement): () => void {
   const stage = root.querySelector<HTMLElement>('[data-stage]');
   const canvas = root.querySelector<HTMLCanvasElement>('[data-canvas]');
@@ -87,17 +83,6 @@ export function mountPelican(root: HTMLElement): () => void {
   const comboScoreEl = root.querySelector<HTMLElement>('[data-combo-score]');
   const bannerBox = root.querySelector<HTMLElement>('[data-banner]');
   const toastsBox = root.querySelector<HTMLElement>('[data-toasts]');
-  const boostBoxEl = root.querySelector<HTMLElement>('[data-boost-box]');
-  const boostLabelEl = root.querySelector<HTMLElement>('[data-boost-label]');
-  const boostBarEl = root.querySelector<HTMLElement>('[data-boost]');
-  const boostNumEl = root.querySelector<HTMLElement>('[data-boost-num]');
-  const flameBoxEl = root.querySelector<HTMLElement>('[data-flames]');
-  const speedBarEl = root.querySelector<HTMLElement>('[data-speed]');
-  const speedNumEl = root.querySelector<HTMLElement>('[data-speed-num]');
-  const timersBoxEl = root.querySelector<HTMLElement>('[data-timers]');
-  const stickEl = root.querySelector<HTMLElement>('[data-stick]');
-  const knobEl = root.querySelector<HTMLElement>('[data-knob]');
-  const boostBtn = root.querySelector<HTMLButtonElement>('[data-boost-btn]');
   const overlayEl = root.querySelector<HTMLElement>('[data-overlay]');
   const overlayTitleEl = root.querySelector<HTMLElement>('[data-overlay-title]');
   const overlayTextEl = root.querySelector<HTMLElement>('[data-overlay-text]');
@@ -115,21 +100,6 @@ export function mountPelican(root: HTMLElement): () => void {
 
   if (!stage || !canvas) {
     return () => {};
-  }
-
-  const flames = flameBoxEl ? Array.from(flameBoxEl.querySelectorAll<HTMLElement>('u')) : [];
-
-  const timerSlots: TimerSlot[] = [];
-  if (timersBoxEl) {
-    for (const row of Array.from(timersBoxEl.querySelectorAll<HTMLElement>('[data-timer]'))) {
-      const icon = row.querySelector<SVGElement>('[data-timer-icon]');
-      const name = row.querySelector<HTMLElement>('[data-timer-name]');
-      const bar = row.querySelector<HTMLElement>('[data-timer-bar]');
-      const num = row.querySelector<HTMLElement>('[data-timer-num]');
-      if (icon && name && bar && num) {
-        timerSlots.push({ row, icon, name, bar, num });
-      }
-    }
   }
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -217,111 +187,14 @@ export function mountPelican(root: HTMLElement): () => void {
   let world: IslandWorld | null = null;
   let physics: PelicanRiderPhysics | null = null;
   let activeIsland: 1 | 2 = 1;
-  let seaBridgeGroup: THREE.Group | null = null;
-  let island1RouteCache: SplineGraph | null = null;
-  let island1InstancesCache: PropInstancesData | null = null;
-  let island2PreloadPromise: Promise<void> | null = null;
-  let island2Preloaded: {
-    readonly graph2: SplineGraph;
-    readonly instances2: PropInstancesData | null;
-    readonly terrainScene2: THREE.Group | null;
-  } | null = null;
-  let island2Swapping = false;
-
+  const transfer = createIslandTransfer(scene);
+  const devIsland2 =
+    import.meta.env.DEV && new URLSearchParams(window.location.search).get('island') === '2';
+  const startingIsland = devIsland2 ? 2 : 1;
+  let startData: StartingIslandData | null = null;
   const chaseCamera = new AutoChaseCamera();
   const riderRig = new PelicanRiderRig(activeCharacter);
   scene.add(riderRig.group);
-
-  const disposeObjectTree = (objRoot: THREE.Object3D): void => {
-    objRoot.traverse((node) => {
-      if (node instanceof THREE.Mesh) {
-        node.geometry.dispose();
-        const mats = Array.isArray(node.material) ? node.material : [node.material];
-        for (const m of mats) m.dispose();
-      }
-    });
-  };
-
-  const disposeSeaBridge = (): void => {
-    if (!seaBridgeGroup) return;
-    disposeObjectTree(seaBridgeGroup);
-    seaBridgeGroup.removeFromParent();
-    seaBridgeGroup = null;
-  };
-
-  const loadSeaBridgeOnce = async (): Promise<void> => {
-    if (seaBridgeGroup || disposed) return;
-    const bundle = createPelicanGltfLoader();
-    try {
-      const gltf = await bundle.loader.loadAsync(pelicanAssetUrl('sea_bridge.glb'));
-      if (disposed || seaBridgeGroup) {
-        disposeObjectTree(gltf.scene);
-        return;
-      }
-      gltf.scene.traverse((node) => {
-        if (node instanceof THREE.Mesh) {
-          node.castShadow = true;
-          node.receiveShadow = true;
-          const hasVCol = Boolean(node.geometry.getAttribute('color'));
-          const mats = Array.isArray(node.material) ? node.material : [node.material];
-          for (const m of mats) {
-            if (m instanceof THREE.MeshStandardMaterial) {
-              m.vertexColors = hasVCol;
-              m.roughness = Math.max(m.roughness, 0.7);
-              m.metalness = Math.min(m.metalness, 0.14);
-            }
-          }
-        }
-      });
-      seaBridgeGroup = gltf.scene;
-      scene.add(seaBridgeGroup);
-    } catch {
-      // Optional standalone bridge fallback
-    } finally {
-      bundle.dispose();
-    }
-  };
-
-  const startIsland2Preload = (): void => {
-    if (activeIsland !== 1 || island2Preloaded || island2PreloadPromise || disposed) return;
-    island2PreloadPromise = (async () => {
-      const bundle = createPelicanGltfLoader();
-      try {
-        const [routeRes, instRes, terrainGltf] = await Promise.all([
-          fetch(pelicanAssetUrl('island2_route.json')),
-          fetch(pelicanAssetUrl('island2_instances.json')).catch(() => null),
-          bundle.loader.loadAsync(pelicanAssetUrl('island2_terrain.glb')).catch(() => null),
-        ]);
-        if (!routeRes.ok || disposed) {
-          if (terrainGltf) disposeObjectTree(terrainGltf.scene);
-          return;
-        }
-        const graph2 = new SplineGraph(parseRouteSplines(await routeRes.json()));
-        let instances2: PropInstancesData | null = null;
-        if (instRes?.ok) {
-          try {
-            instances2 = parsePropInstances(await instRes.json());
-          } catch {
-            instances2 = null;
-          }
-        }
-        if (disposed) {
-          if (terrainGltf) disposeObjectTree(terrainGltf.scene);
-          return;
-        }
-        island2Preloaded = {
-          graph2,
-          instances2,
-          terrainScene2: terrainGltf?.scene ?? null,
-        };
-      } catch {
-        // Retry allowed if network hiccuped
-      } finally {
-        bundle.dispose();
-        island2PreloadPromise = null;
-      }
-    })();
-  };
 
   const setWhiteoutOverlay = (alpha: number): void => {
     if (!fadeEl) return;
@@ -346,7 +219,7 @@ export function mountPelican(root: HTMLElement): () => void {
         finishElapsed = 99;
         finishCardShown = true;
         setState('finished');
-        if (statScoreEl) statScoreEl.textContent = String(score);
+        if (statScoreEl) statScoreEl.textContent = String(tally.score);
         if (statTimeEl) statTimeEl.textContent = formatClock(runElapsed);
         setOverlay(
           true,
@@ -380,7 +253,7 @@ export function mountPelican(root: HTMLElement): () => void {
         onPeakWhiteoutDisposeIsland: () => {
           world?.dispose();
           world = null;
-          disposeSeaBridge();
+          transfer.disposeSeaBridge();
         },
         onUpdateWorldBackdrop: (rPos, cPos, dt, el) => {
           if (!world || !graph) return;
@@ -401,16 +274,10 @@ export function mountPelican(root: HTMLElement): () => void {
   );
 
   // Gameplay counters
-  let fishCount = 0;
-  let ringCount = 0;
-  let score = 0;
-  const collectedTokens = new Set<ZoneSlug>();
-  let comboCount = 0;
-  let comboTimer = 0;
-  let comboPoints = 0;
-  let comboPunch = 0;
+  const tally = new RideScore();
   let comboFade = 0;
   let shakeTimer = 0;
+  let warmedZone: ZoneSlug | undefined;
   let lastZoneSlug: ZoneSlug = 'beach';
   let lastStartSlug: ZoneSlug | undefined;
   let lastDisplayedZoneLabel = '';
@@ -435,54 +302,6 @@ export function mountPelican(root: HTMLElement): () => void {
   let entranceWasAirborne = false;
 
   // Input state
-  const keys = { left: false, right: false, dash: false, turbo: false };
-  let spaceStarted = false;
-  let readyPress: { id: number; x: number; y: number; at: number } | null = null;
-  let touchPointerId: number | null = null;
-  let boostPointerId: number | null = null;
-  let touchOriginX = 0;
-  let touchOriginY = 0;
-  let touchSteer = 0;
-  let touchDashHeld = false;
-  let touchTurboHeld = false;
-
-  const resetTouchStick = (): void => {
-    if (touchPointerId !== null && stage.hasPointerCapture(touchPointerId)) {
-      try {
-        stage.releasePointerCapture(touchPointerId);
-      } catch {
-        // Ignore already-released pointer
-      }
-    }
-    touchPointerId = null;
-    touchSteer = 0;
-    touchDashHeld = false;
-    if (stickEl) {
-      delete stickEl.dataset.held;
-      delete stickEl.dataset.dash;
-    }
-    if (knobEl) knobEl.style.transform = 'translate(0px, 0px)';
-  };
-
-  const resetTouchBoost = (): void => {
-    if (boostPointerId !== null && boostBtn?.hasPointerCapture(boostPointerId)) {
-      try {
-        boostBtn.releasePointerCapture(boostPointerId);
-      } catch {
-        // Ignore already-released pointer
-      }
-    }
-    boostPointerId = null;
-    touchTurboHeld = false;
-    if (boostBtn) delete boostBtn.dataset.held;
-  };
-
-  const resetAllTouchControls = (): void => {
-    readyPress = null;
-    resetTouchStick();
-    resetTouchBoost();
-  };
-
   // Frame loop state
   let rafId = 0;
   let lastFrameMs = 0;
@@ -531,20 +350,20 @@ export function mountPelican(root: HTMLElement): () => void {
 
   const persistBestRecord = (): void => {
     let changed = false;
-    if (score > record.score) {
-      record.score = score;
+    if (tally.score > record.score) {
+      record.score = tally.score;
       changed = true;
     }
-    if (fishCount > record.fish) {
-      record.fish = fishCount;
+    if (tally.fishCount > record.fish) {
+      record.fish = tally.fishCount;
       changed = true;
     }
-    if (ringCount > record.rings) {
-      record.rings = ringCount;
+    if (tally.ringCount > record.rings) {
+      record.rings = tally.ringCount;
       changed = true;
     }
-    if (collectedTokens.size > record.tokens) {
-      record.tokens = collectedTokens.size;
+    if (tally.collectedTokens.size > record.tokens) {
+      record.tokens = tally.collectedTokens.size;
       changed = true;
     }
     if (changed) {
@@ -554,33 +373,26 @@ export function mountPelican(root: HTMLElement): () => void {
   };
 
   const syncScoreHud = (): void => {
-    if (scoreEl) scoreEl.textContent = String(score);
+    if (scoreEl) scoreEl.textContent = String(tally.score);
   };
 
   const paintCombo = (dt: number): void => {
-    if (state === 'playing' && comboTimer > 0) {
-      comboTimer = Math.max(0, comboTimer - dt);
-      if (comboTimer <= 0) {
-        comboCount = 0;
-        comboPoints = 0;
-      }
-    }
-    comboPunch = Math.max(0, comboPunch - dt * 3.2);
-    const visible = comboCount >= 1 && state === 'playing';
+    tally.tick(dt, state === 'playing');
+    const visible = tally.comboCount >= 1 && state === 'playing';
     if (toastsBox) {
       if (visible) toastsBox.dataset.underCombo = '1';
       else delete toastsBox.dataset.underCombo;
     }
     comboFade += ((visible ? 1 : 0) - comboFade) * Math.min(1, dt * (visible ? 16 : 3.5));
     if (visible) {
-      if (comboScoreEl) comboScoreEl.textContent = String(comboPoints);
+      if (comboScoreEl) comboScoreEl.textContent = String(tally.comboPoints);
     }
     if (!comboEl) return;
     if (comboFade < 0.01) {
       comboEl.style.opacity = '0';
       return;
     }
-    const punch = reducedMotion ? 0 : comboPunch;
+    const punch = reducedMotion ? 0 : tally.comboPunch;
     const grow = 1 + 0.48 * punch * punch;
     const jx = Math.sin(simTime * 71) * 4 * punch;
     const jy = Math.cos(simTime * 53) * 2 * punch;
@@ -589,177 +401,7 @@ export function mountPelican(root: HTMLElement): () => void {
     comboEl.style.transform = `translate(calc(-50% + ${jx.toFixed(1)}px), ${jy.toFixed(1)}px) scale(${grow.toFixed(3)}) rotate(${turn.toFixed(2)}deg)`;
   };
 
-  const paintStatusAndTimers = (): void => {
-    if (!physics) return;
-
-    const boostShare =
-      physics.blast > 0
-        ? Math.min(1, physics.blast / RIDER_EFFECT_SECONDS.blast)
-        : physics.boostEnergy;
-
-    if (boostBarEl) {
-      boostBarEl.style.transform = `scaleX(${boostShare.toFixed(3)})`;
-    }
-    if (boostNumEl) {
-      const note = String(Math.round(physics.boostEnergy * 100));
-      if (boostNumEl.textContent !== note) boostNumEl.textContent = note;
-    }
-    if (speedBarEl) {
-      speedBarEl.style.transform = `scaleX(${Math.min(1, physics.v / SPEED_FULL).toFixed(3)})`;
-    }
-    if (speedNumEl) {
-      const kmh = String(Math.round(physics.v * 3.6));
-      if (speedNumEl.textContent !== kmh) speedNumEl.textContent = kmh;
-    }
-
-    if (boostBoxEl) {
-      boostBoxEl.toggleAttribute('data-active', physics.rushing);
-      const burn =
-        physics.blast > 0
-          ? '6'
-          : physics.surge > 0
-            ? '5'
-            : physics.overdrive
-              ? '4'
-              : physics.turbo
-                ? '2'
-                : physics.fever > 0
-                  ? '3'
-                  : physics.dashing
-                    ? '1'
-                    : '';
-      if ((boostBoxEl.dataset.burn ?? '') !== burn) {
-        if (burn) boostBoxEl.dataset.burn = burn;
-        else delete boostBoxEl.dataset.burn;
-      }
-      const level = physics.boostEnergy < 0.25 ? 'low' : physics.boostEnergy < 0.6 ? 'mid' : 'high';
-      if (boostBoxEl.dataset.level !== level) {
-        boostBoxEl.dataset.level = level;
-      }
-      if (boostLabelEl) {
-        const label =
-          burn === '6'
-            ? '火箭'
-            : burn === '5'
-              ? '助推'
-              : burn === '4'
-                ? '极速'
-                : burn === '2'
-                  ? '猛冲'
-                  : burn === '3'
-                    ? '辣椒'
-                    : burn === '1'
-                      ? '冲刺'
-                      : '正常';
-        if (boostLabelEl.textContent !== label) {
-          boostLabelEl.textContent = label;
-        }
-      }
-
-      if (burn && flameBoxEl && flames.length > 0) {
-        flameBoxEl.style.width = `${(boostShare * 100).toFixed(1)}%`;
-        const tall =
-          burn === '6'
-            ? 1.28
-            : burn === '5'
-              ? 1.2
-              : burn === '4'
-                ? 1.12
-                : burn === '1'
-                  ? 0.55
-                  : 0.96;
-        for (let i = 0; i < flames.length; i += 1) {
-          const flame = flames[i];
-          if (!flame) continue;
-          const lead = 0.4 + 0.6 * (i / Math.max(1, flames.length - 1));
-          const flick = reducedMotion
-            ? 0.8
-            : 0.62 +
-              0.24 * Math.sin(simTime * 23 + i * 2.4) +
-              0.14 * Math.sin(simTime * 37 + i * 5.1);
-          flame.style.transform = `scaleY(${(tall * lead * flick).toFixed(3)})`;
-        }
-      }
-    }
-
-    // Bottom-right collapsible 4-tick power-up timers (ITEMS)
-    if (!timersBoxEl) return;
-    const activeEffects =
-      state === 'ready' || state === 'loading'
-        ? []
-        : [
-            {
-              key: 'blast',
-              name: '火箭',
-              color: '#3fc8f0',
-              icon: EFFECT_ICONS.rocket,
-              left: physics.blast,
-              total: RIDER_EFFECT_SECONDS.blast,
-            },
-            {
-              key: 'fever',
-              name: '辣椒',
-              color: '#f6c12e',
-              icon: EFFECT_ICONS.chili,
-              left: physics.fever,
-              total: RIDER_EFFECT_SECONDS.fever,
-            },
-            {
-              key: 'magnet',
-              name: '磁铁',
-              color: '#e5604a',
-              icon: EFFECT_ICONS.magnet,
-              left: physics.magnet,
-              total: RIDER_EFFECT_SECONDS.magnet,
-            },
-            {
-              key: 'surge',
-              name: '加速',
-              color: '#8f6fe0',
-              icon: EFFECT_ICONS.surge,
-              left: physics.surge,
-              total: RIDER_EFFECT_SECONDS.surge,
-            },
-          ]
-            .filter((item) => item.left > 0)
-            .sort((a, b) => a.left - b.left)
-            .slice(0, 3);
-
-    const anyLive = activeEffects.length > 0;
-    if (timersBoxEl.hasAttribute('data-on') !== anyLive) {
-      timersBoxEl.toggleAttribute('data-on', anyLive);
-    }
-
-    for (let k = 0; k < timerSlots.length; k += 1) {
-      const slot = timerSlots[k];
-      if (!slot) continue;
-      const effect = activeEffects[k];
-      const on = Boolean(effect);
-      if (slot.row.hasAttribute('data-on') !== on) {
-        slot.row.toggleAttribute('data-on', on);
-      }
-      if (!effect) continue;
-
-      if (slot.row.dataset.key !== effect.key) {
-        slot.row.dataset.key = effect.key;
-        slot.icon.innerHTML = effect.icon;
-        slot.name.textContent = effect.name;
-        slot.row.style.setProperty('--meter', effect.color);
-      }
-      const share = Math.min(1, effect.left / effect.total);
-      slot.bar.style.transform = `scaleX(${share.toFixed(3)})`;
-      const secText = effect.left.toFixed(1);
-      if (slot.num.textContent !== secText) {
-        slot.num.textContent = secText;
-      }
-      const level = share < 0.25 ? 'low' : share < 0.5 ? 'mid' : '';
-      if ((slot.row.dataset.left ?? '') !== level) {
-        if (level) slot.row.dataset.left = level;
-        else delete slot.row.dataset.left;
-      }
-    }
-  };
-
+  const paintStatusAndTimers = createRideStatus(root, reducedMotion);
   const syncMuteButton = (): void => {
     if (muteBtn) {
       muteBtn.setAttribute('aria-pressed', String(!sound.muted));
@@ -864,7 +506,7 @@ export function mountPelican(root: HTMLElement): () => void {
     state = next;
     root.dataset.state = next;
     if (next !== 'playing') {
-      resetAllTouchControls();
+      input.resetTouch();
     }
     syncPauseButton();
 
@@ -883,7 +525,7 @@ export function mountPelican(root: HTMLElement): () => void {
     } else {
       setOverlay(false);
     }
-    paintStatusAndTimers();
+    paintStatusAndTimers(physics, simTime, state === 'ready' || state === 'loading');
   };
 
   const formatClock = (seconds: number): string => {
@@ -939,19 +581,14 @@ export function mountPelican(root: HTMLElement): () => void {
     }
     physics.reset(customBranchTarget ?? spawn);
     lastZoneSlug = spawn.slug;
+    warmedZone = undefined;
+    sound.fetchScenes([CLIMATE_PROFILES[spawn.slug].name]);
     lastStartSlug = spawn.slug;
     bridgeHintActive = false;
     shakeTimer = 0;
 
     if (resetCounters) {
-      fishCount = 0;
-      ringCount = 0;
-      score = 0;
-      collectedTokens.clear();
-      comboCount = 0;
-      comboTimer = 0;
-      comboPoints = 0;
-      comboPunch = 0;
+      tally.reset();
       world?.resetCollectibles(false, customBranchTarget ? undefined : spawn.s);
       toasts?.clear();
       syncScoreHud();
@@ -1101,74 +738,67 @@ export function mountPelican(root: HTMLElement): () => void {
     applyHudTheme(root, climate);
   };
 
+  // 升空会释放整个地面场景。重开复用出生岛的路线和植被数据，重新创建 GPU 资源。
+  async function loadStartingIsland(data: StartingIslandData, onProgress?: (part: number) => void) {
+    world?.dispose();
+    graph = data.graph;
+    activeIsland = startingIsland;
+    world = new IslandWorld(scene, graph, { isMobile: isMobileTouch });
+    physics = new PelicanRiderPhysics(graph, handleRiderEvent);
+    await Promise.all([
+      world.loadAssets(data.instances, onProgress, {
+        terrainGlb: devIsland2 ? 'island2_terrain.glb' : 'island_terrain.glb',
+      }),
+      transfer.loadSeaBridgeOnce(),
+    ]);
+    if (!disposed) applyQuality(qualityIndex);
+  }
+
+  async function restartRide() {
+    if (!startData || disposed) return;
+    stageDirector.disposeById('launch');
+    riderRig.setSpaceTransform(false);
+    if (activeIsland !== startingIsland || !world) await loadStartingIsland(startData);
+    if (disposed) return;
+    placeAtSelectedSpawn(true, false);
+    runElapsed = 0;
+    finishElapsed = 0;
+    finishCardShown = false;
+    bridgeHintActive = false;
+    activeEntrance = null;
+    physicsAccum = 0;
+    setState('playing');
+    snapGameplayCamera();
+    sound.setCaveMuffle(0);
+    sound.setExtraWind(0);
+    sound.setScene(CLIMATE_PROFILES[lastZoneSlug].name);
+    sound.play('bell');
+    scheduleTimer(
+      () => {
+        if (fadeEl) delete fadeEl.dataset.on;
+        restarting = false;
+      },
+      reducedMotion ? 20 : 50,
+    );
+  }
+
   const startRide = (): void => {
     if (!ready || restarting || !graph || !physics) return;
     sound.start();
     if (state === 'finished') {
-      // Crisp fade-out -> restore Island 1 if LaunchStage disposed ground VRAM -> spawn & fade-in!
       restarting = true;
       setOverlay(false);
       setWhiteoutOverlay(0);
       if (fadeEl) fadeEl.dataset.on = '1';
-      const fadeMs = reducedMotion ? 40 : RESTART_FADE_MS;
-      scheduleTimer(() => {
-        void (async () => {
-          stageDirector.disposeById('launch');
-          riderRig.setSpaceTransform(false);
-          if ((activeIsland !== 1 || !world) && island1RouteCache) {
-            world?.dispose();
-            const restoredWorld = new IslandWorld(scene, island1RouteCache, {
-              isMobile: isMobileTouch,
-            });
-            graph = island1RouteCache;
-            world = restoredWorld;
-            physics = new PelicanRiderPhysics(island1RouteCache, handleRiderEvent);
-            activeIsland = 1;
-            island2Preloaded = null;
-            await Promise.all([
-              restoredWorld.loadAssets(island1InstancesCache),
-              loadSeaBridgeOnce(),
-            ]);
-            applyQuality(qualityIndex);
-          }
-          if (disposed) return;
-          placeAtSelectedSpawn(true, false);
-          runElapsed = 0;
-          finishElapsed = 0;
-          finishCardShown = false;
-          bridgeHintActive = false;
-          activeEntrance = null;
-          physicsAccum = 0;
-          setState('playing');
-          snapGameplayCamera();
-          sound.setCaveMuffle(0);
-          sound.setExtraWind(0);
-          sound.setScene(CLIMATE_PROFILES[lastZoneSlug].name);
-          sound.play('bell');
-          scheduleTimer(
-            () => {
-              if (fadeEl) delete fadeEl.dataset.on;
-              restarting = false;
-            },
-            reducedMotion ? 20 : 50,
-          );
-        })();
-      }, fadeMs);
+      scheduleTimer(() => void restartRide(), reducedMotion ? 40 : RESTART_FADE_MS);
       return;
     }
     if (state === 'ready') {
-      fishCount = 0;
-      ringCount = 0;
-      score = 0;
-      collectedTokens.clear();
-      comboCount = 0;
-      comboTimer = 0;
-      comboPoints = 0;
-      comboPunch = 0;
+      tally.reset();
       world?.resetCollectibles(false, physics.branchId === 'main' ? physics.s : undefined);
       toasts?.clear();
       if (loaderBonusPending > 0) {
-        score += loaderBonusPending;
+        tally.score += loaderBonusPending;
         toasts?.show(`99% 蓄力奖励 +${loaderBonusPending} 分`, EFFECT_ICONS.bolt);
         loaderBonusPending = 0;
       }
@@ -1201,6 +831,16 @@ export function mountPelican(root: HTMLElement): () => void {
     syncMuteButton();
   };
 
+  const input = bindRideInput(root, stage, {
+    state: () => state,
+    ready: () => ready,
+    restarting: () => restarting,
+    canRestart: () => finishCardShown,
+    stepCharacter,
+    startRide,
+    togglePause,
+    toggleMute,
+  });
   // Wire UI listeners
   buildCharacterPicker();
   updateRecordFooter();
@@ -1235,240 +875,6 @@ export function mountPelican(root: HTMLElement): () => void {
   };
   document.addEventListener('visibilitychange', onVisibilityChange);
 
-  const onWindowBlur = (): void => {
-    keys.left = false;
-    keys.right = false;
-    keys.dash = false;
-    keys.turbo = false;
-    spaceStarted = false;
-    resetAllTouchControls();
-  };
-  window.addEventListener('blur', onWindowBlur);
-
-  const onKeyDown = (event: KeyboardEvent): void => {
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
-    const target = event.target instanceof Element ? event.target : null;
-    if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
-
-    if (event.code === 'ArrowLeft' || event.code === 'KeyA') {
-      keys.left = true;
-      if (!event.repeat && state === 'ready') stepCharacter(-1);
-      if (state === 'playing') event.preventDefault();
-    } else if (event.code === 'ArrowRight' || event.code === 'KeyD') {
-      keys.right = true;
-      if (!event.repeat && state === 'ready') stepCharacter(1);
-      if (state === 'playing') event.preventDefault();
-    } else if (
-      event.code === 'ArrowUp' ||
-      event.code === 'KeyW' ||
-      event.code === 'ShiftLeft' ||
-      event.code === 'ShiftRight'
-    ) {
-      keys.dash = true;
-      if (state === 'playing') event.preventDefault();
-    } else if (event.code === 'Space') {
-      if (target?.closest('button, a')) return;
-      if (!event.repeat && state !== 'playing') {
-        if (ready) {
-          startRide();
-          spaceStarted = true;
-        }
-        event.preventDefault();
-        return;
-      }
-      if (!spaceStarted && state === 'playing') {
-        keys.turbo = true;
-      }
-      event.preventDefault();
-    } else if (event.code === 'Enter' && state !== 'playing') {
-      if (!target?.closest('button, a')) {
-        startRide();
-        event.preventDefault();
-      }
-    } else if (event.code === 'KeyP' || event.code === 'Escape') {
-      if (!event.repeat && (state === 'playing' || state === 'paused')) {
-        togglePause();
-        event.preventDefault();
-      }
-    } else if (event.code === 'KeyM') {
-      if (!event.repeat) {
-        toggleMute();
-        event.preventDefault();
-      }
-    }
-  };
-
-  const onKeyUp = (event: KeyboardEvent): void => {
-    if (event.code === 'ArrowLeft' || event.code === 'KeyA') keys.left = false;
-    else if (event.code === 'ArrowRight' || event.code === 'KeyD') keys.right = false;
-    else if (
-      event.code === 'ArrowUp' ||
-      event.code === 'KeyW' ||
-      event.code === 'ShiftLeft' ||
-      event.code === 'ShiftRight'
-    ) {
-      keys.dash = false;
-    } else if (event.code === 'Space') {
-      spaceStarted = false;
-      keys.turbo = false;
-    }
-  };
-
-  window.addEventListener('keydown', onKeyDown);
-  window.addEventListener('keyup', onKeyUp);
-
-  // Ready click/swipe + Pause backdrop click + Playing single-finger touch steering
-  const onStagePointerDown = (event: PointerEvent): void => {
-    const target = event.target as HTMLElement | null;
-    if (target?.closest('button, select, label, [data-picks], [data-spawn-select]')) return;
-
-    if (state === 'loading' || restarting) return;
-
-    if (state === 'ready') {
-      if (!ready) return;
-      readyPress = {
-        id: event.pointerId,
-        x: event.clientX,
-        y: event.clientY,
-        at: performance.now(),
-      };
-      return;
-    }
-
-    if (state === 'paused') {
-      sound.resume();
-      setState('playing');
-      return;
-    }
-
-    if (state === 'finished') {
-      if (finishCardShown) {
-        startRide();
-      }
-      return;
-    }
-
-    if (touchPointerId !== null) return;
-    if (event.pointerType === 'mouse' && event.button !== 0) return;
-
-    // 确认进入摇杆控制前，屏蔽右侧 35% 空白区起手（避免右手按偏加速键时抢占摇杆）
-    const stageRect = stage.getBoundingClientRect();
-    if (
-      !target?.closest('[data-stick]') &&
-      event.clientX > stageRect.left + stageRect.width * 0.65
-    ) {
-      return;
-    }
-
-    touchPointerId = event.pointerId;
-    try {
-      stage.setPointerCapture(event.pointerId);
-    } catch {
-      // Fallback to window listeners
-    }
-    touchSteer = 0;
-    touchDashHeld = false;
-
-    const maxRadius = 34;
-    if (stickEl && target?.closest('[data-stick]')) {
-      // 固定摇杆模式：落在摇杆及其隐藏扩大热区内时，以摇杆视觉圆心为基准，轻点边缘即可立即转向
-      const sRect = stickEl.getBoundingClientRect();
-      touchOriginX = sRect.left + sRect.width * 0.5;
-      touchOriginY = sRect.top + sRect.height * 0.5;
-      stickEl.dataset.held = '1';
-      const dx = event.clientX - touchOriginX;
-      const dy = event.clientY - touchOriginY;
-      touchSteer = Math.max(-1, Math.min(1, dx / maxRadius));
-      touchDashHeld = dy / maxRadius < -0.5;
-      stickEl.toggleAttribute('data-dash', touchDashHeld);
-      if (knobEl) {
-        const len = Math.hypot(dx, dy);
-        const scale = len > maxRadius ? maxRadius / len : 1;
-        knobEl.style.transform = `translate(${(dx * scale).toFixed(1)}px, ${(dy * scale).toFixed(1)}px)`;
-      }
-    } else {
-      // 舞台其余区域拖滑仍可流畅转向，但摇杆始终固定停靠在左下角状态面板正上方，不再乱跳
-      touchOriginX = event.clientX;
-      touchOriginY = event.clientY;
-      if (stickEl) {
-        stickEl.dataset.held = '1';
-      }
-    }
-  };
-
-  const onStagePointerMove = (event: PointerEvent): void => {
-    if (event.pointerId !== touchPointerId) return;
-    const dx = event.clientX - touchOriginX;
-    const dy = event.clientY - touchOriginY;
-    const maxRadius = 34;
-    touchSteer = Math.max(-1, Math.min(1, dx / maxRadius));
-    touchDashHeld = dy / maxRadius < -0.5;
-    if (stickEl) {
-      stickEl.toggleAttribute('data-dash', touchDashHeld);
-    }
-    if (knobEl) {
-      const len = Math.hypot(dx, dy);
-      const scale = len > maxRadius ? maxRadius / len : 1;
-      knobEl.style.transform = `translate(${(dx * scale).toFixed(1)}px, ${(dy * scale).toFixed(1)}px)`;
-    }
-  };
-
-  const onStagePointerUp = (event: PointerEvent): void => {
-    if (readyPress && event.pointerId === readyPress.id) {
-      const dx = event.clientX - readyPress.x;
-      const dy = event.clientY - readyPress.y;
-      const held = performance.now() - readyPress.at;
-      readyPress = null;
-      if (state === 'ready' && ready) {
-        if (Math.abs(dx) > SWIPE_DISTANCE && Math.abs(dx) > Math.abs(dy) * 1.2) {
-          stepCharacter(dx < 0 ? 1 : -1);
-        } else if (Math.hypot(dx, dy) <= 14 && held <= LONG_PRESS_MS) {
-          startRide();
-        }
-      }
-      return;
-    }
-    if (event.pointerId !== touchPointerId) return;
-    resetTouchStick();
-  };
-
-  const onStageContextMenu = (event: Event): void => {
-    if (state === 'playing') event.preventDefault();
-  };
-
-  stage.addEventListener('pointerdown', onStagePointerDown);
-  stage.addEventListener('lostpointercapture', onStagePointerUp);
-  stage.addEventListener('contextmenu', onStageContextMenu);
-  window.addEventListener('pointermove', onStagePointerMove);
-  window.addEventListener('pointerup', onStagePointerUp);
-  window.addEventListener('pointercancel', onStagePointerUp);
-
-  const onBoostDown = (event: PointerEvent): void => {
-    if (state !== 'playing') return;
-    if (event.pointerType === 'mouse' && event.button !== 0) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (boostPointerId !== null && boostPointerId !== event.pointerId) return;
-    boostPointerId = event.pointerId;
-    touchTurboHeld = true;
-    if (boostBtn) {
-      boostBtn.dataset.held = '1';
-      try {
-        boostBtn.setPointerCapture(event.pointerId);
-      } catch {
-        // Fallback to window listeners
-      }
-    }
-  };
-  const onBoostUp = (event: PointerEvent): void => {
-    if (boostPointerId === null || event.pointerId !== boostPointerId) return;
-    resetTouchBoost();
-  };
-  boostBtn?.addEventListener('pointerdown', onBoostDown);
-  boostBtn?.addEventListener('lostpointercapture', onBoostUp);
-  window.addEventListener('pointerup', onBoostUp);
-  window.addEventListener('pointercancel', onBoostUp);
-
   const resizeObserver = new ResizeObserver((entries) => {
     const entry = entries[0];
     if (!entry) return;
@@ -1485,13 +891,8 @@ export function mountPelican(root: HTMLElement): () => void {
   // Async asset bootstrap
   const bootstrap = async (): Promise<void> => {
     try {
-      const devIsland2 =
-        import.meta.env.DEV && new URLSearchParams(window.location.search).get('island') === '2';
       const routeFile = devIsland2 ? 'island2_route.json' : 'route_splines.json';
       const instFile = devIsland2 ? 'island2_instances.json' : 'instances.json';
-      const terrainFile = devIsland2 ? 'island2_terrain.glb' : 'island_terrain.glb';
-      activeIsland = devIsland2 ? 2 : 1;
-
       setLoadingProgress(0.08, '加载环岛路线...');
       const routeRes = await fetch(pelicanAssetUrl(routeFile));
       if (!routeRes.ok) {
@@ -1502,11 +903,6 @@ export function mountPelican(root: HTMLElement): () => void {
 
       const parsedRoute = parseRouteSplines(routeRaw);
       const nextGraph = new SplineGraph(parsedRoute);
-      graph = nextGraph;
-      if (!devIsland2) {
-        island1RouteCache = nextGraph;
-      }
-
       setLoadingProgress(0.24, '加载岛屿植被分布...');
       let parsedInstances: PropInstancesData | null = null;
       try {
@@ -1518,53 +914,17 @@ export function mountPelican(root: HTMLElement): () => void {
       } catch {
         // Optional instances manifest fallback
       }
-      if (!devIsland2) {
-        island1InstancesCache = parsedInstances;
-      }
       if (disposed) return;
+      startData = { graph: nextGraph, instances: parsedInstances };
 
       setLoadingProgress(
         0.36,
         devIsland2 ? '搭建巍峨雪峰与冰川峡谷岛...' : '搭建十六座风貌岛屿...',
       );
-      const nextWorld = new IslandWorld(scene, nextGraph, { isMobile: isMobileTouch });
-      world = nextWorld;
-      const nextPhysics = new PelicanRiderPhysics(nextGraph, handleRiderEvent);
-      physics = nextPhysics;
-
-      let meshPart = 0;
-      let audioPart = 0;
-      const pushLoadBar = (): void => {
-        setLoadingProgress(0.36 + meshPart * 0.44 + audioPart * 0.2, '加载 3D 地形与配乐...');
-      };
-
-      const audioTimeout = new Promise<void>((resolve) => {
-        window.setTimeout(resolve, AUDIO_PRELOAD_TIMEOUT_MS);
-      });
-      const audioTask = Promise.race([
-        sound.preloadAll((part) => {
-          audioPart = part;
-          pushLoadBar();
-        }),
-        audioTimeout,
-      ]);
-
-      await Promise.all([
-        nextWorld.loadAssets(
-          parsedInstances,
-          (part) => {
-            meshPart = part;
-            pushLoadBar();
-          },
-          { terrainGlb: terrainFile, includeSilhouette: !devIsland2 },
-        ),
-        loadSeaBridgeOnce(),
-        audioTask,
-      ]);
-
+      await loadStartingIsland(startData, (part) =>
+        setLoadingProgress(0.36 + part * 0.64, '加载 3D 地形...'),
+      );
       if (disposed) return;
-
-      applyQuality(qualityIndex);
       placeAtSelectedSpawn(true, true);
       loaderGoal = 0.99;
       loaderSettled = true;
@@ -1667,10 +1027,7 @@ export function mountPelican(root: HTMLElement): () => void {
       paintCombo(frameDt);
     } else if (physics && world && graph) {
       if (playing) {
-        const keySteer = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-        const steer = Math.abs(touchSteer) > 0.02 ? touchSteer : keySteer;
-        const dash = keys.dash || touchDashHeld;
-        const turbo = keys.turbo || touchTurboHeld;
+        const { steer, dash, turbo } = input;
 
         physicsAccum = Math.min(0.1, physicsAccum + frameDt);
         while (physicsAccum >= FIXED_TICK) {
@@ -1685,7 +1042,7 @@ export function mountPelican(root: HTMLElement): () => void {
           (physics.branchId === 'sea_bridge_spur' ||
             (physics.frame.zone === 'palm' && physics.worldPos[0] > 145))
         ) {
-          startIsland2Preload();
+          void transfer.prepare();
         }
         const inBridgeForkWindow =
           activeIsland === 1 &&
@@ -1720,42 +1077,30 @@ export function mountPelican(root: HTMLElement): () => void {
           toasts?.dismiss('sea-bridge-guide');
         }
 
-        // Silent Single-Island Midpoint Swap at X = 440m on the 350m Dual-Tower Cross-Sea Bridge:
-        // Disposes Island 1 BEFORE mounting Island 2 so at most 1 island EVER coexists in VRAM!
-        if (
-          activeIsland === 1 &&
-          physics.branchId === 'sea_bridge_spur' &&
-          physics.worldPos[0] >= 440 &&
-          island2Preloaded &&
-          !island2Swapping
-        ) {
-          island2Swapping = true;
-          const preloaded = island2Preloaded;
-          island2Preloaded = null;
+        // 桥中点才移交模型所有权，先卸载旧岛，避免两座岛同时占用显存。
+        const preloaded =
+          activeIsland === 1 ? transfer.takeAtBridge(physics.branchId, physics.worldPos[0]) : null;
+        if (preloaded) {
           const prevPhysics = physics;
 
           world.dispose();
-          const nextWorld = new IslandWorld(scene, preloaded.graph2, { isMobile: isMobileTouch });
+          const nextWorld = new IslandWorld(scene, preloaded.graph, { isMobile: isMobileTouch });
           const activeTier = qualityTiers[qualityIndex] ?? qualityTiers[0];
           if (activeTier) nextWorld.setShadows(activeTier.shadows);
 
-          const nextPhysics = new PelicanRiderPhysics(preloaded.graph2, handleRiderEvent);
+          const nextPhysics = new PelicanRiderPhysics(preloaded.graph, handleRiderEvent);
           nextPhysics.adoptHandoffFrom(prevPhysics, 14);
 
-          graph = preloaded.graph2;
+          graph = preloaded.graph;
           world = nextWorld;
           physics = nextPhysics;
           activeIsland = 2;
 
-          void nextWorld
-            .loadAssets(preloaded.instances2, undefined, {
-              terrainGlb: 'island2_terrain.glb',
-              includeSilhouette: false,
-              preloadedTerrainScene: preloaded.terrainScene2,
-            })
-            .finally(() => {
-              island2Swapping = false;
-            });
+          void nextWorld.loadAssets(preloaded.instances, undefined, {
+            terrainGlb: 'island2_terrain.glb',
+            includeSilhouette: false,
+            preloadedTerrainScene: preloaded.terrain,
+          });
         }
 
         // Offshore Starlight Launch Ramp Liftoff Handoff -> StageDirector ('launch')!
@@ -1772,7 +1117,7 @@ export function mountPelican(root: HTMLElement): () => void {
               rightDir: [...physics.frame.right] as const,
               yaw: physics.worldYaw,
               entrySpeed: Math.max(32, physics.v),
-              fishFill: Math.min(1, fishCount / 40),
+              fishFill: Math.min(1, tally.fishCount / 40),
             },
           });
         }
@@ -1786,75 +1131,47 @@ export function mountPelican(root: HTMLElement): () => void {
           physics.magnet > 0,
           frameDt,
         );
-        let scoreChanged = false;
+        const previousScore = tally.score;
+        tally.collect(picked);
 
         if (picked.fish > 0) {
-          fishCount += picked.fish;
-          score += picked.fish * 10;
           physics.refillBoost(picked.fish * 0.05);
           riderRig.gulp();
           sound.play('fish');
-          scoreChanged = true;
         }
         if (picked.goldFish > 0) {
-          fishCount += picked.goldFish;
-          score += picked.goldFish * 50;
           physics.refillBoost(picked.goldFish * 0.16);
           riderRig.gulp();
           sound.play('gold');
-          scoreChanged = true;
         }
         if (picked.bolts > 0) {
           physics.refillBoost(1);
-          score += 30;
           sound.play('bolt');
           toasts?.show('捡到“能量罐”', EFFECT_ICONS.bolt);
-          scoreChanged = true;
         }
         if (picked.chilis > 0) {
           physics.igniteFever();
-          score += 50;
           sound.play('bolt');
           toasts?.show('捡到“辣椒”', EFFECT_ICONS.chili);
-          scoreChanged = true;
         }
         if (picked.rockets > 0) {
           physics.launchRocket();
-          score += 60;
           toasts?.show('捡到“火箭”', EFFECT_ICONS.rocket);
-          scoreChanged = true;
         }
         if (picked.magnets > 0) {
           physics.activateMagnet();
-          score += 40;
           sound.play('bolt');
           toasts?.show('捡到“磁铁”', EFFECT_ICONS.magnet);
-          scoreChanged = true;
         }
         if (picked.rings > 0) {
-          ringCount += picked.rings;
-          comboCount = comboTimer > 0 ? comboCount + picked.rings : picked.rings;
-          comboTimer = COMBO_WINDOW_SEC;
-          const ringAward = 40 * comboCount;
-          comboPoints = comboCount === 1 ? ringAward : comboPoints + ringAward;
-          score += ringAward;
-          if (comboCount >= 2) {
-            comboPunch = 1;
-            shakeTimer = Math.max(shakeTimer, 0.12);
-          } else {
-            comboPunch = Math.max(comboPunch, 0.55);
-          }
+          if (tally.comboCount >= 2) shakeTimer = Math.max(shakeTimer, 0.12);
           physics.boostRing(2.0);
           sound.play('ring');
-          scoreChanged = true;
         }
         for (const token of picked.tokens) {
-          if (!collectedTokens.has(token.slug)) {
-            collectedTokens.add(token.slug);
-            score += 120;
+          if (tally.collectToken(token.slug)) {
             sound.play('ring');
             toasts?.show(`捡到“${token.name}”`, TOKEN_ICONS[token.kind]);
-            scoreChanged = true;
           }
         }
         if (picked.padHit) {
@@ -1869,14 +1186,14 @@ export function mountPelican(root: HTMLElement): () => void {
           sound.play('bump');
         }
 
-        if (scoreChanged) {
+        if (tally.score !== previousScore) {
           syncScoreHud();
           persistBestRecord();
         }
       }
 
       paintCombo(frameDt);
-      paintStatusAndTimers();
+      paintStatusAndTimers(physics, simTime, state === 'ready' || state === 'loading');
 
       // Position rider rig in world space (with entrance stunt on character switch)
       let activePose: ReturnType<typeof entrancePose> | undefined;
@@ -1941,7 +1258,7 @@ export function mountPelican(root: HTMLElement): () => void {
           blasting: playing && physics.blast > 0,
           rescue: physics.rescue,
           waterRescue: physics.waterRescue,
-          fill: Math.min(1, fishCount / 40),
+          fill: Math.min(1, tally.fishCount / 40),
           celebrating: state === 'finished',
         },
         state === 'paused' ? 0 : frameDt,
@@ -2067,6 +1384,15 @@ export function mountPelican(root: HTMLElement): () => void {
       const zFrac = activeZoneMeta
         ? Math.max(0, Math.min(1, (climateS - activeZoneMeta.startS) / zSpan))
         : 0.5;
+      if (playing && zFrac > 0.5 && !sound.muted && warmedZone !== climate.slug) {
+        warmedZone = climate.slug;
+        if (canPrefetch()) {
+          const zones = graph.getZones();
+          const index = zones.findIndex((zone) => zone.slug === climate.slug);
+          const next = zones[index + 1] ?? (graph.isMainClosed() ? zones[0] : undefined);
+          if (next) sound.fetchScenes([CLIMATE_PROFILES[next.slug].name]);
+        }
+      }
       const displayLabel = onCrossSeaBridge
         ? '跨海斜拉大桥'
         : onOffshoreLaunchZone
@@ -2125,32 +1451,14 @@ export function mountPelican(root: HTMLElement): () => void {
     muteBtn?.removeEventListener('click', onMuteClick);
     pauseBtn?.removeEventListener('click', onPauseClick);
     document.removeEventListener('visibilitychange', onVisibilityChange);
-    window.removeEventListener('blur', onWindowBlur);
-    window.removeEventListener('keydown', onKeyDown);
-    window.removeEventListener('keyup', onKeyUp);
-    stage.removeEventListener('pointerdown', onStagePointerDown);
-    stage.removeEventListener('lostpointercapture', onStagePointerUp);
-    stage.removeEventListener('contextmenu', onStageContextMenu);
-    window.removeEventListener('pointermove', onStagePointerMove);
-    window.removeEventListener('pointerup', onStagePointerUp);
-    window.removeEventListener('pointercancel', onStagePointerUp);
-    boostBtn?.removeEventListener('pointerdown', onBoostDown);
-    boostBtn?.removeEventListener('lostpointercapture', onBoostUp);
-    window.removeEventListener('pointerup', onBoostUp);
-    window.removeEventListener('pointercancel', onBoostUp);
-
+    input.dispose();
     sound.dispose();
     toasts?.clear();
     stageDirector.dispose();
-    disposeSeaBridge();
-    if (island2Preloaded?.terrainScene2) {
-      disposeObjectTree(island2Preloaded.terrainScene2);
-      island2Preloaded = null;
-    }
+    transfer.dispose();
     world?.dispose();
     riderRig.dispose();
     composer?.dispose();
     renderer.dispose();
-    delete root.dataset.mounted;
   };
 }
