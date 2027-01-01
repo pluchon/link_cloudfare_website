@@ -79,12 +79,46 @@ def build_scholar_corner(mats: dict[str, bpy.types.Material], S, D) -> None:
         S("Hotspot_Scope", mark_uv_prio(add_cylinder_between(f"Scope_ForkArm_{side}", fork_bot, fork_top, 0.014, 0.012, mats["steel"], segs=12), 2))
         S("Hotspot_Scope", mark_uv_prio(add_sphere(f"Scope_ForkKnob_{side}", (fork_top[0] + right_dir.x * side * 0.014, 1.380, fork_top[2] + right_dir.z * side * 0.014), 0.015, mats["brass"], segs=10, rings=6), 2))
 
-    S("Hotspot_Scope", mark_uv_prio(add_cylinder_between("Scope_Barrel", scope_pt(-0.14), scope_pt(0.60), 0.038, 0.048, mats["brass"], segs=24), 2))
-    for rs in (0.04, 0.16, 0.42):
-        S("Hotspot_Scope", mark_uv_prio(add_cylinder_between(f"Scope_Ring_{rs:.2f}", scope_pt(rs - 0.014), scope_pt(rs + 0.014), 0.049, 0.049, mats["steel"], segs=20), 2))
-    S("Hotspot_Scope", mark_uv_prio(add_cylinder_between("Scope_Dew", scope_pt(0.58), scope_pt(0.76), 0.050, 0.058, mats["wood_dark"], segs=24), 2))
-    D(add_cylinder_between("Scope_ObjLens", scope_pt(0.68), scope_pt(0.692), 0.049, 0.049, mats["glass"], segs=16))
-    S("Hotspot_Scope", add_cylinder_between("Scope_Focuser", scope_pt(-0.26), scope_pt(-0.14), 0.021, 0.021, mats["steel"], segs=12))
+    # A hollow dew shield leaves the objective visible, including at grazing angles.
+    def barrel(name, start, end, radius, material, segs=24):
+        obj = add_cylinder_between(name, scope_pt(start), scope_pt(end), radius, radius, mats[material], segs=segs)
+        S("Hotspot_Scope", mark_uv_prio(obj, 2))
+
+    barrel("Enamel", -.14, .595, .045, "velvet")
+    for s, width, radius in [(-.15, .035, .049), (-.04, .08, .051), (.13, .028, .049),
+                             (.385, .024, .049), (.545, .05, .052)]:
+        barrel("Barrel_Strap", s, s+width, radius, "brass")
+        barrel("Incised_Rim", s+.005, s+.009, radius+.001, "wood_dark")
+        barrel("Polished_Edge", s+width-.005, s+width, radius+.0015, "gilt")
+    axis = Vector((aim_dir.x, -aim_dir.z, aim_dir.y)).to_track_quat("Z", "Y").to_euler()
+    shield = add_lathe("Dew_Shield", scope_pt(.58),
+        [(.044, 0), (.053, .018), (.06, .154), (.066, .158), (.066, .174),
+         (.056, .174), (.052, .038), (.044, .038)], mats["brass"], segs=32, rot_euler=axis)
+    S("Hotspot_Scope", shield)
+    barrel("Objective_Black", .606, .62, .051, "steel")
+    D(add_cylinder_between("Scope_ObjLens", scope_pt(.621), scope_pt(.624), .051, .051, mats["glass"], segs=28))
+    barrel("Rack", -.26, -.14, .021, "steel", 16)
+    for s in (-.24, -.22, -.186, -.174):
+        barrel("Focuser_Index", s, s+.005, .023, "gilt", 16)
+    for side in (-1, 1):
+        for s, start, end, radius, key in [
+            (0, .043, .087, .034, "brass"), (0, .087, .092, .021, "velvet"),
+            (0, .092, .098, .010, "gilt"), (-.207, .018, .055, .006, "brass"),
+            (-.207, .054, .068, .023, "brass"), (-.207, .068, .070, .015, "steel")]:
+            S("Hotspot_Scope", add_cylinder_between("Trunnion", scope_pt(s, 0, side*start),
+                scope_pt(s, 0, side*end), radius, radius, mats[key], segs=16))
+        for i in range(12):
+            a = i*math.tau/12
+            s, up = -.207+.023*math.cos(a), .023*math.sin(a)
+            S("Hotspot_Scope", add_cylinder_between("Knurl", scope_pt(s, up, side*.055),
+                scope_pt(s, up, side*.067), .002, .002, mats["gilt"], segs=5))
+    for s in (.147, .395):
+        S("Hotspot_Scope", add_cylinder_between("Finder_Post", scope_pt(s, .045), scope_pt(s, .085),
+          .010, .006, mats["brass"], segs=10))
+    for s, end, radius, key in [(.062,.47,.014,"wood_dark"),(.43,.482,.019,"brass"),(.055,.10,.016,"brass")]:
+        S("Hotspot_Scope", add_cylinder_between("Finder", scope_pt(s,.085), scope_pt(end,.085),
+          radius, radius, mats[key], segs=14))
+
     S("Hotspot_Scope", add_sphere("Scope_Diagonal", scope_pt(-0.26), 0.024, mats["steel"], segs=10, rings=6))
     S("Hotspot_Scope", add_cylinder_between("Scope_EyepieceTube", scope_pt(-0.26), scope_pt(-0.26, -0.072), 0.016, 0.016, mats["brass"], segs=10))
     S("Hotspot_Scope", add_cylinder_between("Scope_Eyecup", scope_pt(-0.26, -0.068), scope_pt(-0.26, -0.098), 0.019, 0.022, mats["wood_dark"], segs=10))

@@ -1491,3 +1491,42 @@
     display: none;
   }
 }
+
+.survey-credit {
+  position: absolute;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  left: clamp(14px, 4vw, 66px);
+  max-width: min(340px, 78vw);
+  font-size: 12px;
+  line-height: 1.7;
+  color: #b0c3da;
+  pointer-events: auto;
+}
+.starmap-layer:not([data-mode="starmap"]) .survey-credit {
+  display: none;
+}
+.survey-credit details[open] {
+  padding: 14px;
+  background: #07111ceb;
+}
+.survey-credit summary,
+.survey-credit button {
+  cursor: pointer;
+}
+.survey-credit a {
+  color: #ffdb9c;
+}
+
+.boot-help {
+  position: fixed;
+  z-index: 2147483601;
+  bottom: 6%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  color: #d2d9eb;
+  font-size: 13px;
+}
+.boot-help a {
+  color: #ffdb9c;
+}

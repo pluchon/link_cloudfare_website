@@ -7,7 +7,7 @@ import bpy
 import bmesh
 from mathutils import Euler, Matrix, Vector
 
-OUT_DIR = Path(__file__).resolve().parent.parent / "out"
+OUT_DIR = Path(__file__).resolve().parent.parent / "out" / "indirect"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 
@@ -301,12 +301,12 @@ def add_tube(
     points: list[tuple[float, float, float]],
     radius: float,
     mat: bpy.types.Material,
-    bevel_res: int = 4,
+    bevel_res: int = 2,
     taper_end: float = 1.0,
 ) -> bpy.types.Object:
     curve = bpy.data.curves.new(f"{name}_Curve", type="CURVE")
     curve.dimensions = "3D"
-    curve.resolution_u = 14
+    curve.resolution_u = 7 if len(points) > 2 else 1
     curve.bevel_depth = radius
     curve.bevel_resolution = bevel_res
     curve.use_fill_caps = True
@@ -456,7 +456,7 @@ def add_curtain_drape(
     extending along `expand_dir` (+1 for Left curtain, -1 for Right curtain) so Three.js can slide/scale cleanly.
     """
     bm = bmesh.new()
-    cols, rows = 28, 18
+    cols, rows = 40, 15
     grid: list[list[bmesh.types.BMVert]] = []
     height = y_top - y_bot
     for r in range(rows + 1):
@@ -468,10 +468,11 @@ def add_curtain_drape(
             lx = expand_dir * u * width
             # Multi-wave pleated folds tapering cleanly at top rod header & bottom hem
             fold_env = 0.65 + 0.35 * math.sin(v * math.pi * 0.85)
-            pleat = math.sin(u * math.pi * 9.0) * (0.022 + 0.012 * v) * fold_env
+            phase = (u * 9 + 0.13 * math.sin(10 * u + v * 2)) * math.pi
+            pleat = (math.sin(phase) + .19 * math.sin(2 * phase)) * (.024 + .014 * v) * fold_env
             billow = math.sin(v * math.pi) * 0.014
             lz = -(pleat + billow)  # Three.js +Z -> Blender -Y
-            row_v.append(bm.verts.new((lx, lz, ly)))
+            row_v.append(bm.verts.new((lx, lz, ly + .012 * v**5 * math.cos(phase))))
         grid.append(row_v)
     uv_lay = bm.loops.layers.uv.verify()
     for r in range(rows):

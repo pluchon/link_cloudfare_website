@@ -662,13 +662,12 @@ export function createMonitorTexture(
   if (payload.profile.avatar) {
     const img = new Image();
     img.crossOrigin = 'anonymous';
-    const sep = payload.profile.avatar.includes('?') ? '&' : '?';
     img.onload = () => {
       avatarImg = img;
       draw(currentTheme);
       tex.needsUpdate = true;
     };
-    img.src = `${payload.profile.avatar}${sep}nn_tex=1`;
+    img.src = payload.profile.avatar;
   }
 
   return {
@@ -1000,13 +999,12 @@ export function createGalleryFrameTexture(
   if (item?.thumb) {
     const img = new Image();
     img.crossOrigin = 'anonymous';
-    const sep = item.thumb.includes('?') ? '&' : '?';
     img.onload = () => {
       loadedImg = img;
       draw(currentTheme);
       tex.needsUpdate = true;
     };
-    img.src = `${item.thumb}${sep}nn_tex=1`;
+    img.src = item.thumb;
   }
 
   return {

@@ -47,58 +47,6 @@ const SPIRAL_PTS: [number, number][] = Array.from({ length: 65 }, (_, i) => {
   return [Math.cos(aa) * rr, Math.sin(aa) * rr];
 });
 
-const SLOAN_CLOUDS: [number, number, number, string][] = Array.from({ length: 17 }, (_, i) => {
-  const t = (i / 16) * 2 - 1;
-  return [
-    t * 154 + Math.sin(t * 2.3) * 20,
-    62 + Math.sin(t * 2.1 + 0.4) * 22 + Math.cos(t * 4.0) * 9,
-    -104 - Math.cos(t * 1.45) * 32 + Math.sin(t * 2.8) * 12,
-    i % 2 === 0 ? 'rgba(232, 118, 152, 0.14)' : 'rgba(104, 188, 255, 0.13)',
-  ];
-});
-
-const STREAM_TINTS = [
-  'rgba(110, 231, 183, 0.11)',
-  'rgba(255, 158, 199, 0.12)',
-  'rgba(124, 226, 255, 0.11)',
-  'rgba(255, 157, 118, 0.12)',
-];
-
-const STREAM_CLOUDS: [number, number, number, string][] = [];
-for (let b = 0; b < 4; b++) {
-  for (let i = 1; i <= 5; i++) {
-    const t = i / 6;
-    let pt: [number, number, number];
-    if (b === 0) {
-      pt = [
-        -8 + 96 * t + Math.sin(t * 3.8) * 7,
-        4 + 72 * t + Math.sin(t * Math.PI) * 14,
-        6 - 120 * t - Math.sin(t * 2.4) * 9,
-      ];
-    } else if (b === 1) {
-      pt = [
-        -112 + 120 * t + Math.cos(t * 3.2) * 7,
-        12 + 36 * t + Math.sin(t * 3.1) * 9,
-        42 - 126 * t + Math.sin(t * 2.5) * 9,
-      ];
-    } else if (b === 2) {
-      pt = [
-        10 + 102 * t + Math.sin(t * 3.0) * 6,
-        -4 - 64 * t - Math.sin(t * Math.PI) * 10,
-        -2 + 66 * t - Math.sin(t * 2.4) * 8,
-      ];
-    } else {
-      pt = [
-        -8 - 106 * t + Math.cos(t * 2.8) * 6,
-        -2 - 42 * t - Math.sin(t * Math.PI) * 6,
-        2 + 56 * t + Math.sin(t * 2.4) * 7,
-      ];
-    }
-    STREAM_CLOUDS.push([pt[0], pt[1], pt[2], STREAM_TINTS[b]]);
-  }
-}
-
-// 右上角无框悬浮斯隆长城星盘视窗：按全包络边界（含高拱斯隆长城星云与 246 箭首）精确缩排，四边零截断
 export function renderMiniMap(
   canvas: HTMLCanvasElement,
   miniPoints: MiniPoint[],
@@ -146,35 +94,6 @@ export function renderMiniMap(
       y: cyScreen - ry * scale * persp,
     };
   };
-
-  // 1. 斯隆长城主拱脊与四条拉尼亚凯亚星云体积柔晕
-  const prevComp = ctx.globalCompositeOperation;
-  ctx.globalCompositeOperation = 'lighter';
-  const sloanRad = Math.max(7, Math.min(w, h) * 0.14);
-  for (let i = 0; i < SLOAN_CLOUDS.length; i++) {
-    const [sx, sySloan, sz, tint] = SLOAN_CLOUDS[i];
-    const p = project(sx, sySloan, sz);
-    const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, sloanRad);
-    grad.addColorStop(0, tint);
-    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, sloanRad, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  const streamRad = Math.max(5.5, Math.min(w, h) * 0.11);
-  for (let i = 0; i < STREAM_CLOUDS.length; i++) {
-    const [lx, ly, lz, tint] = STREAM_CLOUDS[i];
-    const p = project(lx, ly, lz);
-    const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, streamRad);
-    grad.addColorStop(0, tint);
-    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, streamRad, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.globalCompositeOperation = prevComp;
 
   // 2. φ 黄金分割同心星盘环（20 -> 32.4 -> 52.4 -> 84.7 -> 137.1 -> 196）
   ctx.lineWidth = 0.85;

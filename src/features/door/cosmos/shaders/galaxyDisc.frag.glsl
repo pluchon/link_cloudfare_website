@@ -45,7 +45,11 @@ void main() {
   float knots = 0.0;
   float dust = 1.0;
 
-  if (vType > 1.5) {
+  if (vType > 2.5) {
+    core = exp(-r*r*19.0)*1.3;
+    arms = exp(-r*3.6)*0.85;
+    halo = 0.29 * exp(-r*1.8);
+  } else if (vType > 1.5) {
     float delta = (r - 0.6) * 8.0;
     float ring = exp(-delta * delta) * (0.68 + 0.32 * cos(theta * 3.0 + vSeed * 4.0));
     float n = noise2(q * 8.0 + vSeed * 7.0);

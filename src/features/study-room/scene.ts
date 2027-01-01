@@ -1,3 +1,4 @@
+import { canPrefetch } from '@shared/utils/network';
 import { RenderScale } from '@shared/utils/render-scale';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -23,6 +24,7 @@ import {
   SCOPE_EYEPIECE_PRESET,
   wrapAngleRad,
 } from './camera';
+import { makeWoodGrain } from './finishes';
 import {
   evaluateShadowRefresh,
   getAtmosphereState,
@@ -31,10 +33,10 @@ import {
   getWindowGoboSweep,
   isNightHour,
   type LampOverride,
-  type LightmapKey,
   normalizeHour,
 } from './lighting';
 import { applyLightmap } from './lightmap';
+import { visibleMaps } from './lightmap-cache';
 import { loadRoomAssets } from './load-assets';
 import { createModelParts } from './model-parts';
 import curtainVertex from './shaders/curtain.glsl?raw';
@@ -182,19 +184,15 @@ export function createStandaloneStudyRoom(
   let disposed = false;
   const {
     disposableTextures,
-    manifest,
-    loadTex,
-    LIGHTMAP_MANIFEST_KEYS,
+    maps,
     dracoLoader,
     glbPromise,
     aoPromise,
-    initialBlend,
     initialLmPromises,
     goboPromise,
     plasterWebpPromise,
     oakWebpPromise,
     curtainWebpPromise,
-    stoneWebpPromise,
   } = loadRoomAssets(hour, isMobile, () => disposed, onProgress);
   const renderer = new THREE.WebGLRenderer({
     canvas,
@@ -316,7 +314,7 @@ export function createStandaloneStudyRoom(
   sconceSouthLight.position.set(0.0, 2.08, 3.05);
   scene.add(sconceSouthLight);
 
-  // Corner floor lantern warm glow is already baked in room_night_lm; disabling PointLight cubemap castShadow saves 6 shadow passes per update
+  // The indirect pass omits the pool of light around the lantern. No cube shadows.
   const lanternLight = new THREE.PointLight('#ffae52', 0, 2.6, 2.0);
   lanternLight.position.set(2.84, 0.72, 2.32);
   lanternLight.castShadow = false;
@@ -390,8 +388,7 @@ export function createStandaloneStudyRoom(
   const uLightmapMix = { value: 0 };
   const uCurtainCloseMix = { value: 0 };
   const uCurtainDim = { value: 1.0 };
-  const lightmaps: Partial<Record<LightmapKey, THREE.Texture>> = {};
-  let hasCurtainClosedLm = false;
+  const lightmaps = maps.loaded;
 
   // Subtle pale translucent gray standing-point dot on the floor
   const floorDotGeo = new THREE.CircleGeometry(0.11, 32);
@@ -417,7 +414,8 @@ export function createStandaloneStudyRoom(
   const updatables: UpdatableTexture[] = [];
   // 仅创建 256×256 粗糙度贴图；oak/plaster 彩色 Canvas 仅在 .webp 加载失败时按需回退
   const floorRoughnessMap = createFloorRoughnessMap();
-  disposableTextures.push(floorRoughnessMap);
+  const woodGrain = makeWoodGrain();
+  disposableTextures.push(floorRoughnessMap, woodGrain);
   let fallbackFloorMap: UpdatableTexture | null = null;
   let fallbackPlasterTex: UpdatableTexture | null = null;
   const getFallbackFloorMap = (): THREE.CanvasTexture => {
@@ -603,12 +601,14 @@ export function createStandaloneStudyRoom(
 
   const updateLightingState = (forceShadow = false) => {
     const blend = getLightmapBlend(hour);
-    const texA = lightmaps[blend.primary] ?? lightmaps.noon ?? lightmaps.night ?? null;
-    const texB = lightmaps[blend.secondary] ?? texA;
-    uLightmapA.value = texA;
-    uLightmapB.value = texB;
-    uLightmapMix.value = blend.mix;
-
+    const texA = lightmaps[blend.primary] ?? lightmaps[blend.secondary];
+    if (texA) {
+      uLightmapA.value = texA;
+      uLightmapB.value = lightmaps[blend.secondary] ?? texA;
+      uLightmapMix.value = blend.mix;
+    }
+    const hasCurtainClosedLm = Boolean(lightmaps.noon_closed);
+    if (lightmaps.noon_closed) uCurtainClosedLm.value = lightmaps.noon_closed;
     const atmo = getAtmosphereState(hour);
     const curtainWindowPass = 1.0 - curtainClosed * 0.9;
     uCurtainCloseMix.value = hasCurtainClosedLm ? curtainClosed * atmo.dayFactor : 0;
@@ -650,8 +650,8 @@ export function createStandaloneStudyRoom(
     const daylight = atmo.dayFactor * curtainWindowPass;
     shelfBounceLight.color.set('#ffbc6e').lerp(daylightTint, daylight);
     shelfBounceLight.intensity = lampNorm * 1.6 + daylight * 0.82;
-    sconceEastLight.intensity = lampNorm * 1.75;
-    sconceSouthLight.intensity = lampNorm * 1.75;
+    sconceEastLight.intensity = lampNorm * 1.55;
+    sconceSouthLight.intensity = lampNorm * 1.55;
     lanternLight.intensity = lampNorm * 1.45;
 
     const prevDeskCast = deskLampLight.castShadow;
@@ -676,7 +676,7 @@ export function createStandaloneStudyRoom(
     }
 
     for (const bm of bakedMats) {
-      bm.lightMapIntensity = atmo.lightMapIntensity;
+      bm.lightMapIntensity = atmo.lightMapIntensity * 1.18;
       bm.aoMapIntensity = 0.72;
     }
 
@@ -776,54 +776,49 @@ export function createStandaloneStudyRoom(
     attributeFilter: ['data-palette', 'data-theme'],
   });
 
-  let remainingLightmapsStarted = false;
-  const loadRemainingLightmaps = () => {
-    if (remainingLightmapsStarted || disposed) return;
-    remainingLightmapsStarted = true;
-    const allKeys: LightmapKey[] = ['dawn', 'noon', 'dusk', 'night'];
-    const missingKeys = allKeys.filter((k) => !lightmaps[k]);
-    const tasks: Promise<void>[] = missingKeys.map((k) =>
-      loadTex(manifest[LIGHTMAP_MANIFEST_KEYS[k]], true).then((tex) => {
-        if (disposed || !tex) return;
-        lightmaps[k] = tex;
-        updateLightingState();
-        scheduleFrame();
-      }),
-    );
-    if (!hasCurtainClosedLm) {
-      tasks.push(
-        loadTex(manifest.room_noon_closed_lm, true).then((tex) => {
-          if (disposed || !tex) return;
-          hasCurtainClosedLm = true;
-          uCurtainClosedLm.value = tex;
-          updateLightingState();
-          scheduleFrame();
-        }),
-      );
-    }
-    void Promise.all(tasks);
-  };
-
-  const scheduleRemainingLightmaps = () => {
-    if (remainingLightmapsStarted || disposed) return;
-    const w = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-    };
-    if (typeof w.requestIdleCallback === 'function') {
-      w.requestIdleCallback(() => loadRemainingLightmaps(), { timeout: 2200 });
-    } else {
-      window.setTimeout(() => loadRemainingLightmaps(), 320);
-    }
-  };
-
-  const loadAssets = async () => {
-    if (!glbPromise) {
-      onError?.(new Error('Missing study_room URL in assets.json'));
+  // A late response may populate the cache but must never rewind the clock.
+  let requestedHour = hour;
+  function prepareLighting(next: number) {
+    requestedHour = next;
+    const keys = visibleMaps(next, curtainTarget > 0 && getAtmosphereState(next).dayFactor > 0);
+    const missing = keys.filter((key) => !lightmaps[key]);
+    if (!missing.length) {
+      applyHour(next);
       return;
     }
+    void Promise.all(missing.map(maps.request)).then(() => {
+      if (disposed || requestedHour !== next) return;
+      if (keys.every((key) => lightmaps[key] || key === 'noon_closed')) applyHour(next);
+    });
+  }
 
+  function warmDial() {
+    if (!canPrefetch() || disposed) return;
+    // Only the two neighbouring stops, never the closed-curtain pass.
+    for (const offset of [-0.5, 0.5]) {
+      for (const key of visibleMaps(requestedHour + offset, false)) void maps.request(key);
+    }
+  }
+  window.addEventListener('nn:time-dial-open', warmDial);
+
+  function applyHour(next: number) {
+    const prevNight = isNightHour(hour);
+    const nextNight = isNightHour(next);
+    hour = next;
+    uHour.value = next;
+    if (prevNight !== nextNight) {
+      activeTheme = getRoomTheme(readDomTheme().palette, nextNight ? 'dark' : 'light');
+      for (const u of updatables) u.update(activeTheme);
+      applyThemeToMaterials(activeTheme);
+    }
+    updateWallClockHands();
+    updateLightingState();
+    scheduleFrame();
+  }
+
+  const loadAssets = async () => {
     try {
-      const [gltf, aoTex, initialLms, goboTex, plasterWebp, oakWebp, curtainWebp, stoneWebp] =
+      const [gltf, aoTex, initialLms, goboTex, plasterWebp, oakWebp, curtainWebp] =
         await Promise.all([
           glbPromise,
           aoPromise,
@@ -832,19 +827,10 @@ export function createStandaloneStudyRoom(
           plasterWebpPromise,
           oakWebpPromise,
           curtainWebpPromise,
-          stoneWebpPromise,
         ]);
 
       if (disposed) {
-        [
-          aoTex,
-          ...initialLms.map(([, t]) => t),
-          goboTex,
-          plasterWebp,
-          oakWebp,
-          curtainWebp,
-          stoneWebp,
-        ].forEach((t) => {
+        [aoTex, ...initialLms, goboTex, plasterWebp, oakWebp, curtainWebp].forEach((t) => {
           t?.dispose();
         });
         gltf.scene.traverse((obj) => {
@@ -867,10 +853,6 @@ export function createStandaloneStudyRoom(
 
       onProgress?.(0.76, '解码当前时段光照贴图');
 
-      for (const [k, tex] of initialLms) {
-        if (tex) lightmaps[k] = tex;
-      }
-
       if (goboTex) {
         goboTex.flipY = true;
         goboTex.channel = 0;
@@ -879,14 +861,15 @@ export function createStandaloneStudyRoom(
         windowSpotLight.map = goboTex;
       }
 
+      // Keep the shader usable if the first texture fails. The next intent retries.
       const fallbackLm =
-        lightmaps[initialBlend.primary] ??
-        lightmaps[initialBlend.secondary] ??
-        lightmaps.noon ??
-        lightmaps.dawn ??
-        lightmaps.dusk ??
-        lightmaps.night ??
-        null;
+        initialLms.find((tex) => tex !== null) ??
+        new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+      if (fallbackLm instanceof THREE.DataTexture) {
+        fallbackLm.channel = 1;
+        fallbackLm.needsUpdate = true;
+        disposableTextures.push(fallbackLm);
+      }
       uLightmapA.value = fallbackLm;
       uLightmapB.value = fallbackLm;
       uCurtainClosedLm.value = fallbackLm;
@@ -962,7 +945,10 @@ export function createStandaloneStudyRoom(
             mat.emissive.set('#ffcf87');
           }
 
-          if (name === 'Mat_Floor') {
+          if (name.startsWith('Mat_Wood')) {
+            mat.map = woodGrain;
+            mat.roughness = 0.72;
+          } else if (name === 'Mat_Floor') {
             mat.color.set('#ffffff');
             mat.map = oakWebp ?? getFallbackFloorMap();
             const rep = oakWebp ? 3.0 : 1.6;
@@ -1000,12 +986,6 @@ export function createStandaloneStudyRoom(
             mat.color.set('#ffffff');
             mat.map = wallClockDialTex.texture;
             mat.roughness = 0.78;
-          } else if (
-            (name === 'Mat_Stone' || name === 'Mat_ArchStone' || name === 'Mat_WallStone') &&
-            stoneWebp
-          ) {
-            mat.color.set('#ffffff');
-            mat.map = stoneWebp;
           } else if (name === 'Mat_Rug') {
             mat.color.set('#ffffff');
             mat.map = rugTex.texture;
@@ -1442,8 +1422,7 @@ export function createStandaloneStudyRoom(
     if (hit.isCurtain) {
       clearHover();
       curtainTarget = curtainTarget > 0.5 ? 0 : 1;
-      loadRemainingLightmaps();
-      updateLightingState();
+      prepareLighting(requestedHour);
       scheduleFrame();
       return;
     }
@@ -1709,7 +1688,6 @@ export function createStandaloneStudyRoom(
     if (!firstFrameSent && glbReady) {
       firstFrameSent = true;
       onFirstFrame?.();
-      scheduleRemainingLightmaps();
     }
 
     if (needsMore && !modalOpen && !document.hidden) {
@@ -1750,25 +1728,11 @@ export function createStandaloneStudyRoom(
       diveIntoScope(onDone);
     },
     setHour(nextRaw) {
-      loadRemainingLightmaps();
-      const next = normalizeHour(nextRaw);
-      if (Math.abs(next - hour) < 1e-4) return;
-      const prevNight = isNightHour(hour);
-      const nextNight = isNightHour(next);
-      hour = next;
-      uHour.value = next;
-      if (prevNight !== nextNight) {
-        const dom = readDomTheme();
-        activeTheme = getRoomTheme(dom.palette, nextNight ? 'dark' : 'light');
-        for (const u of updatables) u.update(activeTheme);
-        applyThemeToMaterials(activeTheme);
-      }
-      updateWallClockHands();
-      updateLightingState();
-      scheduleFrame();
+      prepareLighting(normalizeHour(nextRaw));
     },
     dispose() {
       disposed = true;
+      window.removeEventListener('nn:time-dial-open', warmDial);
       window.clearInterval(wallClockTimer);
       if (rafId) cancelAnimationFrame(rafId);
       domObserver.disconnect();

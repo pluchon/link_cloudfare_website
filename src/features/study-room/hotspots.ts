@@ -44,7 +44,13 @@ export function resolveHotspotId(
       return 'scope-door';
     }
     if (n.startsWith('Hotspot_Clock') || n.startsWith('Wall_Clock_')) return 'clock-time';
-    if (n.startsWith('Hotspot_Lamp')) return 'lamp-toggle';
+    if (
+      n.startsWith('Hotspot_Lamp') ||
+      n === 'Mesh_LampShade' ||
+      n === 'FL_Shade' ||
+      n === 'Desk_Lamp_Bulb'
+    )
+      return 'lamp-toggle';
     curr = curr.parent;
   }
   return null;

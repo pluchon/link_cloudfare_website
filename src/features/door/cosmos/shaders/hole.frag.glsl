@@ -1,5 +1,10 @@
   precision highp float;
 
+  struct Nebula { vec3 axis; vec3 hot; vec3 cool; float seed; float gain; };
+  uniform Nebula uNebulae[4];
+  uniform int uNebulaCount;
+  uniform int uRaySteps;
+  uniform vec3 uNoiseOctaves;
   uniform vec3 uCamPos;
   uniform mat4 uInvProj;
   uniform mat4 uCamWorld;
@@ -60,7 +65,7 @@
   float fbm3(vec3 p) {
     float v = 0.0;
     float a = 0.5;
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < int(uNoiseOctaves.x); i++) {
       v += a * noise3(p);
       p = p * 2.02 + 17.3;
       a *= 0.5;
@@ -71,7 +76,7 @@
   float fbm3lo(vec3 p) {
     float v = 0.0;
     float a = 0.5;
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < int(uNoiseOctaves.y); i++) {
       v += a * noise3(p);
       p = p * 2.02 + 17.3;
       a *= 0.5;
@@ -301,50 +306,11 @@
           col += mix(bandEdge, bandCore, coreGlow) * milky * (t0 * 0.18 + (1.0 - t0) * 0.19) * galacticMask;
         }
 
-        #ifndef STUDY_FAST
-        vec3 nebD1 = normalize(
-          t0 * vec3(-0.7035, 0.3518, -0.6172)
-          + t1 * vec3(0.58, 0.36, 0.73)
-          + t2 * vec3(0.44, 0.28, 0.85)
-          + t3 * vec3(-0.48, 0.42, 0.77)
-          + t4 * vec3(0.62, -0.32, -0.71)
-        );
-        vec3 nebA1 = t0 * vec3(0.95, 0.25, 0.35) + t1 * vec3(0.96, 0.36, 0.64) + t2 * vec3(0.20, 0.82, 1.0)
-          + t3 * vec3(0.20, 0.92, 0.64) + t4 * vec3(1.0, 0.48, 0.32);
-        vec3 nebB1 = t0 * vec3(0.30, 0.75, 0.90) + t1 * vec3(0.62, 0.48, 0.95) + t2 * vec3(0.98, 0.66, 0.28)
-          + t3 * vec3(0.46, 0.84, 1.0) + t4 * vec3(0.56, 0.52, 0.96);
-
-        vec3 nebD2 = normalize(
-          t0 * vec3(0.7412, -0.1977, -0.6424)
-          + t1 * vec3(-0.72, 0.18, -0.67)
-          + t2 * vec3(-0.68, -0.22, 0.70)
-          + t3 * vec3(0.70, -0.26, -0.66)
-          + t4 * vec3(-0.64, 0.30, 0.71)
-        );
-        vec3 nebA2 = t0 * vec3(0.25, 0.55, 0.95) + t1 * vec3(0.88, 0.54, 0.38) + t2 * vec3(0.32, 0.56, 1.0)
-          + t3 * vec3(0.92, 0.84, 0.42) + t4 * vec3(0.76, 0.44, 0.94);
-        vec3 nebB2 = t0 * vec3(0.95, 0.50, 0.30) + t1 * vec3(0.82, 0.35, 0.78) + t2 * vec3(0.38, 0.94, 0.88)
-          + t3 * vec3(0.24, 0.76, 0.72) + t4 * vec3(0.96, 0.62, 0.44);
-
-        vec3 nebD3 = normalize(
-          t0 * vec3(0.0995, 0.5970, 0.7960)
-          + t1 * vec3(-0.22, -0.64, 0.73)
-          + t2 * vec3(0.18, -0.58, -0.79)
-          + t3 * vec3(-0.34, 0.58, -0.74)
-          + t4 * vec3(0.28, 0.64, -0.71)
-        );
-        vec3 nebA3 = t0 * vec3(0.75, 0.30, 0.80) + t1 * vec3(0.55, 0.42, 0.94) + t2 * vec3(0.95, 0.62, 0.24)
-          + t3 * vec3(0.34, 0.86, 0.96) + t4 * vec3(0.94, 0.42, 0.48);
-        vec3 nebB3 = t0 * vec3(0.40, 0.80, 0.70) + t1 * vec3(0.95, 0.62, 0.78) + t2 * vec3(0.28, 0.78, 1.0)
-          + t3 * vec3(0.68, 0.96, 0.62) + t4 * vec3(0.64, 0.72, 1.0);
-
-        col += nebula(d, nebD1, nebA1, nebB1, t0 * 3.0 + t1 * 5.0 + t2 * 7.0 + t3 * 9.0 + t4 * 12.0) * galacticMask;
-        col += nebula(d, nebD2, nebA2, nebB2, t0 * 11.0 + t1 * 14.0 + t2 * 19.0 + t3 * 21.0 + t4 * 25.0) * galacticMask;
-        col += nebula(d, nebD3, nebA3, nebB3, t0 * 23.0 + t1 * 27.0 + t2 * 29.0 + t3 * 33.0 + t4 * 37.0) * galacticMask;
-        #ifndef LITE
-        col += nebula(d, vec3(-0.3002, -0.2502, 0.9207), nebA1 * 0.9 + 0.1, nebB2, 31.0) * galacticMask * 0.85;
-        #endif
-        #endif
+        // A uniform bound avoids expanding the full 3D noise stack four times.
+        for (int j = 0; j < uNebulaCount; ++j) {
+          Nebula layer = uNebulae[j];
+          col += nebula(d, layer.axis, layer.hot, layer.cool, layer.seed) * galacticMask * layer.gain;
+        }
       }
 
       // 宿主星系邻域伴星系：仅在深入该星系晕内显现，斯隆长城共享空间中零跳变
@@ -439,12 +405,7 @@
   float fbm2(vec2 p) {
     float v = 0.0;
     float a = 0.5;
-    #if defined(LITE) || defined(STUDY_FAST)
-    const int OCT = 3;
-    #else
-    const int OCT = 4;
-    #endif
-    for (int i = 0; i < OCT; i++) {
+    for (int i = 0; i < int(uNoiseOctaves.z); i++) {
       v += a * noise2(p);
       p = p * 2.03 + 7.1;
       a *= 0.5;
@@ -613,7 +574,7 @@
         pos += rd * tEnter;
       }
 
-      for (int i = 0; i < STEPS; i++) {
+      for (int i = 0; i < uRaySteps; i++) {
         if (far) break;
         float r2 = dot(pos, pos);
         float invR = inversesqrt(r2);
@@ -720,8 +681,8 @@
         + t2 * vec3(0.32, 0.82, 1.0)
         + t3 * vec3(0.28, 0.92, 0.66)
         + t4 * vec3(1.0, 0.46, 0.30);
-      jetTint = t0 * vec3(0.45, 0.62, 1.0)
-        + t1 * vec3(0.76, 0.52, 1.0)
+      // The base has no assumed persistent jet.
+      jetTint = t1 * vec3(0.76, 0.52, 1.0)
         + t2 * vec3(1.0, 0.72, 0.32)
         + t3 * vec3(0.46, 0.82, 1.0)
         + t4 * vec3(0.62, 0.72, 1.0);

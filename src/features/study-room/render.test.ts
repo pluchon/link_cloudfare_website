@@ -1,8 +1,26 @@
 import { RenderScale } from '@shared/utils/render-scale';
 import { PerspectiveCamera, ShaderLib, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { layoutShelf } from './books';
 import { fitShelf, HOTSPOT_PRESETS } from './camera';
 import { applyLightmap } from './lightmap';
+
+it.each(['project', 'tool', 'explore', 'daily', 'xiaomeng'] as const)(
+  'fits one to twenty books in %s',
+  (key) => {
+    const center = HOTSPOT_PRESETS[`shelf-${key}`].preset.target[2];
+    for (const count of [1, 3, 12, 20]) {
+      const { left, right, widths } = layoutShelf(
+        key,
+        Array.from({ length: count }, (_, i) => ({ id: String(i) })),
+      );
+      expect(Math.min(...widths)).toBeGreaterThan(0.031);
+      expect(left).toBeGreaterThanOrEqual(center - (key === 'xiaomeng' ? 1.2 : 0.57));
+      expect(right + 0.105).toBeLessThan(center + 0.38);
+      if (count < 4 && key !== 'xiaomeng') expect((left + right) / 2).toBeCloseTo(center);
+    }
+  },
+);
 
 describe('shelf framing', () => {
   for (const aspect of [320 / 694, 375 / 812, 1050 / 650, 0.4]) {

@@ -30,6 +30,8 @@ def make_mat(
 
 def create_materials() -> dict[str, bpy.types.Material]:
     return {
+        "velvet": make_mat("Mat_Velvet", (0.035, 0.146, 0.155), roughness=0.85),
+        "gilt": make_mat("Mat_Gilt", (0.94, 0.62, 0.24), roughness=0.42, metallic=0.4),
         "floor": make_mat("Mat_Floor", (0.68, 0.50, 0.34), roughness=0.62),
         "wall": make_mat("Mat_WallInner", (0.88, 0.83, 0.76), roughness=0.88),
         "plinth": make_mat("Mat_Plinth", (0.28, 0.27, 0.28), roughness=0.76, metallic=0.04),

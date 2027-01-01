@@ -28,6 +28,7 @@ function collectModules(html: string, base: URL) {
   if (base.pathname === '/') {
     files.add(new URL(roomAssets.study_room, base).href);
     files.add(new URL('/room/draco/draco_decoder.wasm', base).href);
+    files.add(new URL('/room/draco/draco_wasm_wrapper.js', base).href);
   }
   return files;
 }

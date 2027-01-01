@@ -4,6 +4,7 @@ from __future__ import annotations
 import math
 import bpy
 import bmesh
+from .joinery import build_bookcase, build_writing_desk
 from .utils import (
     add_botanical_leaf,
     add_box,
@@ -41,18 +42,7 @@ def build_furniture(mats: dict[str, bpy.types.Material], S, D) -> None:
         S("Decor_Lounge", add_sphere(f"Sakura_Blossom_{idx}", pos, 0.024, mats["pink"], scale=(1.1, 0.65, 1.1), segs=10, rings=6))
 
     # 2. Study Desk (Hotspot_Desk_About) + Lamp + Brass Clock + Ergonomic Chair
-    S("Hotspot_Desk_About", add_box("Desk_Top", (-1.68, 0.74, -2.86), (2.00, 0.045, 0.88), mats["wood_light"], bevel=0.012, bevel_segs=2))
-    S("Hotspot_Desk_About", add_box("Desk_Apron", (-1.88, 0.695, -2.86), (1.40, 0.055, 0.80), mats["wood_mid"], bevel=0.008, bevel_segs=2))
-    S("Hotspot_Desk_About", add_box("Desk_Read_Blotter", (-1.26, 0.766, -2.74), (0.72, 0.006, 0.48), mats["upholstery"], bevel=0.003))
-    S("Hotspot_Desk_About", add_box("Desk_Key_Mat", (-2.00, 0.766, -2.84), (0.74, 0.006, 0.36), mats["plinth"], bevel=0.004))
-
-    S("Hotspot_Desk_About", add_box("Desk_Drawer_Cab", (-0.96, 0.36, -2.86), (0.48, 0.72, 0.78), mats["wood_light"], bevel=0.012))
-    for dy in (0.16, 0.37, 0.58):
-        S("Hotspot_Desk_About", add_box(f"Desk_Drawer_Face_{dy:.2f}", (-0.96, dy, -2.465), (0.43, 0.17, 0.022), mats["trim"], bevel=0.006))
-        S("Hotspot_Desk_About", add_cylinder(f"Desk_Pull_{dy:.2f}", (-0.96, dy, -2.445), 0.008, 0.008, 0.12, mats["brass"], segs=14, rot_euler=(0.0, math.pi * 0.5, 0.0)))
-    for lz in (-3.20, -2.52):
-        S("Hotspot_Desk_About", add_cylinder(f"Desk_Leg_{lz:.2f}", (-2.56, 0.36, lz), 0.026, 0.018, 0.72, mats["wood_mid"], segs=18))
-    S("Hotspot_Desk_About", add_cylinder("Desk_Crossbar", (-2.56, 0.16, -2.86), 0.014, 0.014, 0.68, mats["brass"], segs=12, rot_euler=(math.pi * 0.5, 0.0, 0.0)))
+    build_writing_desk(mats, S)
 
     S("Hotspot_Desk_About", add_box("Mon_Base", (-2.04, 0.772, -3.14), (0.21, 0.014, 0.16), mats["steel"], bevel=0.005))
     S("Hotspot_Desk_About", add_box("Mon_Neck", (-2.04, 0.87, -3.17), (0.044, 0.20, 0.03), mats["steel"], bevel=0.006))
@@ -121,23 +111,17 @@ def build_furniture(mats: dict[str, bpy.types.Material], S, D) -> None:
     for s in (-1, 1):
         S("Decor_Lounge", add_cylinder_between(f"Chair_ArmPost_{s}", local_pt((chair_cx, 0.46, chair_cz), chair_ry, (s * 0.24, 0.0, 0.02)), local_pt((chair_cx, 0.62, chair_cz), chair_ry, (s * 0.25, 0.0, 0.02)), 0.011, 0.011, mats["brass"], segs=10))
         S("Decor_Lounge", add_box(f"Chair_ArmPad_{s}", local_pt((chair_cx, 0.625, chair_cz), chair_ry, (s * 0.25, 0.0, -0.02)), (0.044, 0.022, 0.24), mats["wood_mid"], bevel=0.008, rot_y=chair_ry))
+    S("Decor_Lounge", add_plush_cushion("Chair_Velvet", local_pt((chair_cx,.74,chair_cz),
+        chair_ry, (0,0,.257)), (.36,.35,.036), mats["velvet"], (.12,0,chair_ry)))
+    for center, radius in [((-2.50,1.045,-2.78),.092), ((1.90,1.70,-.38),.203)]:
+        S("Decor_Lounge", add_torus("Shade_Hem", center, radius, .004, mats["brass"], major_segs=28, minor_segs=6))
     S("Decor_Lounge", add_box("Chair_Back_Shell", local_pt((chair_cx, 0.74, chair_cz), chair_ry, (0.0, 0.0, 0.23)), (0.42, 0.42, 0.044), mats["wood_light"], bevel=0.016, bevel_segs=2, rot_y=chair_ry, rot_x=0.12))
     for s in (-1, 1):
         S("Decor_Lounge", add_box(f"Chair_Back_Wing_{s}", local_pt((chair_cx, 0.74, chair_cz), chair_ry, (s * 0.22, 0.0, 0.19)), (0.085, 0.39, 0.040), mats["wood_light"], bevel=0.012, bevel_segs=2, rot_y=chair_ry - s * 0.42, rot_x=0.12))
     S("Decor_Lounge", add_plush_cushion("Chair_Back_Pad", local_pt((chair_cx, 0.74, chair_cz), chair_ry, (0.0, 0.0, 0.19)), (0.41, 0.36, 0.044), mats["upholstery"], (0.12, 0.0, chair_ry)))
 
     # 3. 5-Section Oak Bookshelf (EXACT src/features/study-room/books.ts coords!)
-    S("Arch_Bookcase", add_box("BC_Kick", (-3.15, 0.075, -1.05), (0.42, 0.15, 2.58), mats["wood_mid"], bevel=0.006))
-    S("Arch_Bookcase", add_box("BC_Back", (-3.355, 1.40, -1.05), (0.03, 2.56, 2.56), mats["wood_mid"], bevel=0.003))
-    S("Arch_Bookcase", add_box("BC_Stile_L", (-3.14, 1.41, -2.33), (0.45, 2.56, 0.045), mats["wood_light"], bevel=0.008))
-    S("Arch_Bookcase", add_box("BC_Stile_R", (-3.14, 1.41, 0.23), (0.45, 2.56, 0.045), mats["wood_light"], bevel=0.008))
-    S("Arch_Bookcase", add_box("BC_Stile_Mid", (-3.14, 1.83, -1.05), (0.43, 1.68, 0.04), mats["wood_light"], bevel=0.006))
-    for sy in (0.14, 0.98, 1.82, 2.64):
-        S("Arch_Bookcase", add_box(f"BC_Shelf_{sy:.2f}", (-3.14, sy, -1.05), (0.45, 0.04, 2.60), mats["wood_light"], bevel=0.007))
-    S("Arch_Bookcase", add_box("BC_Crown", (-3.12, 2.70, -1.05), (0.50, 0.075, 2.68), mats["wood_mid"], bevel=0.014, bevel_segs=2))
-    S("Arch_Bookcase", add_box("BC_Cornice", (-3.10, 2.755, -1.05), (0.54, 0.04, 2.74), mats["wood_light"], bevel=0.010, bevel_segs=2))
-    # Lower kick molding cleanly to floor toe-kick (y=0.045) so it never clips Plate_Shelf_4 on BC_Shelf_0.14
-    S("Arch_Bookcase", add_box("BC_KickMold", (-3.13, 0.045, -1.05), (0.45, 0.024, 2.60), mats["wood_light"], bevel=0.008, bevel_segs=2))
+    build_bookcase(mats, S)
 
     for pname, ppos, pmat in [
         ("Plate_Shelf_0", (-2.908, 1.82, -1.69), mats["plate0"]),
@@ -281,6 +265,9 @@ def build_furniture(mats: dict[str, bpy.types.Material], S, D) -> None:
     D(add_uv_panel("Screen_CRT", tv_p(0.223, 0.0, 0.068), 0.475, 0.365, mats["screen_crt"], facing="+X", rot_y_extra=tv_ry))
     for ky in (0.115, 0.015):
         S("Hotspot_TV_Game", add_cylinder_between(f"TV_Dial_{ky:.2f}", tv_p(0.218, ky, -0.245), tv_p(0.248, ky, -0.245), 0.025, 0.023, mats["brass"], segs=18))
+    for i in range(8):
+        S("Hotspot_TV_Game", add_box("Speaker", tv_p(.22, -.06-i*.014, -.245),
+            (.005,.006,.094), mats["steel"], rot_y=tv_ry))
     S("Hotspot_TV_Game", add_cylinder("TV_AntBase", tv_p(0.0, 0.256, 0.0), 0.032, 0.042, 0.018, mats["brass"], segs=16))
     for s in (-1, 1):
         a0, a1 = tv_p(0.0, 0.262, s * 0.018), tv_p(0.0, 0.545, s * 0.168)
@@ -303,11 +290,35 @@ def build_furniture(mats: dict[str, bpy.types.Material], S, D) -> None:
     for idx, mkey in enumerate(["pink", "curtain", "plant", "wood_dark"]):
         S("Decor_Lounge", add_box(f"LP_Sleeve_{idx}", (0.44 + idx * 0.038, 0.905, -3.14), (0.010, 0.22, 0.22), mats[mkey], bevel=0.002, rot_z=-0.06 + idx * 0.02))
 
+
+    # Framed panels and warm accents tie the record cabinet to the writing desk.
+    for x in (-.02, .58):
+        S("Decor_Lounge", add_box("Raised_Panel", (x,.46,-2.911), (.36,.45,.014), mats["velvet"], bevel=.005))
+        for side in (-1, 1):
+            S("Decor_Lounge", add_box("Bead", (x+.185*side,.46,-2.904), (.014,.48,.018), mats["wood_light"], bevel=.004))
+            S("Decor_Lounge", add_box("Bead", (x,.46+.233*side,-2.904), (.37,.014,.018), mats["wood_light"], bevel=.004))
+        for a in (-1,1):
+            for b in (-1,1):
+                S("Decor_Lounge", add_cylinder_between("Lozenge", (x,.46+a*.17,-2.898),
+                  (x+b*.115,.46,-2.898), .005, .005, mats["gilt"], segs=5))
+        S("Decor_Lounge", add_cylinder_between("Escutcheon", (x,.46,-2.905), (x,.46,-2.891),
+           .036,.03,mats["brass"],segs=12))
+    for x in (-.22,.78):
+        for z in (-3.29,-2.99):
+            S("Decor_Lounge", add_lathe("Credenza_Foot", (x,0,z), [(.023,0),(.033,.087),(.046,.11),(.045,.14)], mats["wood_dark"], segs=10))
+    S("Decor_Lounge", add_box("Record_Cap", (.28,.784,-3.14), (1.28,.016,.46), mats["wood_dark"], bevel=.005))
+    S("Decor_Lounge", add_cylinder_between("Tonearm", (.19,.885,-3.227), (.074,.879,-3.091), .006,.005,mats["brass"],segs=8))
+    S("Decor_Lounge", add_cylinder("Tonearm_Base", (.19,.866,-3.227), .013,.017,.04,mats["steel"],segs=12))
+    S("Decor_Lounge", add_box("Stylus", (.074,.869,-3.091), (.018,.023,.029), mats["wood_dark"], rot_y=-.62))
+
+
     for gname, gx, gy, gw, gh, gmat in [("Art_Gallery_0", 1.72, 2.02, 0.98, 0.74, mats["art0"]), ("Art_Gallery_1", 2.70, 2.34, 0.70, 0.52, mats["art1"]), ("Art_Gallery_2", 2.70, 1.66, 0.70, 0.52, mats["art2"])]:
         t = 0.042
         D(add_uv_panel(gname, (gx, gy, -3.372), gw - t * 1.4, gh - t * 1.4, gmat, facing="+Z"))
         for bx, by, bw, bh in ((gx, gy + gh / 2 - t / 2, gw, t), (gx, gy - gh / 2 + t / 2, gw, t), (gx - gw / 2 + t / 2, gy, t, gh - t * 2), (gx + gw / 2 - t / 2, gy, t, gh - t * 2)):
             S("Hotspot_Gallery_Wall", add_box(f"{gname}_F_{bx:.2f}_{by:.2f}", (bx, by, -3.368), (bw, bh, 0.05), mats["wood_mid"], bevel=0.008))
+            S("Hotspot_Gallery_Wall", add_box("Gilded_Line", (bx, by, -3.342),
+                (.005 if bw == t else bw, .005 if bh == t else bh, .004), mats["gilt"]))
     for sx, sy in ((1.72, 2.52), (2.70, 2.72)):
         S("Decor_Lounge", add_box(f"PicLight_Arm_{sx:.2f}", (sx, sy, -3.28), (0.022, 0.022, 0.22), mats["brass"], bevel=0.004))
         S("Decor_Lounge", add_box(f"PicLight_Hood_{sx:.2f}", (sx, sy - 0.01, -3.18), (0.32, 0.036, 0.062), mats["brass"], bevel=0.008))
@@ -346,6 +357,19 @@ def build_furniture(mats: dict[str, bpy.types.Material], S, D) -> None:
     S("Decor_Lounge", add_plush_cushion("Sofa_Back", sofa_pt(0.0, 0.58, -0.30), (0.86, 0.50, 0.20), mats["upholstery"], (-0.14, 0.0, sofa_ry)))
     for s in (-1, 1):
         S("Decor_Lounge", add_box(f"Sofa_Arm_{s}", sofa_pt(s * 0.45, 0.38, -0.02), (0.11, 0.34, 0.84), mats["wood_light"], bevel=0.022, bevel_segs=2, rot_y=sofa_ry))
+    for side in (-1, 1):
+        S("Decor_Lounge", add_box("Arm_Cap", sofa_pt(.45*side,.56,-.02),
+            (.133,.041,.86), mats["wood_mid"], bevel=.013, rot_y=sofa_ry))
+        for h in (.3,.48):
+            S("Decor_Lounge", add_cylinder_between("Sofa_Button", sofa_pt(.45*side,h,.399),
+                sofa_pt(.45*side,h,.409), .015,.012,mats["brass"],segs=10))
+    # The piping follows the rolled edge; the core stays clear of the pillows.
+    for y, z in [(.34,.395), (.797,-.19)]:
+        S("Decor_Lounge", add_cylinder_between("Welt", sofa_pt(-.39,y,z), sofa_pt(.39,y,z),
+             .005,.005,mats["rattan"],segs=8))
+    for i in range(-2,3):
+        S("Decor_Lounge", add_sphere("Tuft", sofa_pt(i*.142,.697,-.192), .016, mats["velvet"], segs=10, rings=5))
+
     # Properly seated plush throw pillows resting cleanly ON TOP of Sofa_Seat (top y=0.382) leaning against Sofa_Back
     S("Decor_Lounge", mark_uv_prio(add_throw_pillow("Sofa_Pillow", sofa_pt(-0.16, 0.535, -0.10), (0.34, 0.31, 0.13), mats["pillow"], (-0.24, 0.06, sofa_ry + 0.22)), 2))
     S("Decor_Lounge", mark_uv_prio(add_throw_pillow("Sofa_Pillow_Pink", sofa_pt(0.18, 0.505, -0.11), (0.27, 0.25, 0.115), mats["pink"], (-0.22, -0.08, sofa_ry - 0.20)), 2))

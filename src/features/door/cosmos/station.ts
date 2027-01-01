@@ -2,7 +2,7 @@ import { requireContext2D } from '@shared/utils/dom';
 import * as THREE from 'three';
 
 // 空间站：顶上是观景甲板（默认视角就站在这里），下面是中心舱、四根轮辐和一圈带舷窗的环。
-// 全部用 three.js 自带几何体拼，贴图在画布上现画，不需要模型文件。
+// 基础甲板和环舱始终可用。近景装配 Blender 导出的栏杆和检修舱段。
 // 局部坐标：甲板上表面 y = 0，+z 朝向黑洞（scene.ts 每帧用 lookAt 摆正）
 
 export const DECK_RADIUS = 2.4;
@@ -243,15 +243,6 @@ function decorateDeck(station: THREE.Group, dark: THREE.Material, hull: THREE.Ma
   const dimMeshes: THREE.Mesh[] = [];
   const cyanMeshes: THREE.Mesh[] = [];
 
-  // 扶栏顶上一圈暖色灯带
-  const railGlow = new THREE.Mesh(
-    new THREE.TorusGeometry(DECK_RADIUS - 0.05, 0.003, 4, 256),
-    amber,
-  );
-  railGlow.rotation.x = Math.PI / 2;
-  railGlow.position.y = 0.17;
-  amberMeshes.push(railGlow);
-
   // 地面：八条放射状引导线 + 中心全息投影底座与双徽环
   for (let k = 0; k < 8; k++) {
     const a = (k / 8) * Math.PI * 2 + Math.PI / 8;
@@ -481,11 +472,14 @@ export function buildStation(): THREE.Group {
   deck.position.y = -0.11;
   station.add(deck);
 
+  const rail = new THREE.Group();
+  rail.name = 'Rail';
+  station.add(rail);
   // 甲板边缘的灯带和地面引导灯
   const edge = new THREE.Mesh(new THREE.TorusGeometry(DECK_RADIUS - 0.02, 0.006, 6, 256), glow);
   edge.rotation.x = Math.PI / 2;
   edge.position.y = 0.004;
-  station.add(edge);
+  rail.add(edge);
 
   // 引导灯做得很扁很小：人眼离它们不到一个单位，做大了在画面下方就是几颗白球
   const lamps = new THREE.InstancedMesh(
@@ -499,7 +493,7 @@ export function buildStation(): THREE.Group {
     m.makeTranslation(Math.cos(a) * DECK_RADIUS * 0.86, 0.006, Math.sin(a) * DECK_RADIUS * 0.86);
     lamps.setMatrixAt(i, m);
   }
-  station.add(lamps);
+  rail.add(lamps);
 
   // 扶栏：立柱加上下两道横杆，高度按「人眼 0.32、扶栏 0.16」的比例
   const posts = new THREE.InstancedMesh(
@@ -512,19 +506,22 @@ export function buildStation(): THREE.Group {
     m.makeTranslation(Math.cos(a) * (DECK_RADIUS - 0.05), 0.08, Math.sin(a) * (DECK_RADIUS - 0.05));
     posts.setMatrixAt(i, m);
   }
-  station.add(posts);
+  rail.add(posts);
 
   const railParts: THREE.Mesh[] = [];
   for (const [y, tube] of [
     [0.16, 0.008],
     [0.09, 0.004],
   ] as const) {
-    const rail = new THREE.Mesh(new THREE.TorusGeometry(DECK_RADIUS - 0.05, tube, 6, 256), dark);
-    rail.rotation.x = Math.PI / 2;
-    rail.position.y = y;
-    railParts.push(rail);
+    const tubeMesh = new THREE.Mesh(
+      new THREE.TorusGeometry(DECK_RADIUS - 0.05, tube, 6, 256),
+      dark,
+    );
+    tubeMesh.rotation.x = Math.PI / 2;
+    tubeMesh.position.y = y;
+    railParts.push(tubeMesh);
   }
-  station.add(new THREE.Mesh(mergeStaticMeshes(railParts), dark));
+  rail.add(new THREE.Mesh(mergeStaticMeshes(railParts), dark));
 
   decorateDeck(station, dark, hull);
 
@@ -576,7 +573,7 @@ export function buildStation(): THREE.Group {
   // 居住环
   const windows = hullTexture();
   const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(RING_RADIUS, 0.42, 24, 256),
+    new THREE.TorusGeometry(RING_RADIUS, 0.42, 16, 192),
     new THREE.MeshStandardMaterial({
       map: windows,
       emissiveMap: windows,

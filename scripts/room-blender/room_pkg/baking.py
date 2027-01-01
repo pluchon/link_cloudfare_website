@@ -103,7 +103,7 @@ def bake_and_export(
 
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
-    scene.cycles.samples = 128
+    scene.cycles.samples = int(os.environ.get("ROOM_AO_SAMPLES", 128))
     scene.cycles.use_adaptive_sampling = True
     scene.cycles.adaptive_threshold = 0.01
     scene.cycles.sample_clamp_direct = 6.0
@@ -273,10 +273,11 @@ def bake_and_export(
         if tv_scale > 0.01:
             lights_now.append(make_bake_light(f"L_{slot_name}_TV", "AREA", (-2.80, 0.84, 2.15), 5.5 * tv_scale, (0.50, 0.80, 1.0), size=0.44, look_at=(-1.6, 0.65, 2.00), shape="RECTANGLE", size_y=0.34, spread_deg=96.0))
 
-        scene.cycles.samples = 128
+        scene.cycles.samples = int(os.environ.get("ROOM_LIGHT_SAMPLES", 128))
         scene.cycles.adaptive_threshold = 0.01
         lm_img, lm_nodes = setup_bake_image(f"Room_{slot_name}_LM", size, float_buffer=True)
-        bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"})
+        # Runtime lights supply direct sun, the moving curtain shadow and desk lamps.
+        bpy.ops.object.bake(type="DIFFUSE", pass_filter={"INDIRECT"})
         arr = np.empty(len(lm_img.pixels), dtype=np.float32)
         lm_img.pixels.foreach_get(arr)
         pixels_rgba = arr.reshape((-1, 4))
@@ -379,7 +380,7 @@ def bake_and_export(
     cam_obj = bpy.data.objects.new("DiagCam", cam_data)
     link_obj(cam_obj)
     scene.camera = cam_obj
-    scene.cycles.samples = 36
+    scene.cycles.samples = int(os.environ.get("ROOM_PREVIEW_SAMPLES", 36))
     scene.render.resolution_x = 1280
     scene.render.resolution_y = 720
     scene.render.image_settings.file_format = "PNG"

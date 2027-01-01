@@ -50,6 +50,7 @@ if (supportsWebGL2()) {
     base: tag('base'),
     probes,
     starmap: {
+      surveyRetry: pick<HTMLButtonElement>('[data-survey-retry]'),
       miniBtn: pick<HTMLButtonElement>('[data-starmap-mini]'),
       miniCanvas: pick<HTMLCanvasElement>('[data-starmap-preview]'),
       layer: pick<HTMLElement>('[data-starmap-layer]'),

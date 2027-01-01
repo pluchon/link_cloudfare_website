@@ -46,10 +46,12 @@ import corevert from './shaders/core.vert.glsl?raw';
 export { supportsWebGL2 };
 
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { nebulae } from './cosmos/nebula';
 import { buildRocks } from './cosmos/rocks';
 import { dustFragment, dustVertex, holeFragment, holeVertex } from './cosmos/shaders';
 import { buildStarMap } from './cosmos/starmap';
 import { buildStation } from './cosmos/station';
+import { loadStationDetail } from './cosmos/station-detail';
 import {
   lensPoint,
   warpBeta,
@@ -77,6 +79,7 @@ export interface ProbeSpec {
 }
 
 export interface StarMapUI {
+  surveyRetry: HTMLButtonElement;
   miniBtn: HTMLButtonElement;
   miniCanvas: HTMLCanvasElement;
   layer: HTMLElement;
@@ -182,8 +185,13 @@ export function mountDoor(options: DoorOptions): DoorController {
     uHoleTheme: { value: 0 },
     uCosmosMix: { value: 0 },
     uNucleusGlow: { value: 0 },
+    // Keep the original sampling density without expanding every noise octave at compile time.
+    uNebulaCount: { value: lite ? 3 : 4 },
+    uNebulae: { value: nebulae[0] },
+    uRaySteps: { value: lite ? 60 : 96 },
+    uNoiseOctaves: { value: new THREE.Vector3(5, 3, lite ? 3 : 4) },
   };
-  const mainDefines: Record<string, number | string> = { STEPS: lite ? 60 : 96 };
+  const mainDefines: Record<string, number | string> = {};
   if (lite) mainDefines.LITE = '';
   const mainHoleMat = new THREE.ShaderMaterial({
     vertexShader: holeVertex,
@@ -205,6 +213,16 @@ export function mountDoor(options: DoorOptions): DoorController {
   // ---- 空间站 ----
   const station = buildStation();
   baseRig.add(station);
+  const stationAbort = new AbortController();
+  const rail = station.getObjectByName('Rail');
+  let sectors: THREE.Object3D | undefined;
+  void loadStationDetail(station, stationAbort.signal)
+    .then(() => {
+      sectors = station.getObjectByName('Sectors');
+    })
+    .catch((error) => {
+      if (!stationAbort.signal.aborted) console.warn('Using basic observatory deck', error);
+    });
   const stationFrame = orbitFrame(STATION_ORBIT);
   const stationUp = new THREE.Vector3(0, 1, 0).applyQuaternion(stationFrame);
   station.up.copy(stationUp);
@@ -342,7 +360,7 @@ export function mountDoor(options: DoorOptions): DoorController {
   scene.add(baseCore);
 
   // ---- Stratum 1: 深空星图与斯隆长城（锚定在 ORIGIN） ----
-  const starMap = buildStarMap(lite);
+  const starMap = buildStarMap(lite, options.starmap?.surveyRetry);
   scene.add(starMap.group);
 
   // ---- 速度线：挂在相机上，只在俯冲和跃迁时出现，从前方迎面掠过 ----
@@ -1220,6 +1238,7 @@ export function mountDoor(options: DoorOptions): DoorController {
     }
     const rect = sm.scaleTrack.getBoundingClientRect();
     const clickU = clamp01((e.clientY - rect.top) / Math.max(rect.height, 1));
+    if (clickU > 0.63) starMap.warm();
     const thumbY = rect.top + clamp01(scaleU) * rect.height;
     const grabSlop = activeScaleIsTouch ? 36 : 16;
     if (Math.abs(e.clientY - thumbY) <= grabSlop) {
@@ -1279,12 +1298,14 @@ export function mountDoor(options: DoorOptions): DoorController {
     const modeMul =
       e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? Math.max(canvas.clientHeight, 400) : 1;
     const dy = e.deltaY * modeMul;
+    if (dy > 0 && baseU > 0.62) starMap.warm();
     const step = Math.sign(dy) * Math.min(Math.abs(dy), 180) * 0.00016;
     targetScaleU = clamp01(baseU + step);
     scaleDampingActive = true;
   };
 
   const onMiniClick = () => {
+    starMap.warm();
     if (!sm || mode === 'diving' || mode === 'warping') return;
     // 站在观测甲板上点击斯隆长城：先沿甲板离港轨平滑撤离飞船到正常基地视角，再无缝继续拉远到斯隆长城
     if (mode === 'deck') {
@@ -1316,6 +1337,7 @@ export function mountDoor(options: DoorOptions): DoorController {
   });
   if (sm) {
     sm.miniBtn.addEventListener('click', onMiniClick);
+    sm.miniBtn.addEventListener('focus', starMap.warm);
     sm.scaleRoot.addEventListener('pointerdown', onScaleDown);
     sm.scaleRoot.addEventListener('pointermove', onScaleMove);
     sm.scaleRoot.addEventListener('pointerup', onScaleUp);
@@ -1759,6 +1781,10 @@ export function mountDoor(options: DoorOptions): DoorController {
     if (!hideBaseRig) {
       baseRig.scale.setScalar(freeRig ? freeRig.baseScale : 1);
       baseRig.visible = true;
+      if (sectors && rail) {
+        sectors.visible = mode === 'deck' || camera.position.distanceTo(stationPos) < 62;
+        rail.visible = !sectors.visible;
+      }
       station.visible = mode !== 'diving' || !behindHole(stationPos, 2.0);
       for (const p of probes) p.group.visible = true;
       rocks.group.visible = true;
@@ -1796,6 +1822,7 @@ export function mountDoor(options: DoorOptions): DoorController {
     holeUniforms.uHoleScale.value = holeScale;
     holeUniforms.uHoleAlpha.value = holeAlpha;
     holeUniforms.uHoleTheme.value = holeTheme;
+    holeUniforms.uNebulae.value = nebulae[Math.round(holeTheme)] ?? nebulae[0];
     holeUniforms.uCosmosMix.value = mode === 'free' || mapOpacity > 0.005 ? cosmosMix : mapOpacity;
     // 外围四座星系穿越星系核球过渡期（0.14..0.58）由轻柔克制的核辉光衔接星系盘与中心超大质量黑洞，保留深空清透星点
     holeUniforms.uNucleusGlow.value =
@@ -1806,7 +1833,14 @@ export function mountDoor(options: DoorOptions): DoorController {
     dustUniforms.uHoleTheme.value = holeTheme;
     dustUniforms.uSize.value = holeScale > 1.25 ? 14 : 18;
     dust.visible = dustAlpha > 0.005;
-    starMap.setOpacity(mapOpacity, simTime, ratio);
+    starMap.update(
+      mapOpacity,
+      simTime,
+      ratio,
+      freeRig?.u ?? 0,
+      freeRig?.physLy ?? 1,
+      freeRig?.camDist ?? 1,
+    );
     updateStreaks(beta, dt);
 
     if (scripted() || scaleDampingActive || scaleFly !== null) {
@@ -2056,14 +2090,13 @@ export function mountDoor(options: DoorOptions): DoorController {
       clearGpuSync();
       gpuSync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
       gl.flush();
-      const waitStarted = performance.now();
       const pollGpu = () => {
         if (disposed) {
           clearGpuSync();
           return;
         }
         const status = gpuSync ? gl.getSyncParameter(gpuSync, gl.SYNC_STATUS) : gl.SIGNALED;
-        if (status === gl.SIGNALED || performance.now() - waitStarted > 4000) {
+        if (status === gl.SIGNALED) {
           clearGpuSync();
           finishWarmup();
           return;
@@ -2110,6 +2143,7 @@ export function mountDoor(options: DoorOptions): DoorController {
     },
     dispose() {
       disposed = true;
+      stationAbort.abort();
       clearGpuSync();
       cancelAnimationFrame(readyRaf1);
       cancelAnimationFrame(readyRaf2);
@@ -2130,6 +2164,7 @@ export function mountDoor(options: DoorOptions): DoorController {
       });
       if (sm) {
         sm.miniBtn.removeEventListener('click', onMiniClick);
+        sm.miniBtn.removeEventListener('focus', starMap.warm);
         sm.scaleRoot.removeEventListener('pointerdown', onScaleDown);
         sm.scaleRoot.removeEventListener('pointermove', onScaleMove);
         sm.scaleRoot.removeEventListener('pointerup', onScaleUp);
@@ -2150,6 +2185,7 @@ export function mountDoor(options: DoorOptions): DoorController {
           )
         )
           return;
+        if (object instanceof THREE.InstancedMesh) object.dispose();
         resources.add(object.geometry);
         for (const mat of Array.isArray(object.material) ? object.material : [object.material]) {
           resources.add(mat);

@@ -123,6 +123,9 @@ const wallMonument = layoutMonumentTitle('斯隆长城', 84);
         </div>
       </div>
     </div>
+    <p class="boot-help" data-boot-help hidden>
+      正在准备 3D 画面，可继续等待或<a href="/">返回书房</a>
+    </p>
     <script is:inline define:vars={{ bootStages: DOOR_BOOT_STAGES }}>
       // 开场加载的进度：严格锁定在 95% 以内，直到 3D 场景着色器编译并完成首轮完整画面渲染后，
       // 才通过 window.__boot.done() 顺滑走完 100%「观测甲板就绪」并短暂停留一拍后收幕。
@@ -236,6 +239,8 @@ const wallMonument = layoutMonumentTitle('斯隆长城', 84);
           },
           done: function (revisit) {
             if (done) return;
+            clearTimeout(slow);
+            if (help) help.hidden = true;
             returning = revisit === true;
             if (returning && !reduced) root.style.transitionDuration = '180ms';
             floor = 1;
@@ -246,7 +251,11 @@ const wallMonument = layoutMonumentTitle('斯隆长城', 84);
         document.addEventListener('DOMContentLoaded', function () {
           window.__boot.reach(0.18, 0.42);
         });
-        setTimeout(window.__boot.done, 15000);
+        // Shader compilation may outlast the network. Only the renderer declares readiness.
+        var help = document.querySelector('[data-boot-help]');
+        var slow = setTimeout(function () {
+          if (!done && help) help.hidden = false;
+        }, 15000);
         paint();
         requestAnimationFrame(tick);
       })();
@@ -362,6 +371,17 @@ const wallMonument = layoutMonumentTitle('斯隆长城', 84);
         </h2>
         <div class="eclipse-rule" aria-hidden="true"><i></i><b></b><i></i></div>
       </header>
+      <aside class="survey-credit">
+        <button type="button" data-survey-retry hidden></button>
+        <details>
+          <summary>SDSS DR17 · 巡天说明</summary>
+          <p>斯隆长城及周边天区 · 赤经 150°–220°，赤纬 −4°–8°。共动距离 150–300 h⁻¹ Mpc。概览 4,096 个星系，完整样本 27,772 个。</p>
+          <p>巡天边界外没有取样。颜色、亮度、银河与栏目星系为示意，滑尺表示观察尺度。</p>
+          <a href="https://www.sdss4.org/dr17/" target="_blank" rel="noreferrer">SDSS 数据</a> ·
+          <a href="https://www.sdss.org/collaboration/citing-sdss/" target="_blank" rel="noreferrer">致谢</a> ·
+          <a href="https://arxiv.org/abs/1105.1632" target="_blank" rel="noreferrer">Einasto 等</a>
+        </details>
+      </aside>
     </div>
 
     <!-- 甲板星蚀碑铭主标题区：深渊艺术字 + 等宽星蚀横光丝（无副标题小字） -->

@@ -63,6 +63,18 @@ function buildExcerpt(body = ''): string {
   return txt.length > 260 ? `${txt.slice(0, 260)}……` : txt;
 }
 
+// Resolve the room copies at build time. Content pages keep their original URLs.
+const roomThumbs = import.meta.glob<string>('../room/thumbs/*.webp', {
+  query: '?url',
+  eager: true,
+  import: 'default',
+});
+function roomThumb(url: string | undefined) {
+  if (!url) return undefined;
+  const key = url.split('?')[0].split('/personal_website_picture/')[1]?.replaceAll('/', '_');
+  return roomThumbs[`../room/thumbs/${key}.webp`] ?? thumbUrl(url);
+}
+
 const roomBranches = await Promise.all(
   branches.map(async (b) => {
     const kind = b.key as ContentKind;
@@ -88,7 +100,7 @@ const roomBranches = await Promise.all(
           date: formatDate(entry.data.publishedAt),
           at: entry.data.publishedAt.toISOString(),
           href: entryHref(kind, entry.data.slug),
-          cover: thumbUrl(rawCover),
+          cover: roomThumb(rawCover),
           coverColor: bookColors[key] ?? FALLBACK_COLORS[kind],
           tags: [...entry.data.tags.slice(0, 4)],
         };
@@ -121,7 +133,7 @@ const roomGallery = galleryRaw.map((item) => ({
   summary: item.summary,
   category: item.category,
   src: item.src,
-  thumb: thumbUrl(item.src) ?? item.src,
+  thumb: roomThumb(item.src) ?? item.src,
   cutout: 'cutout' in item ? Boolean(item.cutout) : false,
 }));
 
@@ -151,7 +163,7 @@ const roomPayload: RoomPayload = {
   profile: {
     name: profile.name,
     bio: profile.bio,
-    avatar: thumbUrl(profile.avatar) ?? profile.avatar,
+    avatar: roomThumb(profile.avatar) ?? profile.avatar,
     skills: [...(introDoc?.data.skills ?? [])],
     links: profile.links.map((l) => ({ label: l.label })),
     intro: introText,
@@ -188,9 +200,9 @@ const featureNav: {
 
 <BaseLayout variant="stage" hideHeader={true} deferArrive={true}>
   <Fragment slot="head">
-    <link rel="preconnect" href="https://zlhimage.oss-cn-guangzhou.aliyuncs.com" crossorigin />
     <link rel="preload" as="fetch" crossorigin href={studyAssets.study_room} />
     <link rel="preload" as="fetch" crossorigin href="/room/draco/draco_decoder.wasm" />
+    <link rel="preload" as="fetch" crossorigin href="/room/draco/draco_wasm_wrapper.js" />
   </Fragment>
 
   <div class="fixed inset-0 overflow-hidden bg-bg">
@@ -251,6 +263,7 @@ const featureNav: {
       <div
         class="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-bg/90 p-6"
         data-room-fallback
+        style={{ backgroundImage: `url("${studyAssets.first_frame}")`, backgroundSize: 'cover', backgroundPosition: 'center' }}
         hidden
       >
         <div class="border border-line bg-bg-elev px-6 py-5 text-center">

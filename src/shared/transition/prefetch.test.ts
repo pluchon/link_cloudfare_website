@@ -50,18 +50,26 @@ it('does not cache a missing model as ready', async () => {
   request
     .mockResolvedValueOnce(html())
     .mockResolvedValueOnce(new Response(null, { status: 404 }))
+    .mockResolvedValueOnce(new Response())
     .mockResolvedValueOnce(new Response());
   const task = prefetchTargetAssets('/');
   await task?.promise;
   expect(task?.ratio).toBeLessThan(1);
-  expect(request).toHaveBeenCalledTimes(3);
+  expect(request).toHaveBeenCalledTimes(4);
+  const urls = request.mock.calls.map(([url]) => new URL(String(url)));
+  expect(urls.every((url) => url.origin === location.origin)).toBe(true);
+  expect(urls[1].pathname).toMatch(/study-room.*\.glb$/);
+  expect(urls[2].pathname).toBe('/room/draco/draco_decoder.wasm');
+  expect(urls[3].pathname).toBe('/room/draco/draco_wasm_wrapper.js');
   request
     .mockResolvedValueOnce(html())
+    .mockResolvedValueOnce(new Response())
     .mockResolvedValueOnce(new Response())
     .mockResolvedValueOnce(new Response());
   const retry = prefetchTargetAssets('/');
   await retry?.promise;
   expect(retry?.ratio).toBe(1);
+  expect(request).toHaveBeenCalledTimes(8);
 });
 it('a cancelled request cannot remove the replacement', async () => {
   request

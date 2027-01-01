@@ -95,7 +95,7 @@ export function createStudyLoader() {
           returning ? 90 : 260,
         );
       },
-      returning ? 0 : 260,
+      returning ? 0 : 120,
     );
   };
 
@@ -107,7 +107,9 @@ export function createStudyLoader() {
     loaderLastAt = nowMs;
 
     const ceiling = loaderDone ? 1 : Math.min(loaderTarget, 0.95);
-    const speed = loaderDone ? (returning || reducedMotion ? 24 : 8) : 5.5;
+    // A successful revisit can go straight to the curtain reveal after the real frame.
+    const speed = loaderDone ? 8 : 5.5;
+    if (loaderDone && (returning || reducedMotion)) loaderShown = 1;
     loaderShown += (ceiling - loaderShown) * Math.min(dt * speed, 1);
     if (!loaderDone) {
       loaderShown = Math.min(loaderShown, 0.95);

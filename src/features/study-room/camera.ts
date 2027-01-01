@@ -155,7 +155,7 @@ export const HOTSPOT_PRESETS: Record<
   'desk-about': {
     label: '关于我',
     href: '/about/',
-    preset: { pos: [-1.88, 1.24, -1.78], target: [-2.02, 1.02, -3.08], fov: 38 },
+    preset: { pos: [-1.8, 1.42, -1.44], target: [-1.75, 0.99, -2.98], fov: 42 },
   },
   'scope-door': {
     label: '望远镜 · 观测天窗',

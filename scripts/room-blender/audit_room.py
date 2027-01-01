@@ -20,12 +20,15 @@ from room_pkg.furniture import build_furniture
 from room_pkg.materials import create_materials
 from room_pkg.rest_nook import build_rest_nook
 from room_pkg.scholar_corner import build_scholar_corner
-from room_pkg.utils import apply_box_uv, clear_scene, link_obj, to_bl
+from room_pkg.utils import OUT_DIR, apply_box_uv, clear_scene, link_obj, to_bl
 
-OUT = ROOT / "out" / "audit"
+OUT = OUT_DIR / "audit"
 OUT.mkdir(parents=True, exist_ok=True)
 
 SHOTS = [
+    ("shelf", (-1.45, 2.16, -1.69), (-3.12, 2.13, -1.69), 36),
+    ("writing", (-1.68, 1.40, -1.32), (-1.68, .85, -2.94), 25),
+    ("scope", (.24, 1.57, 1.01), (1.48, 1.34, 1.92), 25),
     ("m_image3_rest_nook", (0.12, 1.50, 2.75), (-1.48, 0.14, 1.56), 25),
 ]
 

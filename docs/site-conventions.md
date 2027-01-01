@@ -6,7 +6,7 @@
 
 - 优先使用 Tailwind v4 和 [语义令牌](../src/shared/styles/tailwind.css)。使用系统字体和 1px 发丝线，禁用 Web 字体、卡片阴影、大圆角、大色块和渐变填充。朱红 `#C6462F` 仅用于交互反馈。
 - 动效由交互或滚动触发。自循环关键帧例外限于首页连线流光、TargetCursor 空闲慢转和门户吸积盘。使用 `--dur-1/2/3`、`--stagger`，减弱动效模式下压缩时长。
-- 图片和音频使用阿里云 OSS 完整 HTTPS 地址。仅书房四张无缝材质可放在 `public/room/tex/`。不建 `public/uploads/`，不用 R2。新增纯静态资源目录同步更新 `public/_routes.json`。
+- 图片和音频使用阿里云 OSS 完整 HTTPS 地址。书房例外，模型、光照及缩略图随 `src/room/` 同源构建，通用材质和 Draco 在 `public/room/`。不建 `public/uploads/`，不用 R2。新增纯静态资源目录同步更新 `public/_routes.json`。
 - UI 改动覆盖 320px、375px、桌面、四套配色及深浅模式。检查窄屏溢出、触控目标、返回导航和控制台。模拟窗口的帧率不能代替手机实测。
 
 ## 内容和路由

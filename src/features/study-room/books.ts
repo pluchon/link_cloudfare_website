@@ -1,5 +1,7 @@
 import { requireContext2D } from '@shared/utils/dom';
 import * as THREE from 'three';
+import { HOTSPOT_PRESETS } from './camera';
+import { makeSpine } from './finishes';
 import type { BranchKey, RoomBook, RoomBranch } from './types';
 
 // 与 scripts/room-blender/build_room.py 的 5 个书架隔层顶面严丝合缝对齐
@@ -19,7 +21,7 @@ const BAY_LAYOUT: Record<BranchKey, ShelfBayLayout> = {
 };
 
 // 书桌中央阅读垫坐标（与 build_room.py Desk_Read_Blotter 对齐）
-export const DESK_READ_POS = new THREE.Vector3(-1.26, 0.79, -2.74);
+export const DESK_READ_POS = new THREE.Vector3(-1.26, 0.769, -2.74);
 
 interface BookInstance {
   book: RoomBook;
@@ -58,6 +60,19 @@ function hashSeed(str: string): number {
     h = Math.imul(h, 16777619);
   }
   return (h >>> 0) / 4294967296;
+}
+
+const GAP = 0.007;
+const BOOKEND = 0.105;
+
+export function layoutShelf(key: BranchKey, books: readonly Pick<RoomBook, 'id'>[]) {
+  const { zStart, zEnd } = BAY_LAYOUT[key];
+  const center = HOTSPOT_PRESETS[`shelf-${key}`].preset.target[2];
+  const pitch = (zEnd - zStart - BOOKEND) / Math.max(1, books.length);
+  const widths = books.map(({ id }) => Math.min(0.054 + hashSeed(id) * 0.015, pitch - GAP));
+  const span = widths.reduce((sum, width) => sum + width + GAP, 0);
+  const left = THREE.MathUtils.clamp(center - span / 2, zStart, zEnd - BOOKEND - span);
+  return { left, widths, right: left + span };
 }
 
 export function buildBookshelfBooks(branches: RoomBranch[]): BooksManager {
@@ -169,16 +184,14 @@ export function buildBookshelfBooks(branches: RoomBranch[]): BooksManager {
     const count = branch.books.length;
     if (count === 0) continue;
 
-    const span = bay.zEnd - bay.zStart;
-    // 根据实际书本数量自适应厚度与间距，确保 2~20 本都优雅紧凑不越界
-    const maxSlot = Math.min(0.068, Math.max(0.036, (span - 0.06) / count));
-    let cursorZ = bay.zStart;
+    const layout = layoutShelf(branch.key, branch.books);
+    let cursorZ = layout.left;
 
     for (let i = 0; i < count; i++) {
       const book = branch.books[i];
       const rnd = hashSeed(book.id);
-      const thickness = Math.min(maxSlot - 0.006, 0.032 + rnd * 0.016);
-      const height = 0.255 + hashSeed(book.title) * 0.065;
+      const thickness = layout.widths[i];
+      const height = 0.305 + hashSeed(book.title) * 0.075;
       const depth = 0.205 + rnd * 0.032; // 书宽（沿 X 纵深）
 
       const bookGroup = new THREE.Group();
@@ -202,21 +215,15 @@ export function buildBookshelfBooks(branches: RoomBranch[]): BooksManager {
       const spineR = thickness * 0.5;
 
       // 1. 弧形书脊（沿 Y 轴半圆柱，复用 unitHalfCylGeo）
-      const spineMesh = new THREE.Mesh(unitHalfCylGeo, coverMat);
+      const spineMat = trackMat(coverMat.clone());
+      spineMat.map = trackTex(makeSpine(book.title, coverMat.color));
+      spineMat.color.set(0xffffff);
+      const spineMesh = new THREE.Mesh(unitHalfCylGeo, spineMat);
       spineMesh.scale.set(thickness, height, thickness);
       spineMesh.position.set(depth * 0.5 - spineR * 0.15, 0, 0);
       spineMesh.castShadow = true;
       spineMesh.receiveShadow = true;
       bookGroup.add(spineMesh);
-
-      // 书脊上下两道精致烫金细纹
-      const bandDiam = (spineR + 0.0012) * 2;
-      for (const bandY of [height * 0.34, -height * 0.34]) {
-        const band = new THREE.Mesh(unitHalfCylGeo, brassMat);
-        band.scale.set(bandDiam, 0.007, bandDiam);
-        band.position.set(depth * 0.5 - spineR * 0.15, bandY, 0);
-        bookGroup.add(band);
-      }
 
       // 2. 封底硬壳（固定侧 +Z，放平在桌面时贴合桌垫 -Y）
       const backBoard = new THREE.Mesh(unitBoxGeo, coverMat);
@@ -245,13 +252,13 @@ export function buildBookshelfBooks(branches: RoomBranch[]): BooksManager {
 
       // 5. 略微加宽一点的隐形射线拾取碰撞体，确保薄书也一指即中
       const hitMesh = new THREE.Mesh(unitBoxGeo, sharedHitMat);
-      hitMesh.scale.set(depth + 0.04, height + 0.02, Math.max(thickness + 0.008, 0.042));
+      hitMesh.scale.set(depth + 0.04, height + 0.02, thickness + GAP);
       hitMesh.userData.bookId = book.id;
       bookGroup.add(hitMesh);
       hitMeshes.push(hitMesh);
 
       const zCenter = cursorZ + thickness * 0.5;
-      cursorZ += thickness + 0.007;
+      cursorZ += thickness + GAP;
 
       const homePos = new THREE.Vector3(
         bay.xCenter + (0.23 - depth) * 0.35,
@@ -297,7 +304,11 @@ export function buildBookshelfBooks(branches: RoomBranch[]): BooksManager {
     }
 
     // 书排右端放置精巧黄铜 L 型书立 + 底部接触投影，让 2 本 / 4 本书排立得优雅稳当
-    shelfFrames.set(`shelf-${branch.key}`, { left: bay.zStart, right: cursorZ, floor: bay.shelfY });
+    shelfFrames.set(`shelf-${branch.key}`, {
+      left: layout.left,
+      right: layout.right,
+      floor: bay.shelfY,
+    });
     const bookendZ = Math.min(bay.zEnd, cursorZ + 0.018);
     const beVert = new THREE.Mesh(unitBoxGeo, brassMat);
     beVert.scale.set(0.14, 0.16, 0.008);
@@ -406,6 +417,7 @@ export function buildBookshelfBooks(branches: RoomBranch[]): BooksManager {
 
         p0.copy(startPos);
         p2.copy(DESK_READ_POS);
+        p2.y += activeInst.thickness / 2;
         p1.set(-2.02, Math.max(startPos.y + 0.36, 1.56), -1.68);
 
         tmpA.lerpVectors(p0, p1, k);
@@ -420,7 +432,7 @@ export function buildBookshelfBooks(branches: RoomBranch[]): BooksManager {
 
         if (p >= 1) {
           phase = 'openOnDesk';
-          activeInst.group.position.copy(DESK_READ_POS);
+          activeInst.group.position.copy(p2);
           activeInst.group.quaternion.copy(deskFlatQuat);
           activeInst.frontPivot.rotation.y = -Math.PI * 0.86;
           const cb = arrivalCb;

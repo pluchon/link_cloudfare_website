@@ -39,12 +39,6 @@ function createDevAssetsPlugin(name, prefix, relativeOutDir) {
   };
 }
 
-const devRoomAssetsPlugin = createDevAssetsPlugin(
-  'dev-room-assets',
-  '/__room_dev',
-  'scripts/room-blender/out',
-);
-
 const devPelicanAssetsPlugin = createDevAssetsPlugin(
   'dev-pelican-assets',
   '/__pelican_dev',
@@ -73,7 +67,7 @@ export default defineConfig({
     port: 4321,
   },
   vite: {
-    plugins: [tailwindcss(), glsl(), devRoomAssetsPlugin, devPelicanAssetsPlugin, devPelicanAudioPlugin],
+    plugins: [tailwindcss(), glsl(), devPelicanAssetsPlugin, devPelicanAudioPlugin],
     optimizeDeps: {
       include: [
         'three',
