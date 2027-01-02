@@ -7,7 +7,7 @@ import bpy
 import bmesh
 from mathutils import Euler, Matrix, Vector
 
-OUT_DIR = Path(__file__).resolve().parent.parent / "out" / "indirect"
+OUT_DIR = Path(__file__).resolve().parent.parent / "out" / "west_window"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 
@@ -31,8 +31,12 @@ def local_pt(
     )
 
 
-def clear_scene() -> None:
-    bpy.ops.wm.read_factory_settings(use_empty=True)
+def require_empty_project() -> None:
+    """Historical builders must not clear the artist's current MCP session."""
+    if bpy.app.background or bpy.data.filepath or bpy.data.is_dirty or bpy.data.objects:
+        raise RuntimeError("Use Blender MCP with a fresh empty project")
+    if any((OUT_DIR / name).exists() for name in ("study-room.blend", "study-room.glb")):
+        raise FileExistsError("Edit the existing study-room.blend via Blender MCP")
 
 
 def set_smooth(mesh: bpy.types.Mesh, smooth: bool = True) -> None:

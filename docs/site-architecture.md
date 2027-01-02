@@ -6,25 +6,27 @@
 
 - 普通页面用 Astro ClientRouter。书房和门户分别在有效首帧、GPU 就绪后记下本标签页的访问状态。回访加快进度追赶和收幕，减弱动效优先。失败、无 WebGL 和超时不能单独确认成功。
 - 望远镜夜间进入目镜时可预取门户，确认时复用在途请求。门户向目标页俯冲时准备资源。[预取](../src/shared/transition/prefetch.ts)负责去重、慢网降级、失效和重试，[离场](../src/features/door/loader.ts)只协调转场。返回书房沿用首帧揭幕。
-- [书房](../src/features/study-room/scene.ts)由 room-client 连接 UI，study-loader 管进度，load-assets 读清单，model-parts 装配交互部件、遮挡和拾取。书脊颜色由 src/room/book-colors.json 提供。保留五套光照图、Cycles 多角度自检和 .blend 原件。
+- [书房](../src/features/study-room/scene.ts)由 room-client 连接 UI，study-loader 管进度，load-assets 读清单，model-parts 装配交互部件、遮挡和拾取。书脊颜色由 src/room/book-colors.json 提供。day-cycle 计算三态权重，lighting 控制光源，lightmap 负责间接光混合，场景统一调度绘制。
 - [门户](../src/features/door/scene.ts)独立启动。cosmos 保存星图与光学实现，probes 定义五个分类，navigation 判断返回目标，labels 布局标注。相机与帧调度由场景统一驱动。
 - [骑车](../src/features/pelican/game-session.ts)协调骑手、物理和阶段。gameplay/input 管键盘和指针，gameplay/score 管拾取与连击，ui/status 更新仪表。earth-v2/island-transfer 在跨海桥中点移交预加载的地形，先释放原岛再创建下一座。未交接的模型由预加载方释放，迟到的模型由接收方丢弃并释放。音效和当前区域曲目不阻塞开场，按行进方向准备下一段音乐，保留 99% 处的首次奖励。重生成前关闭游戏页面。
 
 ## 5. 独立 3D 书房首页（`/`）
 
-- **模型和光照**　Blender 5.3 后台运行 `scripts/room-blender/build_room.py`。木作在 `joinery.py`，家具与观星角在 `furniture.py` 和 `scholar_corner.py`。源工程和诊断图只留在 `out/indirect/`。Cycles 单独烘焙接触遮蔽与五套间接光，太阳、窗影和灯具直射由网页计算。当前导出使用 ROOM_AO_SAMPLES=16、ROOM_LIGHT_SAMPLES=48、ROOM_PREVIEW_SAMPLES=12。
+- **模型和光照**　通过 Blender MCP 编辑 `scripts/room-blender/out/west_window/study-room.blend`，保留原始材质、分组与导出坐标。木作在 `joinery.py`，家具与观星角在 `furniture.py` 和 `scholar_corner.py`，书桌和游戏区细节在 `observatory.py`。当前源工程和诊断图留在 `out/west_window/`。Cycles 烘焙接触遮蔽与白日、日落、夜晚、普通闭帘四张间接光。西窗朝 −Z，天窗朝 +X，按世界方向共用天空。太阳方向同时驱动窗影和直射，保留墙体、窗棂与家具遮挡。当前导出使用 ROOM_AO_SAMPLES=24、ROOM_LIGHT_SAMPLES=96、ROOM_PREVIEW_SAMPLES=16。
 - **同源分发**　检查导出后用 `py -3.14 -B scripts/room-blender/prepare_assets.py --install` 更新 `src/room/` 内的 GLB 和 WebP。构建只依赖仓库文件。首页和预取共用 `shared/assets/room.ts`，Vite 生成带哈希的文件。缩略图保留在 `src/room/thumbs/`，将原图在 personal_website_picture 下的相对路径用下划线连接，再附加 .webp。增换头像、画作或封面时同步更新，检查预览请求。缺图会回退到内容链接。
-- **按需加载**　初始只取权重非零的时段图。打开时间盘可预取邻近时段，慢网或省流量跳过。白天拉帘再请求闭帘图。光照图加载失败时保持已显示的光照，后续操作重试。`lightmap-cache.ts` 复用在途请求。
-- **相机、交互与昼夜**：固定站位 360° 自由环视 + 脚下淡灰锚点，支持滚轮与移动端双指捏合调 FOV；悬停家具用 `EdgesGeometry` 勾勒 1px 轮廓；点击窗帘触发弹簧布料物理拉合与实时日光/拉帘光照图过渡；点击墙钟或底栏时钟图标打开原神风 `TimeDial` 星盘（固定尺寸卡片、双时针、多日 `+ N日` 预留槽位、拖拽冻结主题、确认后平滑扫过昼夜与房间灯光）；点击望远镜分两段慢速飞入黄铜目镜（可摇镜看 3D 银河，夜晚可前往 `/door/`，白天置灰提示）；五格书柜 1:1 陈列文章精装书与可点击铭牌，展开 3D 纸质阅读册；电视机播放鹈鹕骑车开场选角画面。
-- **性能与移动端**：关闭角落点光源 6 面立方体投影与百余本内嵌书本实时投影；阴影按太阳角变化节流刷新；窄屏按实物与铭牌范围取景。`static-culling.ts` 对大型静态网格按可见分区重排三角形索引，阴影和拾取保留完整模型。移动端 DPR 封顶 `1.25`、阴影减半且仅留主日光与台灯两路，并支持拖拽期动态降档兜底（统一在 `render()` 前 `setSize()` 防止清空缓冲黑闪）。
+- **按需加载**　首帧只取当前时段的间接光。白日和日落共用闭帘图，夜晚始终使用夜景图。悬停窗帘按意图预取，慢网或省流量时等到点击再取。`lightmap-cache.ts` 复用在途请求，失败可重试。迟到的请求不能改变当前选择，静止时不重复更新阴影。
+- **相机、交互与昼夜**　固定站位环视，竖屏全景偏向书桌。底栏按白日 → 日落 → 夜晚 → 白日循环。日落使用浅色并记入 `nn-room-sunset`。主动切换站内明暗清除日落，换配色和普通导航保留。仅夜间在目镜显示星座并启用目镜内的星图入口。五格书柜按文章长度对数映射厚度，拥挤时等比例压缩余量。
+- **性能与移动端**　移动端 DPR 上限 1.25，Draco 最多使用两个解码线程。保留太阳、窗影和台灯投影，桌面另有落地灯。固定灯具复用阴影，太阳与窗影随角度节流更新。书本使用接触阴影，抽出和归位动画由书架模块报告是否需要下一帧。`static-culling.ts` 仅对移动端的大型静态网格重排索引，阴影和拾取保留完整模型。
 
 ---
 
 ## 6. 门户页（`/door/`）与斯隆长城连续深空
 
-- **单场景多尺度融合**：基地黑洞（人马座 A*）与斯隆长城 5 系星图（`base` / `gallery` / `tags` / `about` / `game`，节点定义位于 `src/features/door/cosmos/nodes.ts`，星图渲染位于 `src/features/door/cosmos/starmap.ts`，微缩图在 `src/features/door/mini-map.ts`）位于同一 WebGL 深空场景，经右侧连续对数尺度滑尺（`6 Rs -> 1.4 Gly`）无停顿过渡。移动端滑尺热区 `>= 48px`、`touch-action: none` + `stopPropagation()` 防画布穿透、靠近游标原地免跳变抓取、`1:1` 触控杠杆与拖拽期实时刻度浮标。
-- **可见结构和数据来源**　银河、近邻与栏目星系为导航示意。近邻方位和距离参考 [McConnachie 等](https://articles.adsabs.harvard.edu/pdf/2005MNRAS.356..979M)。巡天点来自 [SDSS DR17](https://www.sdss4.org/dr17/)，范围依据 [Einasto 等第 2.1 节](https://arxiv.org/pdf/1105.1632#page=3)。见 [提取和误差说明](../scripts/door-blender/README.md)。点集按缩放意图加载，缺失时保留标签和重试入口。请勿用随机点补齐巡天边界。
-- **全程序黑洞与光学**：`src/features/door/cosmos/shaders/hole.frag.glsl` 采用全屏光线步进，尾段使用 C¹ 连续 Schwarzschild 积分消除高碰撞参数外环接缝；`sky()` 保持单一调用点无分支混色；空间站/探测器/小行星经 `warp.ts` 顶点透镜对齐，灯光须启用 `layers.enable(IMAGE_LAYER)`；与书房共用 `src/shared/utils/render-scale.ts`，连续两个 30 帧窗口平均帧间隔低于 18.5ms 且无拖动时逐步恢复清晰度，统一于下一帧 `render()` 前调整画布尺寸防闪黑；终端数据在构建期直写 HTML（禁 iframe）。
+- **单场景多尺度融合**：基地黑洞（人马座 A*）与斯隆长城 5 系星图（`base` / `gallery` / `tags` / `about` / `game`，节点定义位于 `src/features/door/cosmos/nodes.ts`，星图渲染位于 `src/features/door/cosmos/starmap.ts`，微缩图在 `src/features/door/mini-map.ts`）位于同一 WebGL 深空场景，经右侧连续对数尺度滑尺（`6 Rs -> 1.4 Gly`）无停顿过渡。移动端滑尺热区 `>= 48px`、`touch-action: none` + `stopPropagation()` 防画布穿透、靠近游标原地免跳变抓取、`1:1` 触控杠杆与拖拽期实时刻度浮标。 巡天点云与导航节点共用星图变换。手动拉远时从 `U_STARMAP_UI` 开始回到基地，到 `U_MAP_REF` 锁定。
+- **可见结构和数据来源**　银河、近邻与栏目星系为导航示意。近邻方位和距离参考 [McConnachie 等](https://articles.adsabs.harvard.edu/pdf/2005MNRAS.356..979M)。巡天点来自 [SDSS DR17](https://www.sdss4.org/dr17/)，范围依据 [Einasto 等第 2.1 节](https://arxiv.org/pdf/1105.1632#page=3)。见 [提取和误差说明](../scripts/door-blender/README.md)。概览和细节按需加载。缺失时保留已有点集与标签，在星图内延迟两秒静默重试一次，离开再进入可重试。请勿用随机点补齐巡天边界。
+- **成像**　`light-paths.ts` 在 CPU 计算非旋转黑洞的径向轨迹和逆表，`hole.frag.glsl` 求薄盘交点并过滤背景星光。有限距离实体与标签共用连续、有界的近似偏折，保留遮挡。不要把光轴两侧的顶点分别投到环的两端或重复绘制反面。模型细节按投影尺寸分级。探测器与空间站共用模拟时钟。伴飞时镜头跟随轨道，不接收鼠标视差，减弱动效时暂停轨道。终端是整卡链接。
+- **显卡预算**　门户和书房共用 `shared/utils/frame-budget.ts`，按实际像素数限制绘图缓冲。上一帧未完成时等待下一次动画帧，失去上下文或超时后使用静态入口。页面隐藏暂停绘制。编译与实际首帧完成分开处理，禁止用超时标记加载成功。
+- **工程来源**　只用 Blender MCP，核实活动工程和未保存改动后再操作。空间站主工程为 `scripts/door-blender/out/meridian/station.blend`，骑行新地图为 `scripts/pelican-blender/out/earth_next_src/pelican_earth_next.blend`。骑行地图保留 `publish.py`、`packing.py`、`textures/`、`refs/` 与上层素材。旧评审记录中的造景脚本和快照不再作为工作入口。
 
 ---
 

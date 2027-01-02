@@ -4,6 +4,7 @@ from __future__ import annotations
 import math
 import bpy
 import bmesh
+from .observatory import console, observations, workstation
 from .joinery import build_bookcase, build_writing_desk
 from .utils import (
     add_botanical_leaf,
@@ -19,10 +20,8 @@ from .utils import (
     add_torus,
     add_tube,
     add_uv_panel,
-    link_obj,
     local_pt,
     mark_uv_prio,
-    set_smooth,
 )
 
 
@@ -41,13 +40,10 @@ def build_furniture(mats: dict[str, bpy.types.Material], S, D) -> None:
     for idx, pos in enumerate([(-0.79, 1.34, -3.37), (-0.74, 1.41, -3.35), (-0.71, 1.45, -3.34), (-0.83, 1.30, -3.39)]):
         S("Decor_Lounge", add_sphere(f"Sakura_Blossom_{idx}", pos, 0.024, mats["pink"], scale=(1.1, 0.65, 1.1), segs=10, rings=6))
 
-    # 2. Study Desk (Hotspot_Desk_About) + Lamp + Brass Clock + Ergonomic Chair
+    # 2. Study Desk (Hotspot_Desk_About) + Lamp + Ergonomic Chair
     build_writing_desk(mats, S)
 
-    S("Hotspot_Desk_About", add_box("Mon_Base", (-2.04, 0.772, -3.14), (0.21, 0.014, 0.16), mats["steel"], bevel=0.005))
-    S("Hotspot_Desk_About", add_box("Mon_Neck", (-2.04, 0.87, -3.17), (0.044, 0.20, 0.03), mats["steel"], bevel=0.006))
-    S("Hotspot_Desk_About", add_box("Mon_Body", (-2.04, 1.07, -3.13), (0.68, 0.41, 0.028), mats["steel"], bevel=0.008))
-    S("Hotspot_Desk_About", add_box("Mon_Webcam", (-2.04, 1.28, -3.122), (0.055, 0.016, 0.022), mats["plinth"], bevel=0.004))
+    workstation(mats, S)
     D(add_uv_panel("Screen_Monitor", (-2.04, 1.07, -3.114), 0.64, 0.37, mats["screen_mon"], facing="+Z"))
 
     S("Hotspot_Desk_About", add_box("Desk_Speaker", (-1.59, 0.845, -3.13), (0.115, 0.165, 0.125), mats["wood_mid"], bevel=0.01))
@@ -87,17 +83,6 @@ def build_furniture(mats: dict[str, bpy.types.Material], S, D) -> None:
     D(add_lathe("Mesh_LampShade", (-2.50, 1.045, -2.78), [(0.094, 0.0), (0.068, 0.088), (0.024, 0.125), (0.0, 0.125), (0.0, 0.119), (0.022, 0.119), (0.064, 0.084), (0.089, 0.0)], mats["lamp_shade"], segs=26))
     D(add_sphere("Desk_Lamp_Bulb", (-2.50, 1.075, -2.78), 0.028, mats["glow"], segs=10, rings=6))
 
-    clk_x, clk_y, clk_z = -1.32, 0.763, -3.12
-    S("Hotspot_Clock", mark_uv_prio(add_box("Clock_Plinth", (clk_x, clk_y + 0.012, clk_z), (0.17, 0.024, 0.095), mats["wood_dark"], bevel=0.005), 2))
-    S("Hotspot_Clock", mark_uv_prio(add_box("Clock_Body", (clk_x, clk_y + 0.085, clk_z), (0.132, 0.125, 0.070), mats["brass"], bevel=0.010, bevel_segs=2), 2))
-    S("Hotspot_Clock", mark_uv_prio(add_cylinder_between("Clock_Dome", (clk_x, clk_y + 0.145, clk_z - 0.030), (clk_x, clk_y + 0.145, clk_z + 0.030), 0.064, 0.064, mats["brass"], segs=22), 2))
-    S("Hotspot_Clock", mark_uv_prio(add_torus("Clock_Bezel", (clk_x, clk_y + 0.115, clk_z + 0.038), 0.048, 0.006, mats["brass"], major_segs=24, minor_segs=8, rot_euler=(math.pi * 0.5, 0.0, 0.0)), 2))
-    S("Hotspot_Clock", mark_uv_prio(add_cylinder_between("Clock_Dial", (clk_x, clk_y + 0.115, clk_z + 0.034), (clk_x, clk_y + 0.115, clk_z + 0.040), 0.044, 0.044, mats["ceramic"], segs=24), 2))
-    S("Hotspot_Clock", mark_uv_prio(add_cylinder_between("Clock_Hand_H", (clk_x, clk_y + 0.115, clk_z + 0.042), (clk_x - 0.018, clk_y + 0.130, clk_z + 0.042), 0.0024, 0.0014, mats["steel"], segs=6), 2))
-    S("Hotspot_Clock", mark_uv_prio(add_cylinder_between("Clock_Hand_M", (clk_x, clk_y + 0.115, clk_z + 0.043), (clk_x + 0.024, clk_y + 0.138, clk_z + 0.043), 0.0018, 0.0010, mats["steel"], segs=6), 2))
-    S("Hotspot_Clock", mark_uv_prio(add_sphere("Clock_CenterPin", (clk_x, clk_y + 0.115, clk_z + 0.043), 0.004, mats["brass"], segs=8, rings=6), 2))
-    S("Hotspot_Clock", mark_uv_prio(add_torus("Clock_TopRing", (clk_x, clk_y + 0.222, clk_z), 0.018, 0.004, mats["brass"], major_segs=16, minor_segs=6, rot_euler=(math.pi * 0.5, 0.0, 0.0)), 2))
-
     chair_cx, chair_cz, chair_ry = -1.78, -2.02, 0.34
     S("Decor_Lounge", add_cylinder("Chair_Stem", (chair_cx, 0.25, chair_cz), 0.022, 0.026, 0.36, mats["steel"], segs=16))
     S("Decor_Lounge", add_cylinder("Chair_Stem_Collar", (chair_cx, 0.22, chair_cz), 0.028, 0.028, 0.08, mats["brass"], segs=16))
@@ -105,14 +90,18 @@ def build_furniture(mats: dict[str, bpy.types.Material], S, D) -> None:
         a = (k / 5) * math.tau + chair_ry
         tip_x, tip_z = chair_cx + math.sin(a) * 0.25, chair_cz + math.cos(a) * 0.25
         S("Decor_Lounge", add_cylinder_between(f"Chair_Foot_{k}", (chair_cx, 0.09, chair_cz), (tip_x, 0.06, tip_z), 0.018, 0.013, mats["steel"], segs=12))
+        S("Decor_Lounge", add_cylinder("Caster_Fork", (tip_x, .046, tip_z), .011, .014, .042, mats["brass"], segs=10))
         wt_x, wt_z = math.cos(a) * 0.012, -math.sin(a) * 0.012
-        S("Decor_Lounge", add_cylinder_between(f"Chair_Caster_{k}", (tip_x - wt_x, 0.024, tip_z - wt_z), (tip_x + wt_x, 0.024, tip_z + wt_z), 0.022, 0.022, mats["plinth"], segs=14))
+        S("Decor_Lounge", add_cylinder_between(f"Chair_Caster_{k}", (tip_x - wt_x, 0.022, tip_z - wt_z), (tip_x + wt_x, 0.022, tip_z + wt_z), 0.022, 0.022, mats["plinth"], segs=14))
+    for side in (-1,1):
+        S("Decor_Lounge", add_box("Chair_Back_Brace", local_pt((chair_cx,.513,chair_cz),chair_ry,(side*.14,0,.222)),
+                                  (.032,.166,.028),mats["brass"],rot_y=chair_ry,bevel=.004))
     S("Decor_Lounge", add_plush_cushion("Chair_Seat", (chair_cx, 0.47, chair_cz), (0.50, 0.085, 0.48), mats["upholstery"], (0.0, 0.0, chair_ry)))
     for s in (-1, 1):
         S("Decor_Lounge", add_cylinder_between(f"Chair_ArmPost_{s}", local_pt((chair_cx, 0.46, chair_cz), chair_ry, (s * 0.24, 0.0, 0.02)), local_pt((chair_cx, 0.62, chair_cz), chair_ry, (s * 0.25, 0.0, 0.02)), 0.011, 0.011, mats["brass"], segs=10))
         S("Decor_Lounge", add_box(f"Chair_ArmPad_{s}", local_pt((chair_cx, 0.625, chair_cz), chair_ry, (s * 0.25, 0.0, -0.02)), (0.044, 0.022, 0.24), mats["wood_mid"], bevel=0.008, rot_y=chair_ry))
     S("Decor_Lounge", add_plush_cushion("Chair_Velvet", local_pt((chair_cx,.74,chair_cz),
-        chair_ry, (0,0,.257)), (.36,.35,.036), mats["velvet"], (.12,0,chair_ry)))
+        chair_ry, (0,0,.257)), (.36,.35,.036), mats["leather"], (.12,0,chair_ry)))
     for center, radius in [((-2.50,1.045,-2.78),.092), ((1.90,1.70,-.38),.203)]:
         S("Decor_Lounge", add_torus("Shade_Hem", center, radius, .004, mats["brass"], major_segs=28, minor_segs=6))
     S("Decor_Lounge", add_box("Chair_Back_Shell", local_pt((chair_cx, 0.74, chair_cz), chair_ry, (0.0, 0.0, 0.23)), (0.42, 0.42, 0.044), mats["wood_light"], bevel=0.016, bevel_segs=2, rot_y=chair_ry, rot_x=0.12))
@@ -185,61 +174,7 @@ def build_furniture(mats: dict[str, bpy.types.Material], S, D) -> None:
     S("Decor_Lounge", mark_uv_prio(add_torus("Kitty_Ribbon", (-3.12, 0.318, kitty_z), 0.058, 0.0085, mats["pink"], major_segs=28, minor_segs=6), 2))
     S("Decor_Lounge", mark_uv_prio(add_sphere("Kitty_BowKnot", (-3.056, 0.322, kitty_z), 0.0095, mats["pink"], segs=10, rings=8), 2))
 
-    # 4. Calendar & Vintage Real-Time Wall Clock (centered at z=0.635 between bookcase right edge z=0.32 & Pilaster_L_1.00 z=0.95)
-    wc_x, wc_y, wc_z = -3.368, 2.66, 0.635
-    S("Decor_Lounge", mark_uv_prio(add_cylinder_between("Wall_Clock_WoodBack", (wc_x - 0.016, wc_y, wc_z), (wc_x + 0.016, wc_y, wc_z), 0.228, 0.220, mats["wood_dark"], segs=36), 2))
-    S("Decor_Lounge", mark_uv_prio(add_torus("Wall_Clock_WoodRim", (wc_x + 0.014, wc_y, wc_z), 0.215, 0.016, mats["wood_mid"], major_segs=36, minor_segs=10, rot_euler=(0.0, math.pi * 0.5, 0.0)), 2))
-    S("Decor_Lounge", mark_uv_prio(add_torus("Wall_Clock_Bezel", (wc_x + 0.025, wc_y, wc_z), 0.198, 0.012, mats["brass"], major_segs=36, minor_segs=10, rot_euler=(0.0, math.pi * 0.5, 0.0)), 2))
-    S("Decor_Lounge", mark_uv_prio(add_cylinder_between("Wall_Clock_CrownStem", (wc_x + 0.008, wc_y + 0.220, wc_z), (wc_x + 0.008, wc_y + 0.252, wc_z), 0.020, 0.012, mats["brass"], segs=16), 2))
-    S("Decor_Lounge", mark_uv_prio(add_torus("Wall_Clock_CrownRing", (wc_x + 0.008, wc_y + 0.270, wc_z), 0.022, 0.005, mats["brass"], major_segs=20, minor_segs=8, rot_euler=(0.0, math.pi * 0.5, 0.0)), 2))
-    for h_i in range(12):
-        ha = (h_i / 12.0) * math.tau
-        S("Decor_Lounge", mark_uv_prio(add_sphere(f"Wall_Clock_Stud_{h_i}", (wc_x + 0.030, wc_y + math.cos(ha) * 0.168, wc_z + math.sin(ha) * 0.168), 0.0055, mats["brass"], segs=8, rings=6), 2))
-    # Circular UV dial disc (never pokes outside round bezel)
-    bm_dial = bmesh.new()
-    dial_r, dial_segs = 0.190, 36
-    c_v = bm_dial.verts.new((0.0, 0.0, 0.0))
-    ring_v = []
-    for di in range(dial_segs):
-        da = (di / dial_segs) * math.tau
-        ring_v.append(bm_dial.verts.new((0.0, math.cos(da) * dial_r, math.sin(da) * dial_r)))
-    uv_dial = bm_dial.loops.layers.uv.verify()
-    for di in range(dial_segs):
-        ni = (di + 1) % dial_segs
-        f = bm_dial.faces.new((c_v, ring_v[di], ring_v[ni]))
-        a0, a1 = (di / dial_segs) * math.tau, (ni / dial_segs) * math.tau
-        uvs = [(0.5, 0.5), (0.5 + 0.49 * math.cos(a0), 0.5 + 0.49 * math.sin(a0)), (0.5 + 0.49 * math.cos(a1), 0.5 + 0.49 * math.sin(a1))]
-        for loop, uv in zip(f.loops, uvs):
-            loop[uv_dial].uv = uv
-    bmesh.ops.recalc_face_normals(bm_dial, faces=list(bm_dial.faces))
-    me_dial = bpy.data.meshes.new("Wall_Clock_Face")
-    bm_dial.to_mesh(me_dial)
-    bm_dial.free()
-    me_dial.uv_layers[0].name = "UVMap"
-    set_smooth(me_dial, False)
-    me_dial.materials.append(mats["wall_clock_dial"])
-    dial_obj = link_obj(bpy.data.objects.new("Wall_Clock_Face", me_dial))
-    dial_obj.location = (wc_x + 0.026, -wc_z, wc_y)
-    dial_obj["_keep_uv0"] = 1
-    D(dial_obj)
-
-    S("Decor_Lounge", mark_uv_prio(add_sphere("Wall_Clock_CenterPin", (wc_x + 0.044, wc_y, wc_z), 0.009, mats["brass"], segs=12, rings=8), 2))
-    # Standalone rotatable 3D hands pivoted at exact clock center (pointing +Z in Blender = +Y in Three.js)
-    for h_name, h_px, h_len, h_w, h_mat in [
-        ("Wall_Clock_HourHand", wc_x + 0.033, 0.095, 0.011, mats["iron"]),
-        ("Wall_Clock_MinuteHand", wc_x + 0.037, 0.136, 0.008, mats["iron"]),
-        ("Wall_Clock_SecondHand", wc_x + 0.041, 0.148, 0.0042, mats["crimson"]),
-    ]:
-        h_obj = add_box(h_name, (0.0, 0.0, 0.0), (0.004, h_len, h_w), h_mat, bevel=0.001)
-        for v in h_obj.data.vertices:
-            v.co.z += h_len * 0.36
-        h_obj.data.update()
-        h_obj.location = (h_px, -wc_z, wc_y)
-        D(h_obj)
-
-    S("Hotspot_Cal_Notice", add_box("Cal_TopBar", (-3.36, 2.18, 0.635), (0.04, 0.048, 0.52), mats["wood_mid"], bevel=0.008))
-    S("Hotspot_Cal_Notice", add_box("Cal_Pad", (-3.365, 1.88, 0.635), (0.026, 0.58, 0.44), mats["trim"], bevel=0.004))
-    D(add_uv_panel("Face_Calendar", (-3.348, 1.88, 0.635), 0.43, 0.57, mats["face_cal"], facing="+X"))
+    observations(mats, S)
     S("Decor_Lounge", add_box("Stool_Top", (-3.12, 0.42, 0.635), (0.38, 0.038, 0.50), mats["wood_light"], bevel=0.01))
     for lx, lz in ((-3.26, 0.435), (-2.98, 0.435), (-3.26, 0.835), (-2.98, 0.835)):
         S("Decor_Lounge", add_cylinder(f"Stool_Leg_{lx:.2f}_{lz:.2f}", (lx, 0.21, lz), 0.02, 0.014, 0.42, mats["wood_mid"], segs=14))
@@ -274,6 +209,8 @@ def build_furniture(mats: dict[str, bpy.types.Material], S, D) -> None:
         S("Hotspot_TV_Game", add_cylinder_between(f"TV_Ant_{s}", a0, a1, 0.007, 0.004, mats["steel"], segs=10))
         S("Hotspot_TV_Game", add_sphere(f"TV_AntTip_{s}", a1, 0.015, mats["pink"], segs=12, rings=8))
 
+    console(mats, S, tv_p, tv_ry)
+
     # 5. Corkboard (Hotspot_Board_Tags) + Sideboard + Gallery Wall (Hotspot_Gallery_Wall) + Monstera
     D(add_uv_panel("Face_Cork", (0.28, 1.98, -3.372), 1.20, 0.84, mats["face_cork"], facing="+Z"))
     for fx, fy, fw, fh in [(0.28, 2.42, 1.28, 0.05), (0.28, 1.54, 1.28, 0.05), (-0.34, 1.98, 0.05, 0.92), (0.90, 1.98, 0.05, 0.92)]:
@@ -293,7 +230,7 @@ def build_furniture(mats: dict[str, bpy.types.Material], S, D) -> None:
 
     # Framed panels and warm accents tie the record cabinet to the writing desk.
     for x in (-.02, .58):
-        S("Decor_Lounge", add_box("Raised_Panel", (x,.46,-2.911), (.36,.45,.014), mats["velvet"], bevel=.005))
+        S("Decor_Lounge", add_box("Raised_Panel", (x,.46,-2.911), (.36,.45,.014), mats["felt"], bevel=.005))
         for side in (-1, 1):
             S("Decor_Lounge", add_box("Bead", (x+.185*side,.46,-2.904), (.014,.48,.018), mats["wood_light"], bevel=.004))
             S("Decor_Lounge", add_box("Bead", (x,.46+.233*side,-2.904), (.37,.014,.018), mats["wood_light"], bevel=.004))

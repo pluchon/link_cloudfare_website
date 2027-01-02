@@ -5,9 +5,13 @@ from pathlib import Path
 from mathutils import Vector
 
 root = Path(__file__).resolve().parent
-output = root / 'out'
-output.mkdir(exist_ok=True)
-bpy.ops.wm.read_factory_settings(use_empty=True)
+output = root / 'out' / 'meridian'
+# Historical recipe for a new project only. Never reset a running MCP session.
+if bpy.app.background or bpy.data.filepath or bpy.data.is_dirty or bpy.data.objects:
+    raise RuntimeError("Use Blender MCP with a fresh empty project")
+if any((output / name).exists() for name in ("station.blend", "station.glb")):
+    raise FileExistsError("Edit the existing station.blend via Blender MCP")
+output.mkdir(parents=True, exist_ok=True)
 
 
 def finish(name, rgb, metal=0.0, glow=0.0):
@@ -113,12 +117,51 @@ for y in (-.35,-.405,-.46):
     box(0,y,1.11,.18,.02,.031,alloy)
 brace((0,-.23,2.23),(0,-.79,1.024),.045,alloy)
 brace((0,-.235,1.57),(0,-.63,1.42),.033,brass)
+# A service pod bridges consecutive pressure collars.
+a = math.pi / 24
+def bay(y, radius, length, height, depth, material, bevel=0):
+    box(radius*math.sin(a), y, radius*math.cos(a), length, height, depth,
+        material, bevel, yaw=a)
+bay(-1.824, 7, 1.49, .143, .43, alloy, .048)
+bay(-1.752, 7, 1.06, .035, .32, carbon, .012)
+bay(-1.729, 7, .61, .014, .035, blue)
+bay(-2.06, 7.39, 1.57, .14, .135, alloy, .026)
+bay(-2.385, 7.37, 1.57, .17, .145, alloy, .026)
+bay(-2.55, 7.12, 1.36, .16, .31, carbon, .03)
+bay(-2.605, 7.25, .82, .026, .064, brass)
+bay(-2.2, 7.419, 1.51, .125, .041, carbon)
+for i in range(-4,5):
+    angle = a + .022*i
+    box(7.45*math.sin(angle), -2.19, 7.45*math.cos(angle), .094, .052, .025,
+        amber if (i+1)%4 else blue, yaw=angle)
 collar = sector('Habitat', 24)
+
+# One radial load path between hub, habitat and a pivoting radiator.
+for side in (-1, 1):
+    x = side*.154
+    for y in (-2.02,-2.38):
+        box(x,y,3.84,.066,.067,5.94,alloy)
+    for i in range(10):
+        z = 1.02+i*.559
+        y1, y2 = (-2.02,-2.38) if i%2 else (-2.38,-2.02)
+        brace((x,y1,z),(x,y2,z+.559),.044,alloy if i%3 else brass)
+    for z in (1.24, 3.72, 6.46):
+        box(x,-2.2,z,.126,.48,.11,carbon,.018)
+        box(x,-1.95,z,.107,.025,.04,blue)
+    for z in (7.85,9.0,10.15):
+        box(side*.47,-2.175,z,.902,.046,.046,alloy)
+    for i in range(10):
+        box(side*.48,-2.185,7.72+i*.28,.72,.021,.012,brass)
+for z in (1.04,6.69,7.42):
+    box(0,-2.2,z,.57,.62,.48,alloy,.06)
+    box(0,-1.88,z,.34,.044,.19,carbon,.018)
+    box(0,-1.854,z,.22,.012,.037,amber)
+truss = sector('Truss', 4)
 
 # Export only prototypes. Linked instances in the source show the assembled design.
 bpy.ops.export_scene.gltf(filepath=str(output/'station.glb'),export_format='GLB',
     export_extras=True, export_yup=True, export_texcoords=False, export_animations=False)
-for proto in (rail,collar):
+for proto in (rail,collar,truss):
     for i in range(proto["copies"]):
         obj = proto if not i else proto.copy()
         if i:

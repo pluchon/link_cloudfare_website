@@ -12,6 +12,7 @@ const NEW_WINDOW_MS = 24 * 60 * 60 * 1000;
 function setTheme(next: 'light' | 'dark'): void {
   document.documentElement.dataset.theme = next;
   writeLocal(STORAGE_KEYS.theme, next);
+  writeLocal(STORAGE_KEYS.sunset, '0');
 }
 
 function markPalette(): void {

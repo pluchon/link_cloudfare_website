@@ -15,10 +15,9 @@ export interface MiniPoint {
   x: number;
   y: number;
   z: number;
-  color: string;
 }
 
-export function buildStarMap(lite: boolean, retry?: HTMLButtonElement) {
+export function buildStarMap(lite: boolean) {
   const activeNodes = STAR_NODES;
   const miniPoints: MiniPoint[] = [];
   const group = new THREE.Group();
@@ -45,7 +44,7 @@ export function buildStarMap(lite: boolean, retry?: HTMLButtonElement) {
   gridMesh.frustumCulled = false;
   group.add(gridMesh);
 
-  const survey = createSurvey(group, miniPoints, retry);
+  const survey = createSurvey(group, miniPoints);
   const neighbourhood = buildNeighbourhood(lite);
   group.add(neighbourhood.group);
   // Four navigation objects are independent of the measured field.
@@ -270,11 +269,11 @@ export function buildStarMap(lite: boolean, retry?: HTMLButtonElement) {
     distance: number,
   ) {
     const clamped = opacity * THREE.MathUtils.smoothstep(u, 0.69, 0.87);
+    survey.update(u, pixelRatio, lite);
     group.visible = u > 0.22;
     if (!group.visible) return;
     const localDistance = distance / group.scale.x;
     neighbourhood.update(ly, localDistance, pixelRatio);
-    survey.update(u, localDistance, pixelRatio, lite);
     gridUniforms.uOpacity.value = clamped * 0.28;
     gridUniforms.uTime.value = time;
     mainStalk.uniforms.uOpacity.value = clamped * 0.6;

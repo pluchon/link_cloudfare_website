@@ -10,7 +10,7 @@ Astro 5 静态站，Markdown 在构建期处理，Preact 与 Three.js 在浏览�
 | --- | --- | --- |
 | 文章、画廊、游戏大厅 | `layouts/` → `features/{article,gallery,game-lobby}/` | 进入、离开、返回。普通代码块一个复制按钮，Mermaid 零个。一次点击只开一个弹窗 |
 | 搜索 | `layouts/ListLayout.astro` → `features/search/`。构建期 `lib/search-index.ts` 与浏览器 `lib/search-engine.ts` 共用 `search-alphabet.ts` | 在 `/project/` 逐字输入 `meng部落`，高亮「萌部落」。返回后清空，检查列表、分页及 `/search/project.json` 与原文 UTF-16 下标 |
-| 书房与门户 | `pages/index.astro`、`pages/door.astro` → `features/study-room/`、`features/door/`。跨页加载见 `shared/transition/` | 取书、回退、昼夜望远镜、预取失败重试。甲板 → 星图 → 星系 → 返回，首访和回访均检查画面与输入 |
+| 书房与门户 | `pages/index.astro`、`pages/door.astro` → `features/study-room/`、`features/door/`。跨页加载见 `shared/transition/` | 取书、还书、三态切换与拉帘、日落回访、夜间目镜、预取失败重试。甲板 → 星图 → 星系 → 返回，首访和回访均检查画面与输入 |
 | 游戏 | `pages/game/` → `features/pelican/game-session.ts`、`game/jelly/game.ts` | 开始、暂停、恢复、静音、离开再进。改骑行时加测奖励及跨岛交接 |
 | 旧链接与闸门 | [中间件](functions/_middleware.ts) → [会话验证](functions/_lib/gate.ts) | [路由测试](tests/pages.test.mjs) 覆盖重定向顺序、查询串和会话。Astro 预览不运行 Functions |
 
@@ -21,6 +21,7 @@ Astro 5 静态站，Markdown 在构建期处理，Preact 与 Three.js 在浏览�
 - BaseLayout 交互用 [onPageMount](src/shared/utils/lifecycle.ts)，先判断根节点。谁创建谁释放监听、观察器、计时器、动画帧、音频和 GPU 资源。异步返回先确认实例有效。Preact 在 effect 中清理。禁止新增 `window.__*` 判重、重复循环和第二份资源清单。
 - 沿用 Astro 链接预取。大资源按明确意图、空闲和网络条件准备，复用在途请求，失败可重试。回访标记只缩短动画，书房实际首帧和门户 GPU 就绪后才能记成功。MusicBar 保持 `preload="none"`，点击前不下载。
 - 仅首页书房、独立 HTML 门户和 3D 游戏加载 Three.js。场景负责协调，模型、交互和画质独立维护。帧内复用对象，静止时避免重复绘制。改 3D、游戏或画廊先读[场景与资产约束](docs/site-architecture.md)。
+- Blender 只通过 MCP 操作。先核对当前文件和未保存状态，正式工程见[场景与资产约束](docs/site-architecture.md)。禁用后台造景、恢复出厂和旧稿覆盖。WebGL 异常先离线检查，避免连续重载与大尺寸压力测试。
 - 构建、浏览器、Functions 分界明确，密钥和签名留在服务端。外部数据先校验。引入新 API 先查锁文件、已安装类型和官方文档。纯重构保留路由、画面、操作、OSS 地址、缓存和存储键。
 
 ## 验证与交付

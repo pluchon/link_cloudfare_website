@@ -1,6 +1,6 @@
 import { requireContext2D } from '@shared/utils/dom';
 import * as THREE from 'three';
-import { warpBeta, warpCenter, warpGlsl, warpImage, warpScale } from './warp';
+import { warpBeta, warpCenter, warpGlsl, warpScale } from './warp';
 
 // 外围的小天体：空间站轨道外面一圈稀疏的小行星带，再远一点两颗岩质小行星（其中一颗带一颗小卫星）。
 // 都是低面数几何体 + 平直着色，小行星用 InstancedMesh，三种外形各一次绘制，几十块石头也只多三次绘制调用
@@ -30,7 +30,7 @@ const rockVertex = /* glsl */ `
     #endif
     vUv = uv;
     // vWorld 留真实位置算光照，画面上的位置走引力透镜和光行差
-    gl_Position = warpClip(projectionMatrix * viewMatrix * vec4(spaceWarp(world.xyz), 1.0));
+    gl_Position = projectionMatrix * viewMatrix * vec4(spaceWarp(world.xyz), 1.0);
   }
 `;
 
@@ -44,10 +44,9 @@ const rockFragment = /* glsl */ `
   uniform float uUseMap;
   uniform float uFlat;
   uniform vec3 uRim;
-  uniform float uWarpImage;
   void main() {
     // 石头按面算法线（棱角分明），行星用平滑法线。次像是翻转的，屏幕导数算出来的法线要反一下
-    vec3 faceN = normalize(cross(dFdx(vWorld), dFdy(vWorld))) * (uWarpImage > 0.5 ? -1.0 : 1.0);
+    vec3 faceN = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
     vec3 n = normalize(mix(vNormal, faceN, uFlat));
     vec3 toLight = normalize(-vWorld);
     vec3 viewDir = normalize(cameraPosition - vWorld);
@@ -83,7 +82,8 @@ function rockMaterial(options: {
       uFlat: { value: options.flat ? 1 : 0 },
       uRim: { value: new THREE.Color(options.rim ?? 0x3a2818) },
       uWarpBeta: warpBeta,
-      uWarpImage: warpImage,
+      uWarpCenter: warpCenter,
+      uWarpScale: warpScale,
     },
   });
 }
@@ -220,19 +220,16 @@ const beltRingVertex = /* glsl */ `
     vRingAng = atan(position.z, position.x);
     vec4 world = modelMatrix * vec4(position, 1.0);
     vec3 warped = spaceWarp(world.xyz);
-    gl_Position = warpClip(projectionMatrix * viewMatrix * vec4(warped, 1.0));
+    gl_Position = projectionMatrix * viewMatrix * vec4(warped, 1.0);
   }
 `;
 
 const beltRingFragment = /* glsl */ `
   precision highp float;
-  uniform float uWarpImage;
   varying float vRingR;
   varying float vRingAng;
   varying vec3 vWarpTint;
-  varying float vWarpCull;
   void main() {
-    if (uWarpImage > 0.5 || vWarpCull > 0.5) discard;
     // 严格落在空间站轨道（45 Rs）外侧的稀疏尘环，内外缘柔滑羽化融入深空
     float env = smoothstep(60.0, 72.0, vRingR) * (1.0 - smoothstep(88.0, 110.0, vRingR));
     if (env <= 0.002) discard;
@@ -271,7 +268,7 @@ const beltPebbleVertex = /* glsl */ `
     vec4 world = modelMatrix * vec4(localPos, 1.0);
     vec3 warped = spaceWarp(world.xyz);
     vec4 mv = viewMatrix * vec4(warped, 1.0);
-    gl_Position = warpClip(projectionMatrix * mv);
+    gl_Position = projectionMatrix * mv;
     float dist = max(-mv.z, 1.0);
     vWarm = aWarm;
     // 吸积盘相位照度变化，避免整圈亮度呆板一致
@@ -289,9 +286,7 @@ const beltPebbleFragment = /* glsl */ `
   varying float vAlpha;
   varying float vLit;
   varying vec3 vWarpTint;
-  varying float vWarpCull;
   void main() {
-    if (vWarpCull > 0.5) discard;
     vec2 lp = (gl_PointCoord - 0.5) * 2.0;
     // 轻微不规则微岩核衰减，避免硬圆点贴纸感
     float d = length(lp * vec2(1.0, 1.18));
@@ -353,6 +348,7 @@ export function buildRocks(lite: boolean, startDir: THREE.Vector3): Rocks {
     const geometry = rockGeometry(shape + 1);
     disposables.push(geometry);
     const mesh = new THREE.InstancedMesh(geometry, material, perShape);
+    disposables.push(mesh);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.frustumCulled = false;
     for (let i = 0; i < perShape; i++) {
@@ -393,7 +389,6 @@ export function buildRocks(lite: boolean, startDir: THREE.Vector3): Rocks {
     fragmentShader: beltRingFragment,
     uniforms: {
       uWarpBeta: warpBeta,
-      uWarpImage: warpImage,
       uWarpCenter: warpCenter,
       uWarpScale: warpScale,
     },
@@ -436,7 +431,6 @@ export function buildRocks(lite: boolean, startDir: THREE.Vector3): Rocks {
     uTime: { value: 0 },
     uPixelRatio: { value: 1 },
     uWarpBeta: warpBeta,
-    uWarpImage: warpImage,
     uWarpCenter: warpCenter,
     uWarpScale: warpScale,
   };

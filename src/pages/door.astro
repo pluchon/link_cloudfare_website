@@ -19,16 +19,14 @@ import { type ContentKind, entryCover, formatDate, getPublished, thumbUrl } from
 // 内容在构建时取，和分类页本身同一份数据——站点只在推送时构建，所以它和真实页面一样「实时」。
 // 不用 iframe 嵌真页面：站点头里是 X-Frame-Options: DENY，而且那会再开一个页面和一个 WebGL 背景
 const terminals = await Promise.all(
-  branches.map(async (b, idx) => {
+  branches.map(async (b) => {
     const entries = await getPublished(b.key as ContentKind);
-    const meta = probeMeta[b.key] ?? { tint: '#8fd4ff', orbit: '20 Rs' };
+    const meta = probeMeta[b.key] ?? { tint: '#8fd4ff' };
     return {
       ...b,
-      code: `PRB-0${idx + 1}`,
       tint: meta.tint,
-      orbit: meta.orbit,
       total: entries.length,
-      latest: entries.slice(0, 4).map((e) => ({
+      latest: entries.slice(0, 3).map((e) => ({
         title: e.data.title,
         summary: e.data.summary,
         date: formatDate(e.data.publishedAt),
@@ -261,6 +259,10 @@ const wallMonument = layoutMonumentTitle('斯隆长城', 84);
       })();
     </script>
 
+    <nav class="door-links" aria-label="站点导航">
+      <a href="/">进入书房</a>
+      {branches.map(({href,label}) => <a href={href}>{label}</a>)}
+    </nav>
     <canvas class="stage" data-stage tabindex="0" aria-label="黑洞场景：按住拖动换视角，双击回到甲板，点击黑洞进入"></canvas>
 
     <div class="vignette" data-vignette aria-hidden="true"></div>
@@ -371,17 +373,6 @@ const wallMonument = layoutMonumentTitle('斯隆长城', 84);
         </h2>
         <div class="eclipse-rule" aria-hidden="true"><i></i><b></b><i></i></div>
       </header>
-      <aside class="survey-credit">
-        <button type="button" data-survey-retry hidden></button>
-        <details>
-          <summary>SDSS DR17 · 巡天说明</summary>
-          <p>斯隆长城及周边天区 · 赤经 150°–220°，赤纬 −4°–8°。共动距离 150–300 h⁻¹ Mpc。概览 4,096 个星系，完整样本 27,772 个。</p>
-          <p>巡天边界外没有取样。颜色、亮度、银河与栏目星系为示意，滑尺表示观察尺度。</p>
-          <a href="https://www.sdss4.org/dr17/" target="_blank" rel="noreferrer">SDSS 数据</a> ·
-          <a href="https://www.sdss.org/collaboration/citing-sdss/" target="_blank" rel="noreferrer">致谢</a> ·
-          <a href="https://arxiv.org/abs/1105.1632" target="_blank" rel="noreferrer">Einasto 等</a>
-        </details>
-      </aside>
     </div>
 
     <!-- 甲板星蚀碑铭主标题区：深渊艺术字 + 等宽星蚀横光丝（无副标题小字） -->
@@ -460,30 +451,14 @@ const wallMonument = layoutMonumentTitle('斯隆长城', 84);
           href={t.href}
           hidden
           style={`--probe-tint: ${t.tint}`}
-          aria-label={`跃迁至${t.label}`}
+          aria-label={`${t.label} · 共 ${t.total} 篇，点击跃迁`}
         >
-          <span class="terminal__corner terminal__corner--tl" aria-hidden="true"></span>
-          <span class="terminal__corner terminal__corner--tr" aria-hidden="true"></span>
-          <span class="terminal__corner terminal__corner--bl" aria-hidden="true"></span>
-          <span class="terminal__corner terminal__corner--br" aria-hidden="true"></span>
-          <span class="terminal__tether" aria-hidden="true"></span>
-          <span class="terminal__bar">
-            <span class="terminal__bar-left">
-              <i class="terminal__dot" aria-hidden="true"></i>
-              <span>{t.code} · {t.key.toUpperCase()}</span>
-              <span class="terminal__orbit">ORBIT {t.orbit}</span>
-            </span>
-            <span class="terminal__bar-right">LINK LOCKED · 共 {t.total} 篇</span>
-          </span>
           <span class="terminal__head">
-            <span class="terminal__title-wrap">
-              <i class="terminal__accent" aria-hidden="true"></i>
-              <span class="terminal__title">{t.label}</span>
-            </span>
-            <span class="terminal__desc">{t.desc}</span>
+            <span class="terminal__title">{t.label}</span>
+            <span class="terminal__count">· 共 {t.total} 篇</span>
           </span>
           <span class="terminal__list">
-            {t.latest.map((item, idx) => (
+            {t.latest.map((item) => (
               <span class="terminal__item">
                 {item.cover ? (
                   <img class="terminal__cover" src={item.cover} alt="" loading="lazy" decoding="async" />
@@ -492,7 +467,6 @@ const wallMonument = layoutMonumentTitle('斯隆长城', 84);
                 )}
                 <span class="terminal__meta">
                   <span class="terminal__row">
-                    <span class="terminal__idx">0{idx + 1}</span>
                     <span class="terminal__name">{item.title}</span>
                     <span class="terminal__date">{item.date}</span>
                   </span>
@@ -502,11 +476,7 @@ const wallMonument = layoutMonumentTitle('斯隆长城', 84);
             ))}
             {t.latest.length === 0 && <span class="terminal__empty">这里还没有内容</span>}
           </span>
-          <span class="terminal__go">
-            <span class="terminal__go-code">WARP // {t.key.toUpperCase()}</span>
-            <span>点击屏幕 · 跃迁至「{t.label}」</span>
-            <span class="terminal__go-arrow" aria-hidden="true">→</span>
-          </span>
+          <span class="terminal__go">点击跃迁</span>
         </a>
       ))
     }

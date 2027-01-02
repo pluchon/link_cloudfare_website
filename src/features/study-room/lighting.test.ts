@@ -1,111 +1,133 @@
-import { describe, expect, it } from 'vitest';
-import {
-  evaluateShadowRefresh,
-  formatHour,
-  getAtmosphereState,
-  getLampIntensity,
-  getLightmapBlend,
-  getWindowGoboSweep,
-  isNightHour,
-  normalizeHour,
-  shortestHourDelta,
-} from './lighting';
+import { readLocal, STORAGE_KEYS, writeLocal } from '@shared/utils/storage';
+import { describe, expect, it, vi } from 'vitest';
+import { createDayCycle, nextPhase, roomPhase, themeForPhase } from './day-cycle';
+import { createAtmosphere, evaluateShadowRefresh, lampLevel } from './lighting';
 
-describe('study-room lighting helpers', () => {
-  it('normalizes hours into [0, 24)', () => {
-    expect(normalizeHour(0)).toBe(0);
-    expect(normalizeHour(24)).toBe(0);
-    expect(normalizeHour(-1.5)).toBe(22.5);
-    expect(normalizeHour(25.25)).toBe(1.25);
-    expect(normalizeHour(Number.NaN)).toBe(12);
+describe('study-room lighting', () => {
+  it('remembers only sunset on a light page and respects explicit site changes', () => {
+    expect(roomPhase('light', null)).toBe('day');
+    expect(roomPhase('light', '1')).toBe('sunset');
+    expect(roomPhase('light', '0')).toBe('day');
+    expect(roomPhase('light', 'invalid')).toBe('day');
+    expect(roomPhase('dark', '1')).toBe('night');
+    expect(roomPhase('dark', null)).toBe('night');
+    expect(themeForPhase('day')).toBe('light');
+    expect(themeForPhase('sunset')).toBe('light');
+    expect(themeForPhase('night')).toBe('dark');
   });
 
-  it('formats hours as HH:MM', () => {
-    expect(formatHour(6.5)).toBe('06:30');
-    expect(formatHour(0)).toBe('00:00');
-    expect(formatHour(23.999)).toBe('00:00');
-    expect(formatHour(18.25)).toBe('18:15');
+  it('keeps cycling locally when the browser denies persistent storage', () => {
+    const deny = () => {
+      throw new Error('Access denied');
+    };
+    vi.stubGlobal('localStorage', { getItem: deny, setItem: deny });
+    try {
+      const initial = roomPhase('light', readLocal(STORAGE_KEYS.sunset));
+      const cycle = createDayCycle(initial);
+      let phase = initial;
+      for (const target of ['sunset', 'night', 'day'] as const) {
+        phase = nextPhase[phase];
+        writeLocal(STORAGE_KEYS.theme, themeForPhase(phase));
+        writeLocal(STORAGE_KEYS.sunset, phase === 'sunset' ? '1' : '0');
+        cycle.retarget(phase);
+        cycle.advance(2, false);
+        expect(cycle.weights[target]).toBe(1);
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
-  it('computes shortest signed delta across midnight', () => {
-    expect(shortestHourDelta(23, 1)).toBe(2);
-    expect(shortestHourDelta(1, 23)).toBe(-2);
-    expect(shortestHourDelta(6, 18)).toBe(12);
+  it('advances exactly one stop and rests on arrival', () => {
+    expect(nextPhase.day).toBe('sunset');
+    expect(nextPhase.sunset).toBe('night');
+    expect(nextPhase.night).toBe('day');
+    const cycle = createDayCycle('sunset');
+    expect(cycle.moving).toBe(false);
+    expect(cycle.weights).toEqual({ day: 0, sunset: 1, night: 0 });
+    expect(cycle.advance(1, false)).toBe(false);
+    cycle.retarget('night');
+    expect(cycle.moving).toBe(true);
+    expect(cycle.advance(2, false)).toBe(true);
+    expect(cycle.weights).toEqual({ day: 0, sunset: 0, night: 1 });
+    expect(cycle.advance(1, false)).toBe(false);
   });
 
-  it('detects night hours accurately at dusk and dawn boundaries', () => {
-    expect(isNightHour(18.49)).toBe(false);
-    expect(isNightHour(18.5)).toBe(true);
-    expect(isNightHour(23.0)).toBe(true);
-    expect(isNightHour(0.0)).toBe(true);
-    expect(isNightHour(5.99)).toBe(true);
-    expect(isNightHour(6.0)).toBe(false);
-    expect(isNightHour(12.5)).toBe(false);
+  it('does not pass through sunset when returning to day', () => {
+    const cycle = createDayCycle('night');
+    cycle.retarget('day');
+    cycle.advance(0.825, false);
+    expect(cycle.weights.day).toBeCloseTo(0.5);
+    expect(cycle.weights.sunset).toBe(0);
+    expect(cycle.weights.night).toBeCloseTo(0.5);
+    cycle.advance(1, false);
+    expect(cycle.weights.day).toBe(1);
   });
 
-  it('blends 4 keyframe lightmaps and wraps cleanly across midnight', () => {
-    const dawn = getLightmapBlend(6.5);
-    expect(dawn.weights.dawn).toBeCloseTo(1, 5);
-    expect(dawn.weights.noon + dawn.weights.dusk + dawn.weights.night).toBeCloseTo(0, 5);
-
-    const noon = getLightmapBlend(12.5);
-    expect(noon.weights.noon).toBeCloseTo(1, 5);
-
-    const dusk = getLightmapBlend(17.5);
-    expect(dusk.weights.dusk).toBeCloseTo(1, 5);
-
-    const night = getLightmapBlend(22.5);
-    expect(night.weights.night).toBeCloseTo(1, 5);
-
-    // Midnight wrap: 02:30 is halfway between 22:50 (22.5) and 06:30 (6.5) -> 4h / 8h = 0.5
-    const midNightWrap = getLightmapBlend(2.5);
-    expect(midNightWrap.primary).toBe('night');
-    expect(midNightWrap.secondary).toBe('dawn');
-    expect(midNightWrap.mix).toBeCloseTo(0.5, 5);
-    expect(midNightWrap.weights.night).toBeCloseTo(0.5, 5);
-    expect(midNightWrap.weights.dawn).toBeCloseTo(0.5, 5);
-    expect(
-      midNightWrap.weights.dawn +
-        midNightWrap.weights.noon +
-        midNightWrap.weights.dusk +
-        midNightWrap.weights.night,
-    ).toBeCloseTo(1, 5);
+  it('retargets continuously and preserves energy on repeated taps', () => {
+    const cycle = createDayCycle('day');
+    cycle.retarget('sunset');
+    cycle.advance(0.7, false);
+    const start = { ...cycle.weights };
+    expect(start.sunset).toBeGreaterThan(0);
+    expect(start.day).toBeGreaterThan(0);
+    cycle.retarget('night');
+    expect(cycle.weights).toEqual(start);
+    for (let i = 0; i < 20; i++) {
+      cycle.advance(0.05, false);
+      const { day, sunset, night } = cycle.weights;
+      expect(day + sunset + night).toBeCloseTo(1);
+      expect(Math.min(day, sunset, night)).toBeGreaterThanOrEqual(0);
+      expect(Math.max(day, sunset, night)).toBeLessThanOrEqual(1);
+    }
+    cycle.retarget('day');
+    cycle.advance(2, false);
+    expect(cycle.weights).toEqual({ day: 1, sunset: 0, night: 0 });
   });
 
-  it('sweeps window gobo from morning to sunset and switches to moonlight at night', () => {
-    const morning = getWindowGoboSweep(7.0);
-    const noon = getWindowGoboSweep(12.25);
-    const evening = getWindowGoboSweep(17.5);
-    const midnight = getWindowGoboSweep(0.5);
-
-    expect(morning.isMoonlight).toBe(false);
-    expect(noon.intensity).toBeGreaterThan(morning.intensity);
-    expect(morning.targetX).toBeLessThan(evening.targetX);
-    expect(midnight.isMoonlight).toBe(true);
-    expect(midnight.intensity).toBeGreaterThan(0);
-    expect(midnight.intensity).toBeLessThan(noon.intensity);
+  it('settles in one frame with reduced motion', () => {
+    const cycle = createDayCycle('night');
+    cycle.retarget('day');
+    expect(cycle.advance(0, true)).toBe(true);
+    expect(cycle.moving).toBe(false);
+    expect(cycle.weights.day).toBe(1);
+    expect(cycle.advance(0, true)).toBe(false);
   });
 
-  it('computes desk lamp intensity with auto schedule and manual overrides', () => {
-    expect(getLampIntensity(12.0, 'auto')).toBe(0);
-    expect(getLampIntensity(22.0, 'auto')).toBeCloseTo(2.4, 5);
-    expect(getLampIntensity(12.0, 'on')).toBeCloseTo(2.4, 5);
-    expect(getLampIntensity(22.0, 'off')).toBe(0);
+  it('projects the setting sun through the opening above the middle rail', () => {
+    const atmosphere = createAtmosphere();
+    const day = atmosphere(createDayCycle('day').weights, 0);
+    const dusk = atmosphere(createDayCycle('sunset').weights, 0);
+    const x = dusk.sunDirX * (2.35 + 3.555);
+    const y = 1.56 + dusk.sunDirY * (2.35 + 3.555);
+    expect(x).toBeGreaterThan(-2);
+    expect(x).toBeLessThan(-1.3);
+    expect(y).toBeGreaterThan(2.18);
+    expect(y).toBeLessThan(2.7);
+    expect(dusk.sunDirY).toBeLessThan(day.sunDirY);
+    expect(dusk.sunIntensity).toBeGreaterThan(day.sunIntensity);
+    expect(dusk.sunColor.r).toBeGreaterThan(dusk.sunColor.b);
   });
 
-  it('computes continuous Genshin-style atmosphere across noon, dusk, and night', () => {
-    const noon = getAtmosphereState(12.5);
-    const dusk = getAtmosphereState(17.5);
-    const night = getAtmosphereState(22.5);
-
-    expect(noon.dayFactor).toBeCloseTo(1, 5);
-    expect(night.dayFactor).toBeCloseTo(0, 5);
-    expect(dusk.dayFactor).toBeGreaterThan(night.dayFactor);
-    expect(dusk.dayFactor).toBeLessThan(noon.dayFactor);
-    expect(noon.hemiIntensity).toBeGreaterThan(night.hemiIntensity);
-    expect(noon.exposure).toBeGreaterThan(night.exposure);
-    expect(noon.sunIntensity).toBeGreaterThan(night.sunIntensity);
-    expect(dusk.shaftOpacity).toBeGreaterThan(night.shaftOpacity);
+  it('reuses daytime ambient lighting behind curtains and leaves lamps under manual control', () => {
+    const atmosphere = createAtmosphere();
+    const day = createDayCycle('day').weights;
+    const sunset = createDayCycle('sunset').weights;
+    const night = createDayCycle('night').weights;
+    const closed = atmosphere(day, 1);
+    const dusk = atmosphere(sunset, 1);
+    expect(dusk.hemiIntensity).toBe(closed.hemiIntensity);
+    expect(dusk.lightMapIntensity).toBe(closed.lightMapIntensity);
+    expect(dusk.exposure).toBe(closed.exposure);
+    expect(atmosphere(night, 0).exposure).toBeLessThan(dusk.exposure);
+    expect(lampLevel(day, 0, 'auto')).toBe(0);
+    expect(lampLevel(sunset, 0, 'auto')).toBeGreaterThan(0);
+    expect(lampLevel(night, 0, 'auto')).toBe(1);
+    expect(lampLevel(sunset, 1, 'auto')).toBe(lampLevel(day, 1, 'auto'));
+    for (const weights of [day, sunset, night]) {
+      expect(lampLevel(weights, 0, 'on')).toBe(1);
+      expect(lampLevel(weights, 1, 'off')).toBe(0);
+    }
   });
 
   it('forces an immediate shadow-map refresh when curtain close enables unallocated lamp shadows', () => {

@@ -29,11 +29,10 @@ export const STUDY_FLY_BH_MS = 2200;
 export const STUDY_LEAVE_MAP_MS = 1600;
 export const FOLD_MS = 650;
 export const DIVE_MS = 4600;
-export const IMAGE_LAYER = 1;
 
 // 统一深空连续对数尺度：顶部 6 Rs (人马座 A*) -> 100 AU -> 1 ly -> 50 kly -> 10 Mly -> 1.4 Gly (斯隆长城)
 export const BASE_MIN_DIST = 6;
-export const MAP_OVERVIEW_POS = new THREE.Vector3(22, 114, 224);
+export const MAP_OVERVIEW_POS = new THREE.Vector3(30, 174, 196);
 export const MAP_MAX_DIST = 460;
 
 // 人马座 A* (M ≈ 4.3×10^6 M☉) 史瓦西半径约 0.0849 AU
@@ -71,6 +70,10 @@ export const physRsToU = (rs: number) => physLyToU(rs * RS_IN_LY);
 export const U_FREE = physRsToU(FREE_DISTANCE);
 export const U_MAP_REF = 0.94;
 export const U_STARMAP_UI = 0.72;
+
+export function returnToBaseWeight(u: number) {
+  return smoother(clamp01((u - U_STARMAP_UI) / (U_MAP_REF - U_STARMAP_UI)));
+}
 
 export const SCALE_TICKS = [
   { label: '6 Rs', u: 0 },
@@ -134,7 +137,7 @@ export function computeScaleRig(uRaw: number): ScaleRigState {
   // Stratum 1 (1 Mly -> 1.4 Gly): 斯隆长城纤维网围绕基地暖金星点平滑展开
   const outerCam = Math.max(camDist, FREE_DISTANCE);
   const mapRatio = MAP_REF_LY / physLy;
-  const starmapScale = (outerCam / MAP_REF_DIST) * (mapRatio >= 1 ? mapRatio ** 0.36 : mapRatio);
+  const starmapScale = (outerCam / MAP_REF_DIST) * mapRatio ** 0.36;
   const mapOpacity = smooth(clamp01((u - 0.36) / 0.42));
   const cosmosMix = smooth(clamp01((u - 0.16) / 0.55));
 

@@ -1,8 +1,4 @@
-"""Close-up visual self-audit (no bake): builds the room and renders diagnostic views with UV-grid test textures.
-
-Run:
-    "C:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe" --background --python scripts/room-blender/audit_room.py
-"""
+"""Historical UV diagnostic recipe. Only for an empty Blender MCP session without existing assets."""
 from __future__ import annotations
 
 import sys
@@ -20,7 +16,7 @@ from room_pkg.furniture import build_furniture
 from room_pkg.materials import create_materials
 from room_pkg.rest_nook import build_rest_nook
 from room_pkg.scholar_corner import build_scholar_corner
-from room_pkg.utils import OUT_DIR, apply_box_uv, clear_scene, link_obj, to_bl
+from room_pkg.utils import OUT_DIR, apply_box_uv, require_empty_project, link_obj, to_bl
 
 OUT = OUT_DIR / "audit"
 OUT.mkdir(parents=True, exist_ok=True)
@@ -69,7 +65,7 @@ def _add_night_lights() -> list[bpy.types.Object]:
 
 
 def main() -> None:
-    clear_scene()
+    require_empty_project()
     mats = create_materials()
     build_architecture(mats, lambda g, o: o, lambda o: o)
     build_furniture(mats, lambda g, o: o, lambda o: o)

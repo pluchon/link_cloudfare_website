@@ -1,4 +1,4 @@
-"""Cycles high-convergence AO + 4-period Lightmap baking, GLB/Blend export, and diagnostic renders."""
+"""Cycles AO and indirect lighting, GLB/Blend export, and diagnostic renders."""
 from __future__ import annotations
 
 import math
@@ -119,7 +119,7 @@ def bake_and_export(
     scene.view_settings.look = "None"
     scene.view_settings.exposure = 0.0
     scene.view_settings.gamma = 1.0
-    print(f"[Cycles] Baking {len(group_names)} groups onto 2048 AO & 5 OIDN-denoised Lightmaps")
+    print(f"[Cycles] Baking {len(group_names)} groups onto 2048 AO & 4 indirect lightmaps")
 
     seen_mats: list[bpy.types.Material] = []
     for mat in master_obj.data.materials:
@@ -297,10 +297,12 @@ def bake_and_export(
             bpy.data.objects.remove(lo, do_unlink=True)
         print(f"[Cycles] Baked 1024 {slot_name} Lightmap -> {lm_png}")
 
-    bake_time_lightmap("dawn", (0.40, 0.46, 0.78), 0.025, ((0.9, 2.4, -6.5), (-1.4, 0.6, 0.2), 10.5, (1.0, 0.68, 0.52), 1.6), (24.0, (0.64, 0.72, 1.0)), (20.0, (0.66, 0.74, 1.0)), 0.20, 0.30)
     bake_time_lightmap("noon", (0.74, 0.86, 1.0), 0.022, ((-0.24, 9.0, -3.6), (-1.20, 0.0, -0.36), 15.5, (1.0, 0.96, 0.88), 1.0), (30.0, (0.76, 0.88, 1.0)), (24.0, (0.76, 0.88, 1.0)), 0.0, 0.12)
-    bake_time_lightmap("noon_closed", (0.74, 0.86, 1.0), 0.020, ((-0.24, 9.0, -3.6), (-1.20, 0.0, -0.36), 14.0, (1.0, 0.96, 0.88), 1.0), (26.0, (0.76, 0.88, 1.0)), (24.0, (0.76, 0.88, 1.0)), 0.0, 0.12, size=512, curtains_closed=True)
-    bake_time_lightmap("dusk", (0.26, 0.26, 0.54), 0.022, ((-4.8, 2.1, -6.5), (0.6, 0.3, 1.4), 12.5, (1.0, 0.54, 0.22), 1.5), (18.0, (0.58, 0.52, 0.86)), (14.0, (0.48, 0.46, 0.82)), 0.42, 0.50)
+    bake_time_lightmap("noon_closed", (0.74, 0.86, 1.0), 0.020, ((-0.24, 9.0, -3.6), (-1.20, 0.0, -0.36), 14.0, (1.0, 0.96, 0.88), 1.0), (26.0, (0.76, 0.88, 1.0)), (24.0, (0.76, 0.88, 1.0)), 0.0, 0.12, size=1024, curtains_closed=True)
+    # Sunset enters from the desk window. Match the runtime direction (-.27, .15, -1).
+    bake_time_lightmap("sunset", (0.64, 0.45, 0.52), 0.016,
+                       ((-2.73, 2.75, -3.55), (-1.65, 2.15, 0.45), 10.0, (1.0, 0.39, 0.12), 1.5),
+                       (19.0, (1.0, 0.44, 0.20)), (11.0, (0.49, 0.54, 0.92)), 0.25, 0.5)
     bake_time_lightmap("night", (0.02, 0.03, 0.09), 0.010, None, (1.8, (0.28, 0.40, 0.82)), (1.6, (0.28, 0.40, 0.82)), 1.0, 1.0)
 
     for dobj in hidden_for_bake:

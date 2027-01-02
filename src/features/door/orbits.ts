@@ -55,6 +55,32 @@ export function orbitPosition(
   return place(o, frame, E, out);
 }
 
+const previousAttitude = new THREE.Quaternion();
+const lookTarget = new THREE.Vector3();
+
+// 伴飞只切换姿态。位置始终由同一模拟时钟决定，离开星图后也不会丢失轨道相位。
+export function placeProbe(
+  probe: { orbit: Orbit; frame: THREE.Quaternion; group: THREE.Group },
+  time: number,
+  dt: number,
+  station: THREE.Vector3,
+  dockStart: THREE.Quaternion | null,
+  blend: number,
+) {
+  const { group, orbit, frame } = probe;
+  orbitPosition(orbit, frame, time, group.position);
+  lookTarget.copy(group.position).multiplyScalar(2);
+  if (dockStart) {
+    group.lookAt(lookTarget);
+    group.rotateY(-0.92);
+    group.quaternion.slerp(dockStart, 1 - blend);
+  } else {
+    previousAttitude.copy(group.quaternion);
+    group.lookAt(lookTarget.sub(station));
+    if (dt > 0) group.quaternion.slerp(previousAttitude, Math.exp(-dt * 10));
+  }
+}
+
 // 整条轨道的折线，画轨迹用（2048 段高密度采样，确保黑洞正后方强引力透镜区弯折出圆润顺滑的爱因斯坦环光弧）
 export function orbitPath(o: Orbit, segments = 2048): THREE.BufferGeometry {
   const frame = orbitFrame(o);
@@ -132,19 +158,19 @@ function materials() {
     }),
     foil: new THREE.MeshStandardMaterial({
       map: foilTexture(),
-      emissive: 0x3a2a12,
-      metalness: 0.85,
+      emissive: 0x76481a,
+      metalness: 0.62,
       roughness: 0.42,
     }),
     dark: new THREE.MeshStandardMaterial({
       color: 0x3a3f4a,
-      emissive: 0x1a1d24,
+      emissive: 0x37455b,
       metalness: 0.6,
       roughness: 0.5,
     }),
     glass: new THREE.MeshStandardMaterial({
       color: 0x1b2433,
-      emissive: 0x0b1626,
+      emissive: 0x265a7a,
       metalness: 0.9,
       roughness: 0.15,
     }),
@@ -223,6 +249,12 @@ function probeGeometries(mats: ReturnType<typeof materials>) {
     band.position.z = z;
     darkList.push(band);
   }
+  for (let k = 0; k < 10; k++) {
+    const angle = (k * Math.PI) / 5;
+    const x = Math.cos(angle) * 0.2,
+      y = Math.sin(angle) * 0.2;
+    hullList.push(rod(v(x, y, -0.01), v(x, y, 0.17), 0.008, hull));
+  }
   for (let k = 0; k < 4; k++) {
     const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
     const nozzle = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.05, 8, 1, true), dark);
@@ -247,6 +279,14 @@ function probeGeometries(mats: ReturnType<typeof materials>) {
   const rim = new THREE.Mesh(new THREE.TorusGeometry(R, 0.009, 6, 48), hull);
   rim.position.z = rimZ;
   hullList.push(rim);
+  // 背板径向加强筋从安装座沿抛物面延伸至外圈，合入原有网格。
+  for (let i = 0; i < 12; i++) {
+    const theta = (i * Math.PI) / 6;
+    const rib = (r: number) => v(Math.cos(theta) * r, Math.sin(theta) * r, -0.025 - 0.9 * r * r);
+    for (let j = 0; j < 4; j++) {
+      darkList.push(rod(rib(0.16 + 0.08 * j), rib(0.24 + 0.08 * j), 0.006, dark));
+    }
+  }
   const focusZ = -0.03 - 0.28;
   const sub = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.04, 0.02, 16), hull);
   sub.rotation.x = Math.PI / 2;

@@ -4,14 +4,7 @@ import { resolveHotspotId } from './hotspots';
 import type { HotspotId } from './types';
 
 // Blender 命名约定集中在模型装配阶段。拾取时保留遮挡物，避免穿墙选中书架。
-const clockHands = new Map<string, { hand: 'hour' | 'minute' | 'second'; pivot: number }>([
-  ['Wall_Clock_HourHand', { hand: 'hour', pivot: 0.034 }],
-  ['Wall_Clock_MinuteHand', { hand: 'minute', pivot: 0.05 }],
-  ['Wall_Clock_SecondHand', { hand: 'second', pivot: 0.054 }],
-] as const);
-
 export function createModelParts(canvas: HTMLCanvasElement, camera: THREE.Camera) {
-  const hands: Partial<Record<'hour' | 'minute' | 'second', THREE.Mesh>> = {};
   const hotspotPickMeshes: THREE.Object3D[] = [];
   const curtainPickMeshes: THREE.Object3D[] = [];
   const opaqueRoomMeshes: THREE.Object3D[] = [];
@@ -45,23 +38,12 @@ export function createModelParts(canvas: HTMLCanvasElement, camera: THREE.Camera
       mesh.name === 'Mesh_LampShade' ||
       mesh.name === 'FL_Shade';
     const isSurfaceOnly =
-      mesh.name.startsWith('Arch_Room') ||
       firstMatName === 'Mat_Floor' ||
       firstMatName === 'Mat_Rug' ||
       firstMatName === 'Mat_MandalaRug';
     mesh.receiveShadow = !isGlassOrGlow;
     mesh.castShadow = !isGlassOrGlow && !isSurfaceOnly && !isCurtainOrShade;
 
-    const clock = clockHands.get(mesh.name);
-    if (clock) {
-      mesh.geometry.computeBoundingBox();
-      const box = mesh.geometry.boundingBox;
-      if (box && Math.abs(box.min.y + box.max.y) < 0.01) mesh.geometry.translate(0, clock.pivot, 0);
-      hands[clock.hand] = mesh;
-      mesh.userData.hotspotId = 'clock-time' satisfies HotspotId;
-      hotspotPickMeshes.push(mesh);
-      return;
-    }
     if (mesh.name === 'Curtain_Left' || mesh.parent?.name === 'Curtain_Left') {
       curtainLeft = mesh.name === 'Curtain_Left' ? mesh : mesh.parent;
       mesh.userData.isCurtain = true;
@@ -117,7 +99,6 @@ export function createModelParts(canvas: HTMLCanvasElement, camera: THREE.Camera
 
   return {
     register,
-    hands,
     hotspotMeshesById,
     pickAt,
     scaleCurtains(scale: number) {

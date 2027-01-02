@@ -30,7 +30,10 @@ def make_mat(
 
 def create_materials() -> dict[str, bpy.types.Material]:
     return {
-        "velvet": make_mat("Mat_Velvet", (0.035, 0.146, 0.155), roughness=0.85),
+        "velvet": make_mat("Mat_Velvet", (0.205, 0.039, 0.047), roughness=0.91),
+        "felt": make_mat("Mat_Felt", (0.162, 0.079, 0.043), roughness=0.94),
+        "leather": make_mat("Mat_Leather", (0.146, 0.052, 0.029), roughness=0.53),
+        "graphite": make_mat("Mat_Graphite", (0.052, 0.046, 0.049), roughness=0.52),
         "gilt": make_mat("Mat_Gilt", (0.94, 0.62, 0.24), roughness=0.42, metallic=0.4),
         "floor": make_mat("Mat_Floor", (0.68, 0.50, 0.34), roughness=0.62),
         "wall": make_mat("Mat_WallInner", (0.88, 0.83, 0.76), roughness=0.88),
@@ -65,8 +68,6 @@ def create_materials() -> dict[str, bpy.types.Material]:
         "glow": make_mat("Mat_WarmGlow", (1.0, 0.84, 0.56), roughness=0.2, emission=(1.0, 0.78, 0.48), emission_strength=2.2),
         "screen_crt": make_mat("Mat_ScreenCRT", (0.12, 0.16, 0.24), roughness=0.18),
         "screen_mon": make_mat("Mat_ScreenMonitor", (0.12, 0.14, 0.18), roughness=0.2),
-        "face_cal": make_mat("Mat_FaceCalendar", (0.95, 0.93, 0.9), roughness=0.72),
-        "wall_clock_dial": make_mat("Mat_WallClockDial", (0.86, 0.80, 0.68), roughness=0.78),
         "face_cork": make_mat("Mat_FaceCork", (0.72, 0.56, 0.4), roughness=0.84),
         "art0": make_mat("Mat_Art0", (0.92, 0.9, 0.88), roughness=0.38),
         "art1": make_mat("Mat_Art1", (0.92, 0.9, 0.88), roughness=0.38),

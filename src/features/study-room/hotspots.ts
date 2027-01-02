@@ -43,7 +43,6 @@ export function resolveHotspotId(
     ) {
       return 'scope-door';
     }
-    if (n.startsWith('Hotspot_Clock') || n.startsWith('Wall_Clock_')) return 'clock-time';
     if (
       n.startsWith('Hotspot_Lamp') ||
       n === 'Mesh_LampShade' ||

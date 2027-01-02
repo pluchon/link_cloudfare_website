@@ -152,15 +152,17 @@ function hullTexture(): THREE.CanvasTexture {
     g.fillStyle = '#1c2029';
     g.fillRect(x, 0, 2, h);
   }
-  for (let i = 0; i < 260; i++) {
-    if (Math.random() < 0.35) continue;
-    const x = Math.random() * w;
-    const y = h * (0.38 + Math.random() * 0.24);
-    g.fillStyle = Math.random() < 0.8 ? '#ffd9a6' : '#a9c8ff';
-    g.fillRect(x, y, 6, 3);
+  // Both faces of the pressure hull have a continuous recessed observation band.
+  for (const y of [3, 61, 123]) {
+    for (let i = 0; i < 192; i++) {
+      if (i % 8 === 0 || i % 11 === 0) continue;
+      g.fillStyle = i % 5 === 0 ? '#7ea3be' : '#e8b575';
+      g.fillRect((i * w) / 192, y, 5.5, 2.5);
+    }
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   return tex;
 }
 
@@ -279,8 +281,8 @@ function decorateDeck(station: THREE.Group, dark: THREE.Material, hull: THREE.Ma
     [0, -1],
     [1, 1],
   ] as const) {
-    const a = side * 0.68;
-    const r = 1.62;
+    const a = side * 0.31;
+    const r = 1.82;
     const cx = Math.sin(a) * r;
     const cz = Math.cos(a) * r;
     const yaw = Math.atan2(-cx, 0.95 - cz);
@@ -403,7 +405,63 @@ function decorateDeck(station: THREE.Group, dark: THREE.Material, hull: THREE.Ma
     amberMeshes.push(cap);
   }
 
-  // 后方的天线桅杆，顶上一盏红色航标灯（闪烁在 scene.ts 里做）
+  // Deck-mounted folding dish and a fibre spectrograph on the opposite side.
+  for (const side of [-1, 1]) {
+    const x = side * 0.91;
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.116, 0.04, 12), dark);
+    foot.position.set(x, 0.02, 1.84);
+    darkMeshes.push(foot);
+    const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.045, 0.24, 10), hull);
+    stand.position.set(x, 0.15, 1.84);
+    hullMeshes.push(stand);
+    if (side < 0) {
+      const dish = new THREE.Mesh(
+        new THREE.SphereGeometry(0.36, 24, 8, 0, Math.PI * 2, 0, 0.53),
+        hull,
+      );
+      dish.rotation.x = -0.96;
+      dish.position.set(x, 0.27, 1.84);
+      dish.translateY(-0.34);
+      hullMeshes.push(dish);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.182, 0.008, 6, 32), dark);
+      rim.position.copy(dish.position);
+      rim.rotation.copy(dish.rotation);
+      rim.translateY(0.31);
+      rim.rotateX(Math.PI / 2);
+      darkMeshes.push(rim);
+      for (const k of [-1, 1]) {
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.24, 5), hull);
+        arm.rotation.copy(dish.rotation);
+        arm.position.copy(dish.position);
+        arm.translateY(0.222);
+        arm.translateX(0.078 * k);
+        arm.rotateZ(-k * 0.735);
+        hullMeshes.push(arm);
+      }
+      const feed = new THREE.Mesh(new THREE.SphereGeometry(0.023, 8, 6), amber);
+      feed.position.copy(dish.position);
+      feed.rotation.copy(dish.rotation);
+      feed.translateY(0.135);
+      amberMeshes.push(feed);
+    } else {
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.135, 0.25), dark);
+      body.position.set(x, 0.303, 1.84);
+      darkMeshes.push(body);
+      for (let i = -2; i <= 2; i++) {
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.265, 0.012, 0.255), hull);
+        fin.position.set(x, 0.303 + i * 0.029, 1.84);
+        hullMeshes.push(fin);
+      }
+      const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.14, 16), dark);
+      lens.rotation.x = Math.PI / 2;
+      lens.position.set(x, 0.305, 2.01);
+      darkMeshes.push(lens);
+      const slit = new THREE.Mesh(new THREE.BoxGeometry(0.154, 0.012, 0.01), cyanSolid);
+      slit.position.set(x, 0.29, 1.707);
+      cyanMeshes.push(slit);
+    }
+  }
+
   const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.025, 1.3, 8), dark);
   mast.position.set(0.5, 0.65, -2.0);
   darkMeshes.push(mast);
@@ -443,18 +501,19 @@ function decorateDeck(station: THREE.Group, dark: THREE.Material, hull: THREE.Ma
   station.userData.holo = holo;
 }
 
-export function buildStation(): THREE.Group {
+export function buildStation() {
   const station = new THREE.Group();
 
   const hull = new THREE.MeshStandardMaterial({
     color: 0x7d879a,
+    emissive: 0x172030,
     metalness: 0.55,
     roughness: 0.42,
   });
   const dark = new THREE.MeshStandardMaterial({ color: 0x2b313d, metalness: 0.6, roughness: 0.5 });
   const solar = new THREE.MeshStandardMaterial({
-    color: 0x1a2c48,
-    emissive: 0x081326,
+    color: 0x334e74,
+    emissive: 0x0f2443,
     metalness: 0.78,
     roughness: 0.24,
   });
@@ -473,7 +532,6 @@ export function buildStation(): THREE.Group {
   station.add(deck);
 
   const rail = new THREE.Group();
-  rail.name = 'Rail';
   station.add(rail);
   // 甲板边缘的灯带和地面引导灯
   const edge = new THREE.Mesh(new THREE.TorusGeometry(DECK_RADIUS - 0.02, 0.006, 6, 256), glow);
@@ -523,21 +581,54 @@ export function buildStation(): THREE.Group {
   }
   rail.add(new THREE.Mesh(mergeStaticMeshes(railParts), dark));
 
-  decorateDeck(station, dark, hull);
+  const equipment = new THREE.Group();
+  decorateDeck(equipment, dark, hull);
+  station.add(equipment);
 
   // 甲板下方的中心舱、四根轮辐与外圈太阳能散热翼桁架
   const ringY = -2.2;
   const hullStructure: THREE.Mesh[] = [];
   const solarWings: THREE.Mesh[] = [];
 
-  const core = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.75, 2.6, 64, 16), hull);
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.94, 2.6, 48, 12), hull);
   core.position.y = -1.52;
   hullStructure.push(core);
+  const casing: THREE.Mesh[] = [];
+  const strips: THREE.Mesh[] = [];
+  for (const [y, r, h] of [
+    [-0.22, 2.32, 0.095],
+    [-0.78, 1.2, 0.13],
+    [-1.17, 1.1, 0.25],
+    [-1.9, 1.14, 0.1],
+    [-2.49, 1.15, 0.1],
+    [-2.82, 1.04, 0.22],
+  ] as const) {
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.98, h, 48), dark);
+    band.position.y = y;
+    casing.push(band);
+    const line = new THREE.Mesh(new THREE.TorusGeometry(r, 0.017, 5, 64), glow);
+    line.rotation.x = Math.PI / 2;
+    line.position.y = y;
+    strips.push(line);
+  }
+  for (let i = 0; i < 16; i++) {
+    const a = (i * Math.PI) / 8;
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.58, 0.09), hull);
+    rib.rotation.y = a;
+    rib.position.set(Math.sin(a) * 1.05, -1.58, Math.cos(a) * 1.05);
+    hullStructure.push(rib);
+    const brace = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.064, 1.18, 8), hull);
+    brace.position.set(Math.sin(a) * 1.565, -0.51, Math.cos(a) * 1.565);
+    brace.rotation.set(1.055, a, 0, 'YXZ');
+    hullStructure.push(brace);
+  }
+  station.add(new THREE.Mesh(mergeStaticMeshes(casing), dark));
+  station.add(new THREE.Mesh(mergeStaticMeshes(strips), glow));
 
   for (let k = 0; k < 4; k++) {
     const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
     const spoke = new THREE.Mesh(
-      new THREE.BoxGeometry(0.16, 0.16, RING_RADIUS - 0.9, 1, 1, 20),
+      new THREE.BoxGeometry(0.22, 0.22, RING_RADIUS - 0.74, 1, 1, 20),
       hull,
     );
     spoke.position.set(
@@ -549,7 +640,7 @@ export function buildStation(): THREE.Group {
     hullStructure.push(spoke);
 
     // 居住环外侧挑出的深空光伏/散热翼板，自由视角俯瞰时空间站轮廓更修长完整
-    const wingBoom = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 3.4, 1, 1, 16), hull);
+    const wingBoom = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 3.4, 1, 1, 16), hull);
     wingBoom.position.set(
       Math.cos(a) * (RING_RADIUS + 1.9),
       ringY,
@@ -558,8 +649,13 @@ export function buildStation(): THREE.Group {
     wingBoom.rotation.y = -a + Math.PI / 2;
     hullStructure.push(wingBoom);
 
+    // Keep the hinge visible when the fine truss LOD is culled.
+    const hinge = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.1, 0.14), hull);
+    hinge.position.copy(wingBoom.position);
+    hinge.rotation.copy(wingBoom.rotation);
+    hullStructure.push(hinge);
     for (const side of [-1, 1]) {
-      const wing = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.018, 2.8, 4, 1, 16), solar);
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.048, 2.8, 4, 1, 16), solar);
       const px = Math.cos(a) * (RING_RADIUS + 2.0) - Math.sin(a) * (side * 0.48);
       const pz = Math.sin(a) * (RING_RADIUS + 2.0) + Math.cos(a) * (side * 0.48);
       wing.position.set(px, ringY, pz);
@@ -578,7 +674,7 @@ export function buildStation(): THREE.Group {
       map: windows,
       emissiveMap: windows,
       emissive: 0xffffff,
-      emissiveIntensity: 1.4,
+      emissiveIntensity: 1.08,
       metalness: 0.5,
       roughness: 0.45,
     }),
@@ -587,5 +683,5 @@ export function buildStation(): THREE.Group {
   ring.position.y = ringY;
   station.add(ring);
 
-  return station;
+  return { station, equipment, rail };
 }

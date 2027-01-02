@@ -1,8 +1,8 @@
-uniform float uHour;
+uniform vec3 uDayWeights;
+uniform vec3 uSunDirection;
 uniform vec2 uScopePan;
 uniform float uScopeActive;
 
-varying vec2 vUv;
 varying vec3 vWorldPos;
 
 float hash21(vec2 p) {
@@ -73,51 +73,53 @@ float constelLine(vec2 p, vec2 a, vec2 b) {
 vec3 beaconStar(vec2 p, vec2 c, float r, vec3 tint) {
   vec2 d = p - c;
   float dist = length(d);
-  float core = smoothstep(r, r * 0.14, dist);
+  float core = 1.0 - smoothstep(r * 0.14, r, dist);
   float halo = exp(-dist / (r * 2.2)) * 0.22;
   return tint * (core * 0.95 + halo);
 }
 
+vec3 daylight(vec3 ray, vec2 field) {
+  float sunset = uDayWeights.y / max(1.0 - uDayWeights.z, 0.0001);
+  float altitude = smoothstep(-0.16, 0.21, ray.y);
+  vec3 blue = mix(vec3(0.65, 0.83, 1.04), vec3(0.063, 0.26, 0.81), altitude);
+  vec3 amber = mix(vec3(1.9, 0.53, 0.14), vec3(0.44, 0.093, 0.19), smoothstep(-0.08, 0.17, ray.y));
+  vec3 dusk = mix(amber, vec3(0.075, 0.09, 0.31), smoothstep(0.08, 0.275, ray.y));
+  vec3 sky = mix(blue, dusk, sunset);
+  vec2 wind = vec2(field.x, field.y + 0.035 * sin(field.x * 4.0));
+  float wisps = fbm(wind * vec2(6.5, 38.0));
+  float cloud = smoothstep(0.38, 0.66, wisps);
+  vec3 lining = mix(vec3(1.35, 0.50, 0.17), vec3(0.27, 0.105, 0.18), smoothstep(0.52, 0.75, wisps));
+  sky = mix(sky, mix(vec3(0.94, 1.03, 1.14), lining, sunset), 0.72 * cloud);
+
+  // The disc sets below the western horizon. Returning to day never reverses it.
+  vec3 sun = normalize(uSunDirection);
+  float d = length(ray - sun);
+  float aa = max(fwidth(d), 0.001);
+  float disc = 1.0 - smoothstep(0.023 - aa, 0.023 + aa, d);
+  float light = (1.0 - 0.44 * cloud) * smoothstep(0.02, 0.10, sun.y) * sunset;
+  sky += light * (vec3(1.6, 0.53, 0.07) * exp(-d * 14.0)
+               + vec3(2.1, 1.2, 0.25) * exp(-d * 37.0)
+               + vec3(5.0, 4.2, 2.4) * disc);
+  return sky;
+}
+
 void main() {
-  float h = mod(uHour, 24.0);
-
-  vec3 dawnZenith = vec3(0.18, 0.36, 0.68);
-  vec3 noonZenith = vec3(0.13, 0.40, 0.80);
-  vec3 duskZenith = vec3(0.11, 0.12, 0.30);
-  vec3 nightZenith = vec3(0.002, 0.004, 0.012);
-
-  vec3 zenith;
-  if (h >= 6.5 && h < 12.5) {
-    zenith = mix(dawnZenith, noonZenith, smoothstep(6.5, 12.5, h));
-  } else if (h >= 12.5 && h < 17.5) {
-    zenith = mix(noonZenith, duskZenith, smoothstep(12.5, 17.5, h));
-  } else if (h >= 17.5 && h < 22.5) {
-    zenith = mix(duskZenith, nightZenith, smoothstep(17.5, 22.5, h));
-  } else {
-    float elapsed = h >= 22.5 ? (h - 22.5) : (h + 1.5);
-    zenith = mix(nightZenith, dawnZenith, smoothstep(0.0, 8.0, elapsed));
-  }
-
-  // 3D world-space ray direction projected onto celestial sky plane (eliminates flat close-up magnification)
   vec3 ray = normalize(vWorldPos - cameraPosition);
-  vec2 skyDir = vec2(ray.z / max(ray.x, 0.18), ray.y / max(ray.x, 0.18));
-  vec2 skyField = skyDir * 0.88 + uScopePan * 1.45;
+  vec2 skyField = vec2(atan(ray.z, ray.x), asin(clamp(ray.y, -1.0, 1.0))) * 0.88
+                + uScopePan * (1.45 * uScopeActive);
+  vec3 day = vec3(0.0);
+  if (uDayWeights.z < 1.0) day = daylight(ray, skyField);
+  vec3 sky = mix(vec3(0.009, 0.018, 0.065), vec3(0.002, 0.004, 0.012), smoothstep(-0.15, 0.42, ray.y));
 
-  float radial = length(vUv - vec2(0.5));
-  vec3 sky = mix(zenith * 0.90, zenith * 1.15, smoothstep(0.0, 0.72, radial));
-
-  float nightFade = 0.0;
-  if (h >= 17.8) {
-    nightFade = smoothstep(17.8, 20.2, h);
-  } else if (h < 6.4) {
-    nightFade = 1.0 - smoothstep(4.6, 6.4, h);
-  }
-
-  if (nightFade > 0.001) {
+  float nightVisibility = smoothstep(0.62, 1.0, uDayWeights.z);
+  if (nightVisibility > 0.0) {
+    skyField.y += 0.11;
     // Deep-space Milky Way galactic band + cosmic dust lanes (inspired by Image 5)
     float diag = skyField.x * 0.72 + skyField.y * 0.69;
-    float bandMask = exp(-pow((diag - 0.08) * 2.1, 2.0));
-    float coreBand = exp(-pow((diag - 0.06) * 4.4, 2.0));
+    float band = (diag - 0.08) * 2.1;
+    float core = (diag - 0.06) * 4.4;
+    float bandMask = exp(-band * band);
+    float coreBand = exp(-core * core);
 
     float n1 = fbm(skyField * 2.4 + vec2(3.1, 1.7));
     float n2 = fbm(skyField * 5.2 - vec2(1.4, 2.8) + n1 * 0.55);
@@ -126,23 +128,23 @@ void main() {
     vec3 outerNebula = vec3(0.018, 0.036, 0.088) * n1 * bandMask;
     vec3 warmCore = vec3(0.085, 0.058, 0.034) * n2 * coreBand;
     vec3 mwGlow = (outerNebula + warmCore) * (1.0 - dustLane * 0.52);
-    sky += mwGlow * nightFade;
+    sky += mwGlow;
 
     // Subtle distant comet / deep-sky wisp in upper-right pannable field
     vec2 cometC = vec2(0.26, 0.18);
     vec2 cd = skyField - cometC;
     float tail = exp(-length(cd * vec2(1.4, 5.2)) * 9.0) * smoothstep(-0.18, 0.04, cd.x);
-    sky += vec3(0.045, 0.082, 0.145) * tail * nightFade;
+    sky += vec3(0.045, 0.082, 0.145) * tail;
 
     // Multi-scale sharp pinpoint starfield (no oversized blurry white blobs)
     vec3 stars = vec3(0.0);
     stars += pinpointStars(skyField + vec2(0.11, 0.23), 38.0, 0.14, 0.28, 0.85);
     stars += pinpointStars(skyField + vec2(0.67, 0.41), 82.0, 0.15, 0.18, 0.58);
     stars += pinpointStars(skyField + vec2(0.39, 0.83), 155.0, 0.16, 0.10, 0.34);
-    sky += stars * nightFade;
+    sky += stars * nightVisibility;
 
     // Delicate, subtle constellations only revealed softly inside telescope eyepiece
-    float scopeMask = clamp(uScopeActive, 0.0, 1.0);
+    float scopeMask = clamp(uScopeActive, 0.0, 1.0) * nightVisibility;
     if (scopeMask > 0.01) {
       vec3 lineGold = vec3(0.76, 0.68, 0.52);
       vec3 starGold = vec3(1.0, 0.90, 0.70);
@@ -201,13 +203,10 @@ void main() {
               + beaconStar(skyField, ly3, 0.0040, starPure)
               + beaconStar(skyField, ly4, 0.0042, starBlue);
 
-      sky += (lineGold * lines + cStars * 0.65) * scopeMask * nightFade;
+      sky += (lineGold * lines + cStars * 0.65) * scopeMask;
     }
   }
-
-  float edge = smoothstep(0.0, 0.04, vUv.x) * (1.0 - smoothstep(0.96, 1.0, vUv.x))
-             * smoothstep(0.0, 0.04, vUv.y) * (1.0 - smoothstep(0.96, 1.0, vUv.y));
-  sky *= mix(0.86, 1.0, edge);
+  sky = mix(day, sky, uDayWeights.z);
 
   gl_FragColor = vec4(sky, 1.0);
   #include <tonemapping_fragment>

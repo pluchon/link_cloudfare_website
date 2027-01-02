@@ -4,6 +4,7 @@
  */
 export const STORAGE_KEYS = {
   theme: 'nn-theme',
+  sunset: 'nn-room-sunset',
   palette: 'nn-palette',
   entered: 'nn-entered',
   arrive: 'nn-arrive',

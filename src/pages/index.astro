@@ -1,7 +1,7 @@
 ---
 import { getCollection } from 'astro:content';
+import ScopeArt from '@features/study-room/ScopeArt.astro';
 import StudyLoaderArt from '@features/study-room/StudyLoaderArt.astro';
-import TimeDialHost from '@features/study-room/TimeDialHost';
 import '@features/study-room/room-ui.css';
 import { roomAssets as studyAssets } from '@shared/assets/room';
 import '@shared/styles/ruin-loader.css';
@@ -96,6 +96,8 @@ const roomBranches = await Promise.all(
           title: entry.data.title,
           summary: entry.data.summary,
           excerpt: buildExcerpt(entry.body),
+          readingLength: (entry.body ?? '').replace(/!\[[^\]]*\]\([^)]+\)|https?:\/\/\S+|\s/g, '')
+            .length,
           headings: extractHeadings(entry.body),
           date: formatDate(entry.data.publishedAt),
           at: entry.data.publishedAt.toISOString(),
@@ -355,6 +357,7 @@ const featureNav: {
 
       <div class="scope-hud" data-scope-hud hidden role="region" aria-label="望远镜目镜">
         <div class="scope-hud__mask" aria-hidden="true"></div>
+        <ScopeArt />
         <div class="scope-hud__reticle" aria-hidden="true">
           <svg class="scope-hud__optics" viewBox="0 0 400 400" fill="none">
             <defs>
@@ -454,8 +457,8 @@ const featureNav: {
           <button
             class="room-dock__tool"
             type="button"
-            data-room-clock
-            aria-label="调整书房时间"
+            data-room-mode
+            aria-label="切换昼夜模式"
           >
             <svg
               viewBox="0 0 24 24"
@@ -466,8 +469,15 @@ const featureNav: {
               stroke-linejoin="round"
               aria-hidden="true"
             >
-              <circle cx="12" cy="12" r="9"></circle>
-              <path d="M12 7v5l3 2"></path>
+              <g class="room-sun">
+                <circle cx="12" cy="12" r="4"></circle>
+                <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"></path>
+              </g>
+              <g class="room-sunset">
+                <path d="M2 16h20M5 19h14M9 22h6"></path>
+                <path d="M6 16a6 6 0 0 1 12 0M2 11l2 1m16 0 2-1M5 6l1.5 1.5m11 0L19 6M12 2v4"></path>
+              </g>
+              <path class="room-moon" d="M20.7 14.1A9 9 0 0 1 9.9 3.3a9 9 0 1 0 10.8 10.8Z"></path>
             </svg>
           </button>
 
@@ -548,7 +558,6 @@ const featureNav: {
       </nav>
     </section>
 
-    <TimeDialHost client:idle />
   </div>
 
   <script is:inline type="application/json" data-room-payload set:html={JSON.stringify(roomPayload)} />

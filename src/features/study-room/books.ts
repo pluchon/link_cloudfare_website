@@ -47,9 +47,9 @@ export interface BooksManager {
   getBookById(id: string): RoomBook | undefined;
   setHovered(id: string | null): void;
   openBook(id: string, reducedMotion: boolean, onArrived: (book: RoomBook) => void): void;
-  closeBook(reducedMotion: boolean, onReturned?: () => void): void;
+  closeBook(reducedMotion: boolean): void;
   getActiveBook(): RoomBook | null;
-  tick(dt: number, now: number): void;
+  tick(dt: number, now: number): boolean;
   dispose(): void;
 }
 
@@ -65,11 +65,25 @@ function hashSeed(str: string): number {
 const GAP = 0.007;
 const BOOKEND = 0.105;
 
-export function layoutShelf(key: BranchKey, books: readonly Pick<RoomBook, 'id'>[]) {
+export function layoutShelf(
+  key: BranchKey,
+  books: readonly Pick<RoomBook, 'id' | 'readingLength'>[],
+) {
   const { zStart, zEnd } = BAY_LAYOUT[key];
   const center = HOTSPOT_PRESETS[`shelf-${key}`].preset.target[2];
   const pitch = (zEnd - zStart - BOOKEND) / Math.max(1, books.length);
-  const widths = books.map(({ id }) => Math.min(0.054 + hashSeed(id) * 0.015, pitch - GAP));
+  // Logarithmic lengths keep short notes readable and cap very long articles.
+  const widths = books.map(
+    ({ readingLength }) =>
+      0.045 + 0.03 * Math.min(1, Math.log1p(readingLength / 400) / Math.log1p(12000 / 400)),
+  );
+  const available = pitch - GAP;
+  const average = widths.reduce((sum, width) => sum + width, 0) / Math.max(books.length, 1);
+  if (average > available) {
+    const floor = Math.min(0.032, available);
+    const scale = (available - floor) / (average - floor);
+    for (const [i, w] of widths.entries()) widths[i] = floor + (w - floor) * scale;
+  }
   const span = widths.reduce((sum, width) => sum + width + GAP, 0);
   const left = THREE.MathUtils.clamp(center - span / 2, zStart, zEnd - BOOKEND - span);
   return { left, widths, right: left + span };
@@ -216,7 +230,14 @@ export function buildBookshelfBooks(branches: RoomBranch[]): BooksManager {
 
       // 1. 弧形书脊（沿 Y 轴半圆柱，复用 unitHalfCylGeo）
       const spineMat = trackMat(coverMat.clone());
-      spineMat.map = trackTex(makeSpine(book.title, coverMat.color));
+      // For a series, the subtitle distinguishes adjacent volumes on the shelf.
+      const [series, subtitle] = book.title.split(/[：:]/, 2);
+      const sharedTitle =
+        subtitle &&
+        branch.books.some((other) => other !== book && other.title.split(/[：:]/, 1)[0] === series);
+      spineMat.map = trackTex(
+        makeSpine(sharedTitle ? subtitle.trim() : book.title, coverMat.color),
+      );
       spineMat.color.set(0xffffff);
       const spineMesh = new THREE.Mesh(unitHalfCylGeo, spineMat);
       spineMesh.scale.set(thickness, height, thickness);
@@ -331,7 +352,6 @@ export function buildBookshelfBooks(branches: RoomBranch[]): BooksManager {
   let phaseStart = 0;
   let phaseDur = 920;
   let arrivalCb: ((book: RoomBook) => void) | null = null;
-  let returnCb: (() => void) | null = null;
   const startPos = new THREE.Vector3();
   const startQuat = new THREE.Quaternion();
 
@@ -360,25 +380,23 @@ export function buildBookshelfBooks(branches: RoomBranch[]): BooksManager {
         activeInst.group.quaternion.copy(activeInst.homeQuat);
         activeInst.frontPivot.rotation.y = 0;
         activeInst.coverMat.emissiveIntensity = 0;
+        activeInst.shadowMat.opacity = 0.52;
       }
 
       activeInst = target;
       startPos.copy(target.group.position);
       startQuat.copy(target.group.quaternion);
       arrivalCb = onArrived;
-      returnCb = null;
+      target.hoverAmt = 0;
+      target.shadowMat.opacity = 0;
       phase = 'flyingToDesk';
       phaseStart = performance.now();
       phaseDur = reducedMotion ? 120 : 1220;
     },
-    closeBook(reducedMotion, onReturned) {
-      if (!activeInst || phase === 'idle' || phase === 'returningToShelf') {
-        onReturned?.();
-        return;
-      }
+    closeBook(reducedMotion) {
+      if (!activeInst || phase === 'idle' || phase === 'returningToShelf') return;
       startPos.copy(activeInst.group.position);
       startQuat.copy(activeInst.group.quaternion);
-      returnCb = onReturned ?? null;
       arrivalCb = null;
       phase = 'returningToShelf';
       phaseStart = performance.now();
@@ -387,13 +405,14 @@ export function buildBookshelfBooks(branches: RoomBranch[]): BooksManager {
     tick(dt, now) {
       // 1. 书架悬停抽出动画（平滑滑出 + 微微仰角 + 微光）
       const damp = 1 - Math.exp(-12 * Math.min(dt, 0.05));
+      let sliding = false;
       for (const inst of instances) {
-        if (inst === activeInst && phase !== 'idle') {
-          inst.shadowMat.opacity = 0;
-          continue;
-        }
+        if (inst === activeInst) continue;
         const want = inst.book.id === hoveredId ? 1 : 0;
+        if (inst.hoverAmt === want) continue;
         inst.hoverAmt += (want - inst.hoverAmt) * damp;
+        if (Math.abs(want - inst.hoverAmt) < 0.001) inst.hoverAmt = want;
+        else sliding = true;
         inst.shadowMat.opacity = 0.52 * (1 - inst.hoverAmt);
         if (inst.hoverAmt > 0.001 || want > 0) {
           inst.group.position.set(
@@ -461,13 +480,12 @@ export function buildBookshelfBooks(branches: RoomBranch[]): BooksManager {
           activeInst.group.quaternion.copy(activeInst.homeQuat);
           activeInst.frontPivot.rotation.y = 0;
           activeInst.coverMat.emissiveIntensity = 0;
+          activeInst.shadowMat.opacity = 0.52;
           activeInst = null;
           phase = 'idle';
-          const cb = returnCb;
-          returnCb = null;
-          cb?.();
         }
       }
+      return sliding || phase === 'flyingToDesk' || phase === 'returningToShelf';
     },
     dispose() {
       for (const g of geometries) g.dispose();

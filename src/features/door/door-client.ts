@@ -2,7 +2,7 @@ import { requireElement } from '@shared/utils/dom';
 import { readSession, STORAGE_KEYS, writeSession } from '@shared/utils/storage';
 import { AZIMUTH_LABELS, DOOR_STAR_NODES } from './cosmos/nodes';
 import { probeKeys } from './probes';
-import { mountDoor, supportsWebGL2 } from './scene';
+import { type DoorController, mountDoor } from './scene';
 
 type Boot = {
   reach: (value: number, nextCap?: number) => void;
@@ -40,8 +40,16 @@ const probes = probeKeys.map((key) => ({
   terminal: pick<HTMLElement>(`[data-terminal="${key}"]`),
 }));
 
-if (supportsWebGL2()) {
-  const controller = mountDoor({
+let controller: DoorController | undefined;
+function showLinks() {
+  if (document.documentElement.classList.contains('flat')) return;
+  document.documentElement.classList.add('flat');
+  controller?.dispose();
+  boot?.done();
+}
+try {
+  controller = mountDoor({
+    onFailure: showLinks,
     canvas: pick<HTMLCanvasElement>('[data-stage]'),
     target: '/',
     veil: pick<HTMLElement>('[data-veil]'),
@@ -50,7 +58,6 @@ if (supportsWebGL2()) {
     base: tag('base'),
     probes,
     starmap: {
-      surveyRetry: pick<HTMLButtonElement>('[data-survey-retry]'),
       miniBtn: pick<HTMLButtonElement>('[data-starmap-mini]'),
       miniCanvas: pick<HTMLCanvasElement>('[data-starmap-preview]'),
       layer: pick<HTMLElement>('[data-starmap-layer]'),
@@ -75,14 +82,14 @@ if (supportsWebGL2()) {
     },
   });
   window.addEventListener('pagehide', (event) => {
-    if (!event.persisted) controller.dispose();
+    if (!event.persisted) controller?.dispose();
   });
   window.addEventListener('pageshow', (event) => {
     if (event.persisted && !loaderRoot.hidden) {
       location.reload();
     }
   });
-} else {
-  document.documentElement.classList.add('flat');
-  boot?.done();
+} catch (error) {
+  console.warn('3D portal unavailable', error);
+  showLinks();
 }

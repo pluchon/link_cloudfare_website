@@ -13,7 +13,6 @@ export type HotspotId =
   | 'desk-about'
   | 'board-tags'
   | 'scope-door'
-  | 'clock-time'
   | 'lamp-toggle';
 
 export type FocusTarget = HotspotId | 'overview';
@@ -25,6 +24,7 @@ export interface RoomBook {
   title: string;
   summary: string;
   excerpt: string;
+  readingLength: number;
   headings: string[];
   date: string;
   at: string;
@@ -88,16 +88,12 @@ export interface RoomPayload {
 }
 
 export interface RoomThemeConfig {
-  mode: ThemeMode;
   palette: PaletteKey;
   bg: string;
   accent: string;
   accentSoft: string;
   plaster: string;
   plasterAlt: string;
-  hullOuter: string;
-  plinth: string;
-  trim: string;
   floorBase: string;
   floorGrain: string;
   woodLight: string;
@@ -106,26 +102,13 @@ export interface RoomThemeConfig {
   rugBase: string;
   rugPattern: string;
   rugBorder: string;
-  upholstery: string;
-  pillow: string;
-  curtain: string;
   metalBrass: string;
   metalSteel: string;
   ceramic: string;
   pinkAccent: string;
   plantLeaf: string;
-  keyLightColor: string;
-  keyLightIntensity: number;
-  hemiSkyColor: string;
-  hemiGroundColor: string;
-  hemiIntensity: number;
-  fillLightColor: string;
-  fillLightIntensity: number;
   lampColor: string;
-  lampIntensity: number;
   emissiveWarm: string;
-  glassTint: string;
-  glassOpacity: number;
 }
 
 export interface CameraPreset {

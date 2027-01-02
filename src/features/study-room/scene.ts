@@ -1,3 +1,4 @@
+import { cappedDpr, FrameFence } from '@shared/utils/frame-budget';
 import { canPrefetch } from '@shared/utils/network';
 import { RenderScale } from '@shared/utils/render-scale';
 import * as THREE from 'three';
@@ -20,22 +21,14 @@ import {
   MIN_FOV,
   MIN_PITCH,
   OVERVIEW_PITCH,
-  OVERVIEW_YAW,
+  overviewYaw,
   SCOPE_EYEPIECE_PRESET,
   wrapAngleRad,
 } from './camera';
+import { createDayCycle, type RoomPhase } from './day-cycle';
 import { makeWoodGrain } from './finishes';
-import {
-  evaluateShadowRefresh,
-  getAtmosphereState,
-  getLampIntensity,
-  getLightmapBlend,
-  getWindowGoboSweep,
-  isNightHour,
-  type LampOverride,
-  normalizeHour,
-} from './lighting';
-import { applyLightmap } from './lightmap';
+import { createAtmosphere, evaluateShadowRefresh, type LampOverride, lampLevel } from './lighting';
+import { createRoomLightmaps } from './lightmap';
 import { visibleMaps } from './lightmap-cache';
 import { loadRoomAssets } from './load-assets';
 import { createModelParts } from './model-parts';
@@ -43,11 +36,9 @@ import curtainVertex from './shaders/curtain.glsl?raw';
 import shaftFrag from './shaders/shaft.frag.glsl';
 import shaftVert from './shaders/shaft.vert.glsl';
 import skylightFrag from './shaders/skylight.frag.glsl';
-import windowSkyFrag from './shaders/window-sky.frag.glsl';
 import windowSkyVert from './shaders/window-sky.vert.glsl';
 import { createRoomCulling } from './static-culling';
 import {
-  createCalendarTexture,
   createCorkBoardTexture,
   createFloorRoughnessMap,
   createFloorTextures,
@@ -59,7 +50,6 @@ import {
   createShelfPlateTexture,
   createStarChartTexture,
   createTvScreenController,
-  createWallClockDialTexture,
   type UpdatableTexture,
 } from './textures';
 import { getRoomTheme, readDomTheme } from './themes';
@@ -94,10 +84,10 @@ export const STUDY_HOTSPOTS: Record<HotspotId, HotspotMeta> = Object.fromEntries
 ) as Record<HotspotId, HotspotMeta>;
 
 export interface StandaloneStudyRoomOptions {
+  initialPhase: RoomPhase;
   container: HTMLElement;
   canvas: HTMLCanvasElement;
   payload: RoomPayload;
-  initialHour: number;
   onProgress?: (ratio: number, stageText: string) => void;
   onFirstFrame?: () => void;
   onFocusChange?: (target: FocusTarget, meta: HotspotMeta | null) => void;
@@ -105,19 +95,18 @@ export interface StandaloneStudyRoomOptions {
   onBookOpening?: (book: RoomBook) => void;
   onBookOpened?: (book: RoomBook) => void;
   onBookClosed?: () => void;
-  onOpenTimeDial?: () => void;
   onEnterScope?: () => void;
   onExitScope?: () => void;
   onNavigate?: (href: string) => void;
-  onError?: (err: unknown) => void;
+  onError?: (err: unknown, category: 'graphics' | 'assets') => void;
 }
 
 export interface StandaloneStudyRoomController {
+  setPhase(phase: RoomPhase): void;
   focus(target: FocusTarget): void;
   closeBook(): void;
   exitScope(): void;
   diveIntoScope(onDone?: () => void): void;
-  setHour(hour: number): void;
   dispose(): void;
 }
 
@@ -148,7 +137,6 @@ export function createStandaloneStudyRoom(
     container,
     canvas,
     payload,
-    initialHour,
     onProgress,
     onFirstFrame,
     onFocusChange,
@@ -156,7 +144,6 @@ export function createStandaloneStudyRoom(
     onBookOpening,
     onBookOpened,
     onBookClosed,
-    onOpenTimeDial,
     onEnterScope,
     onExitScope,
     onError,
@@ -169,13 +156,13 @@ export function createStandaloneStudyRoom(
   };
   reducedQuery.addEventListener('change', onReducedChange);
 
-  let hour = normalizeHour(initialHour);
-  let lampOverride: LampOverride = 'auto';
   const domTheme = readDomTheme();
-  let activeTheme: RoomThemeConfig = getRoomTheme(
-    domTheme.palette,
-    isNightHour(hour) ? 'dark' : 'light',
-  );
+  // Surface albedo stays fixed while the lights change.
+  let activeTheme = getRoomTheme(domTheme.palette);
+  let requestedPhase = options.initialPhase;
+  const cycle = createDayCycle(requestedPhase);
+  const atmosphere = createAtmosphere();
+  let lampOverride: LampOverride = 'auto';
 
   const isMobile = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768;
   canvas.style.touchAction = 'none';
@@ -185,7 +172,6 @@ export function createStandaloneStudyRoom(
   const {
     disposableTextures,
     maps,
-    dracoLoader,
     glbPromise,
     aoPromise,
     initialLmPromises,
@@ -193,16 +179,27 @@ export function createStandaloneStudyRoom(
     plasterWebpPromise,
     oakWebpPromise,
     curtainWebpPromise,
-  } = loadRoomAssets(hour, isMobile, () => disposed, onProgress);
+  } = loadRoomAssets(requestedPhase, isMobile, () => disposed, onProgress);
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: true,
-    powerPreference: 'high-performance',
+    powerPreference: 'default',
     alpha: false,
   });
-  const baseMaxDpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 2);
-  let activeDpr = baseMaxDpr;
-  renderer.setPixelRatio(activeDpr);
+  const fence = new FrameFence(renderer.getContext());
+  let baseMaxDpr = 1;
+  let activeDpr = 1;
+  let stopped = false;
+  let compileTimeout = 0;
+  let presentingFirst = false;
+  const stopRendering = () => {
+    if (stopped || disposed) return;
+    stopped = true;
+    clearTimeout(compileTimeout);
+    fence.clear();
+    onError?.(new Error('WebGL unavailable'), 'graphics');
+  };
+  canvas.addEventListener('webglcontextlost', stopRendering);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
@@ -225,7 +222,7 @@ export function createStandaloneStudyRoom(
   camera.position.copy(EYE_POS);
   camera.rotation.order = 'YXZ';
 
-  let yaw = OVERVIEW_YAW;
+  let yaw = overviewYaw(camera.aspect);
   let pitch = OVERVIEW_PITCH;
   let targetFov = initFov;
   let currentFocus: FocusTarget = 'overview';
@@ -240,13 +237,7 @@ export function createStandaloneStudyRoom(
   environment.dispose();
   const envTex = envTarget.texture;
   scene.environment = envTex;
-  scene.environmentIntensity = isNightHour(hour) ? 0.02 : 0.12;
-
-  const hemiLight = new THREE.HemisphereLight(
-    activeTheme.hemiSkyColor,
-    activeTheme.hemiGroundColor,
-    0.35,
-  );
+  const hemiLight = new THREE.HemisphereLight();
   scene.add(hemiLight);
 
   const windowSunDirLight = new THREE.DirectionalLight('#fff2d6', 0.65);
@@ -255,33 +246,43 @@ export function createStandaloneStudyRoom(
   windowSunDirLight.castShadow = true;
   const sunShadowRes = isMobile ? 1024 : 2048;
   windowSunDirLight.shadow.mapSize.set(sunShadowRes, sunShadowRes);
-  windowSunDirLight.shadow.camera.left = -3.8;
-  windowSunDirLight.shadow.camera.right = 3.8;
-  windowSunDirLight.shadow.camera.top = 3.8;
-  windowSunDirLight.shadow.camera.bottom = -3.8;
+  windowSunDirLight.shadow.camera.left = -5.45;
+  windowSunDirLight.shadow.camera.right = 5.45;
+  windowSunDirLight.shadow.camera.top = 5.45;
+  windowSunDirLight.shadow.camera.bottom = -5.45;
   windowSunDirLight.shadow.camera.near = 0.5;
-  windowSunDirLight.shadow.camera.far = 12.0;
+  windowSunDirLight.shadow.camera.far = 15.0;
   windowSunDirLight.shadow.bias = -0.0003;
-  windowSunDirLight.shadow.normalBias = 0.025;
-  windowSunDirLight.shadow.radius = 3;
+  windowSunDirLight.shadow.normalBias = 0.005;
+  windowSunDirLight.shadow.radius = 1.6;
   scene.add(windowSunDirLight, windowSunDirLight.target);
 
   const windowSpotLight = new THREE.SpotLight('#fff2d6', 7.5, 13, Math.PI / 3.1, 0.16, 1.25);
   windowSpotLight.position.set(-1.65, 2.35, -3.42);
   windowSpotLight.target.position.set(-1.65, 0.45, -0.2);
+  // The projected window is the strongest floor light. Its rays must also
+  // stop at the desk, seat and wheels, even when the sun map is up to date.
+  windowSpotLight.castShadow = true;
+  const windowShadowRes = isMobile ? 512 : 1024;
+  windowSpotLight.shadow.mapSize.set(windowShadowRes, windowShadowRes);
+  windowSpotLight.shadow.camera.near = 0.25;
+  windowSpotLight.shadow.bias = -0.00025;
+  windowSpotLight.shadow.normalBias = 0.004;
+  windowSpotLight.shadow.radius = 1.8;
   scene.add(windowSpotLight, windowSpotLight.target);
 
   const deskLampLight = new THREE.SpotLight('#ffba66', 0, 3.4, Math.PI / 2.2, 0.72, 1.6);
   deskLampLight.position.set(-2.5, 0.99, -2.78);
   deskLampLight.target.position.set(-2.32, 0.72, -2.76);
-  deskLampLight.castShadow = false;
+  // Keep the shader's shadow count stable as the curtains turn the lamps on.
+  deskLampLight.castShadow = true;
   const deskShadowRes = isMobile ? 512 : 1024;
   deskLampLight.shadow.mapSize.set(deskShadowRes, deskShadowRes);
   deskLampLight.shadow.camera.near = 0.1;
   deskLampLight.shadow.camera.far = 3.4;
   deskLampLight.shadow.bias = -0.0004;
-  deskLampLight.shadow.normalBias = 0.03;
-  deskLampLight.shadow.radius = 4;
+  deskLampLight.shadow.normalBias = 0.009;
+  deskLampLight.shadow.radius = 2.2;
   scene.add(deskLampLight, deskLampLight.target);
 
   const deskLampFillLight = new THREE.PointLight('#ffba66', 0, 2.2, 2.0);
@@ -291,14 +292,14 @@ export function createStandaloneStudyRoom(
   const floorLampLight = new THREE.SpotLight('#ffb45c', 0, 4.6, Math.PI / 2.1, 0.75, 1.6);
   floorLampLight.position.set(1.8, 1.72, 0.08);
   floorLampLight.target.position.set(1.25, 0.45, 0.25);
-  floorLampLight.castShadow = false;
+  floorLampLight.castShadow = !isMobile;
   const floorShadowRes = isMobile ? 256 : 512;
   floorLampLight.shadow.mapSize.set(floorShadowRes, floorShadowRes);
   floorLampLight.shadow.camera.near = 0.2;
   floorLampLight.shadow.camera.far = 4.6;
   floorLampLight.shadow.bias = -0.0005;
-  floorLampLight.shadow.normalBias = 0.03;
-  floorLampLight.shadow.radius = 4;
+  floorLampLight.shadow.normalBias = 0.009;
+  floorLampLight.shadow.radius = 2.2;
   scene.add(floorLampLight, floorLampLight.target);
 
   const daylightTint = new THREE.Color(0xffeed4);
@@ -306,13 +307,13 @@ export function createStandaloneStudyRoom(
   shelfBounceLight.position.set(-2.35, 1.55, -0.9);
   scene.add(shelfBounceLight);
 
-  const sconceEastLight = new THREE.PointLight('#ffb868', 0, 2.8, 2.0);
-  sconceEastLight.position.set(3.05, 2.08, -0.16);
-  scene.add(sconceEastLight);
+  const sconceDormerLight = new THREE.PointLight('#ffb868', 0, 2.8, 2.0);
+  sconceDormerLight.position.set(3.05, 2.08, -0.16);
+  scene.add(sconceDormerLight);
 
-  const sconceSouthLight = new THREE.PointLight('#ffb868', 0, 2.8, 2.0);
-  sconceSouthLight.position.set(0.0, 2.08, 3.05);
-  scene.add(sconceSouthLight);
+  const sconceDoorLight = new THREE.PointLight('#ffb868', 0, 2.8, 2.0);
+  sconceDoorLight.position.set(0.0, 2.08, 3.05);
+  scene.add(sconceDoorLight);
 
   // The indirect pass omits the pool of light around the lantern. No cube shadows.
   const lanternLight = new THREE.PointLight('#ffae52', 0, 2.6, 2.0);
@@ -381,14 +382,9 @@ export function createStandaloneStudyRoom(
   }
   scene.add(shaftGroup);
 
-  const uHour = { value: hour };
-  const uLightmapA: { value: THREE.Texture | null } = { value: null };
-  const uLightmapB: { value: THREE.Texture | null } = { value: null };
-  const uCurtainClosedLm: { value: THREE.Texture | null } = { value: null };
-  const uLightmapMix = { value: 0 };
-  const uCurtainCloseMix = { value: 0 };
-  const uCurtainDim = { value: 1.0 };
-  const lightmaps = maps.loaded;
+  const uDayWeights = { value: new THREE.Vector3() };
+  const uSunDirection = { value: new THREE.Vector3() };
+  const lightmaps = createRoomLightmaps(uDayWeights, maps.loaded);
 
   // Subtle pale translucent gray standing-point dot on the floor
   const floorDotGeo = new THREE.CircleGeometry(0.11, 32);
@@ -423,7 +419,6 @@ export function createStandaloneStudyRoom(
       const created = createFloorTextures(activeTheme);
       created.roughnessMap.dispose();
       fallbackFloorMap = created.map;
-      updatables.push(fallbackFloorMap);
       disposableTextures.push(fallbackFloorMap.texture);
     }
     return fallbackFloorMap.texture;
@@ -431,27 +426,20 @@ export function createStandaloneStudyRoom(
   const getFallbackPlasterTex = (): THREE.CanvasTexture => {
     if (!fallbackPlasterTex) {
       fallbackPlasterTex = createPlasterTexture(activeTheme);
-      updatables.push(fallbackPlasterTex);
       disposableTextures.push(fallbackPlasterTex.texture);
     }
     return fallbackPlasterTex.texture;
   };
 
   const rugTex = createRugTexture(activeTheme);
-  updatables.push(rugTex);
   disposableTextures.push(rugTex.texture);
 
   const mandalaRugTex = createMandalaRugTexture(activeTheme);
-  updatables.push(mandalaRugTex);
   disposableTextures.push(mandalaRugTex.texture);
 
   const starChartTex = createStarChartTexture(activeTheme);
   updatables.push(starChartTex);
   disposableTextures.push(starChartTex.texture);
-
-  const wallClockDialTex = createWallClockDialTexture(activeTheme);
-  updatables.push(wallClockDialTex);
-  disposableTextures.push(wallClockDialTex.texture);
 
   const tvScreen = createTvScreenController(payload, activeTheme);
   disposableTextures.push(tvScreen.texture);
@@ -459,10 +447,6 @@ export function createStandaloneStudyRoom(
   const monitorTex = createMonitorTexture(payload, activeTheme);
   updatables.push(monitorTex);
   disposableTextures.push(monitorTex.texture);
-
-  const calendarTex = createCalendarTexture(payload, activeTheme);
-  updatables.push(calendarTex);
-  disposableTextures.push(calendarTex.texture);
 
   const corkTex = createCorkBoardTexture(payload, activeTheme);
   updatables.push(corkTex);
@@ -500,6 +484,7 @@ export function createStandaloneStudyRoom(
 
   const parts = createModelParts(canvas, camera);
   let curtainClosed = 0;
+  let wantsClosed = false;
   let curtainTarget = 0;
   let curtainVel = 0;
   let curtainSway = 0;
@@ -511,19 +496,6 @@ export function createStandaloneStudyRoom(
   const uCurtainClosed = { value: 0 };
   const uCurtainPhase = { value: 0 };
 
-  const clockInitWallMs = Date.now();
-  const updateWallClockHands = () => {
-    const elapsedHours = (Date.now() - clockInitWallMs) / 3_600_000;
-    const liveHour = normalizeHour(hour + elapsedHours);
-    const totalMinutes = liveHour * 60;
-    const totalSeconds = (totalMinutes * 60) % 60;
-    const mins = totalMinutes % 60;
-    const hrs12 = liveHour % 12;
-    // Looking at +X wall from inside the room: +rotation.x tilts +Y toward +Z (left), so clockwise is negative rotation.x
-    if (parts.hands.second) parts.hands.second.rotation.x = -(totalSeconds / 60) * Math.PI * 2;
-    if (parts.hands.minute) parts.hands.minute.rotation.x = -(mins / 60) * Math.PI * 2;
-    if (parts.hands.hour) parts.hands.hour.rotation.x = -(hrs12 / 12) * Math.PI * 2;
-  };
   const edgeMats = new Map<HotspotId, THREE.LineBasicMaterial>();
   const edgeLinesByHotspot = new Map<HotspotId, THREE.LineSegments[]>();
   const hotspotEdgeAlpha = new Map<HotspotId, number>();
@@ -584,64 +556,64 @@ export function createStandaloneStudyRoom(
 
   let transition: CameraTransition | null = null;
   let onTransitionDone: (() => void) | null = null;
-  let bookAnimActive = false;
   let rafId = 0;
   let lastFrameTime = performance.now();
   let lastTvUpdate = 0;
 
   const scheduleFrame = () => {
-    if (disposed || rafId) return;
+    if (disposed || stopped || document.hidden || rafId) return;
     rafId = requestAnimationFrame(tick);
   };
 
   let lastShadowSunX = Number.NaN;
   let lastShadowSunY = Number.NaN;
   let lastShadowUpdateAt = 0;
-  let shadowPending = true;
+  // The lamp positions and shadow casters are static. Only the sun and window move.
+  for (const light of [deskLampLight, floorLampLight]) {
+    light.shadow.autoUpdate = false;
+    light.shadow.needsUpdate = light.castShadow;
+  }
+  const shadowLights = [windowSunDirLight, windowSpotLight, deskLampLight, floorLampLight]
+    .filter((light) => light.castShadow)
+    .map((light) => ({
+      prevCast: true,
+      nextCast: true,
+      get hasMap() {
+        return Boolean(light.shadow.map);
+      },
+    }));
 
   const updateLightingState = (forceShadow = false) => {
-    const blend = getLightmapBlend(hour);
-    const texA = lightmaps[blend.primary] ?? lightmaps[blend.secondary];
-    if (texA) {
-      uLightmapA.value = texA;
-      uLightmapB.value = lightmaps[blend.secondary] ?? texA;
-      uLightmapMix.value = blend.mix;
-    }
-    const hasCurtainClosedLm = Boolean(lightmaps.noon_closed);
-    if (lightmaps.noon_closed) uCurtainClosedLm.value = lightmaps.noon_closed;
-    const atmo = getAtmosphereState(hour);
-    const curtainWindowPass = 1.0 - curtainClosed * 0.9;
-    uCurtainCloseMix.value = hasCurtainClosedLm ? curtainClosed * atmo.dayFactor : 0;
-    uCurtainDim.value = hasCurtainClosedLm
-      ? 1.0 - curtainClosed * 0.12 * atmo.dayFactor
-      : 1.0 - curtainClosed * 0.42 * atmo.dayFactor;
+    const { day, sunset, night } = cycle.weights;
+    uDayWeights.value.set(day, sunset, night);
+    const atmo = atmosphere(cycle.weights, curtainClosed);
+    const curtainWindowPass = 1 - curtainClosed;
 
     renderer.toneMappingExposure = atmo.exposure;
     scene.environmentIntensity = atmo.envIntensity;
     hemiLight.intensity = atmo.hemiIntensity;
-    hemiLight.color.set(atmo.hemiSkyHex);
-    hemiLight.groundColor.set(atmo.hemiGroundHex);
+    hemiLight.color.copy(atmo.hemiSky);
+    hemiLight.groundColor.copy(atmo.hemiGround);
 
-    windowSunDirLight.color.set(atmo.sunColorHex);
+    const direction = uSunDirection.value.set(atmo.sunDirX, atmo.sunDirY, -1);
+    windowSunDirLight.color.copy(atmo.sunColor);
     windowSunDirLight.intensity = atmo.sunIntensity * curtainWindowPass;
-    windowSunDirLight.position.set(atmo.sunDirX, atmo.sunDirY, -4.4);
-    windowSunDirLight.target.position.set(-1.65 - (atmo.sunDirX + 1.65) * 0.85, 0.55, 0.45);
+    windowSunDirLight.target.position.set(-0.8, 1, 0);
+    windowSunDirLight.position
+      .copy(windowSunDirLight.target.position)
+      .addScaledVector(direction, 7);
     windowSunDirLight.target.updateMatrixWorld();
 
-    shaftUniforms.uColor.value.set(atmo.shaftColorHex);
+    shaftUniforms.uColor.value.copy(atmo.sunColor);
     shaftUniforms.uOpacity.value = atmo.shaftOpacity * curtainWindowPass;
-    shaftGroup.rotation.y = (atmo.sunDirX + 1.65) * 0.24;
+    shaftGroup.rotation.y = -Math.atan(atmo.sunDirX);
 
-    const gobo = getWindowGoboSweep(hour);
-    windowSpotLight.intensity = gobo.intensity * curtainWindowPass;
-    windowSpotLight.color.set(gobo.colorHex);
-    windowSpotLight.target.position.set(gobo.targetX, gobo.targetY, gobo.targetZ);
+    windowSpotLight.intensity = atmo.goboIntensity * curtainWindowPass;
+    windowSpotLight.color.copy(atmo.sunColor);
+    windowSpotLight.target.position.copy(windowSpotLight.position).addScaledVector(direction, -3);
     windowSpotLight.target.updateMatrixWorld();
 
-    const lampPower = getLampIntensity(hour, lampOverride);
-    const baseLampNorm = Math.min(1, lampPower / 2.4);
-    const lampNorm =
-      lampOverride === 'auto' ? Math.max(baseLampNorm, curtainClosed * 0.38) : baseLampNorm;
+    const lampNorm = lampLevel(cycle.weights, curtainClosed, lampOverride);
     deskLampLight.intensity = lampNorm * 6.8;
     deskLampFillLight.intensity = lampNorm * 1.4;
     floorLampLight.intensity = lampNorm * 7.6;
@@ -650,16 +622,9 @@ export function createStandaloneStudyRoom(
     const daylight = atmo.dayFactor * curtainWindowPass;
     shelfBounceLight.color.set('#ffbc6e').lerp(daylightTint, daylight);
     shelfBounceLight.intensity = lampNorm * 1.6 + daylight * 0.82;
-    sconceEastLight.intensity = lampNorm * 1.55;
-    sconceSouthLight.intensity = lampNorm * 1.55;
+    sconceDormerLight.intensity = lampNorm * 1.55;
+    sconceDoorLight.intensity = lampNorm * 1.55;
     lanternLight.intensity = lampNorm * 1.45;
-
-    const prevDeskCast = deskLampLight.castShadow;
-    const prevFloorCast = floorLampLight.castShadow;
-    const prevSunCast = windowSunDirLight.castShadow;
-    deskLampLight.castShadow = deskLampLight.intensity > 0.05;
-    floorLampLight.castShadow = !isMobile && floorLampLight.intensity > 0.05;
-    windowSunDirLight.castShadow = windowSunDirLight.intensity > 0.05;
 
     deskHaloMat.opacity = lampNorm * 0.72;
     floorHaloMat.opacity = lampNorm * 0.65;
@@ -677,45 +642,28 @@ export function createStandaloneStudyRoom(
 
     for (const bm of bakedMats) {
       bm.lightMapIntensity = atmo.lightMapIntensity * 1.18;
-      bm.aoMapIntensity = 0.72;
+      bm.aoMapIntensity = bm.name === 'Mat_Floor' ? 1.35 : 0.85;
     }
 
     // Only re-render shadow maps when sun angle shifts meaningfully or forced (never 60Hz during curtain swing)
     const sunMoved =
       Number.isNaN(lastShadowSunX) ||
-      Math.abs(atmo.sunDirX - lastShadowSunX) > 0.045 ||
-      Math.abs(atmo.sunDirY - lastShadowSunY) > 0.045;
+      Math.abs(atmo.sunDirX - lastShadowSunX) > 0.012 ||
+      Math.abs(atmo.sunDirY - lastShadowSunY) > 0.012;
     const nowMs = performance.now();
+    // The final animation frame forces a refresh even after throttled frames.
     const shadowDecision = evaluateShadowRefresh({
       forceShadow,
       sunMoved,
       elapsedMs: nowMs - lastShadowUpdateAt,
-      lights: [
-        {
-          prevCast: prevDeskCast,
-          nextCast: deskLampLight.castShadow,
-          hasMap: Boolean(deskLampLight.shadow.map),
-        },
-        {
-          prevCast: prevFloorCast,
-          nextCast: floorLampLight.castShadow,
-          hasMap: Boolean(floorLampLight.shadow.map),
-        },
-        {
-          prevCast: prevSunCast,
-          nextCast: windowSunDirLight.castShadow,
-          hasMap: Boolean(windowSunDirLight.shadow.map),
-        },
-      ],
+      throttleMs: isMobile ? 66 : 33,
+      lights: shadowLights,
     });
     if (shadowDecision.refreshNow) {
       lastShadowSunX = atmo.sunDirX;
       lastShadowSunY = atmo.sunDirY;
       lastShadowUpdateAt = nowMs;
-      shadowPending = false;
       renderer.shadowMap.needsUpdate = true;
-    } else if (shadowDecision.pending) {
-      shadowPending = true;
     }
   };
 
@@ -725,8 +673,8 @@ export function createStandaloneStudyRoom(
     deskLampFillLight.color.set(theme.lampColor);
     floorLampLight.color.set(theme.lampColor);
     shelfBounceLight.color.set(theme.lampColor);
-    sconceEastLight.color.set(theme.lampColor);
-    sconceSouthLight.color.set(theme.lampColor);
+    sconceDormerLight.color.set(theme.lampColor);
+    sconceDoorLight.color.set(theme.lampColor);
     lanternLight.color.set(theme.lampColor);
 
     const setColor = (name: string, hex: string) => {
@@ -759,62 +707,34 @@ export function createStandaloneStudyRoom(
     updateLightingState();
   };
 
+  let lightIntent = 0;
+  async function prepareLighting() {
+    const intent = ++lightIntent;
+    const keys = visibleMaps(requestedPhase, wantsClosed);
+    const missing = keys.filter((key) => !maps.loaded[key]);
+    if (missing.length) await Promise.all(missing.map(maps.request));
+    if (disposed || stopped || intent !== lightIntent) return;
+    lightmaps.bind();
+    // Reopening after a phase change may need an open-window map for the first time.
+    curtainTarget = wantsClosed ? 1 : 0;
+    cycle.retarget(requestedPhase);
+    scheduleFrame();
+  }
+
   const syncTheme = () => {
     const next = readDomTheme();
-    const mode = isNightHour(hour) ? 'dark' : 'light';
-    const cfg = getRoomTheme(next.palette, mode);
-    activeTheme = cfg;
-    for (const u of updatables) u.update(cfg);
-    tvScreen.tick(0, cfg, true);
-    applyThemeToMaterials(cfg);
+    if (next.palette === activeTheme.palette) return;
+    activeTheme = getRoomTheme(next.palette);
+    for (const u of updatables) u.update(activeTheme);
+    tvScreen.tick(0, activeTheme, true);
+    applyThemeToMaterials(activeTheme);
     scheduleFrame();
   };
-
   const domObserver = new MutationObserver(syncTheme);
   domObserver.observe(document.documentElement, {
     attributes: true,
-    attributeFilter: ['data-palette', 'data-theme'],
+    attributeFilter: ['data-palette'],
   });
-
-  // A late response may populate the cache but must never rewind the clock.
-  let requestedHour = hour;
-  function prepareLighting(next: number) {
-    requestedHour = next;
-    const keys = visibleMaps(next, curtainTarget > 0 && getAtmosphereState(next).dayFactor > 0);
-    const missing = keys.filter((key) => !lightmaps[key]);
-    if (!missing.length) {
-      applyHour(next);
-      return;
-    }
-    void Promise.all(missing.map(maps.request)).then(() => {
-      if (disposed || requestedHour !== next) return;
-      if (keys.every((key) => lightmaps[key] || key === 'noon_closed')) applyHour(next);
-    });
-  }
-
-  function warmDial() {
-    if (!canPrefetch() || disposed) return;
-    // Only the two neighbouring stops, never the closed-curtain pass.
-    for (const offset of [-0.5, 0.5]) {
-      for (const key of visibleMaps(requestedHour + offset, false)) void maps.request(key);
-    }
-  }
-  window.addEventListener('nn:time-dial-open', warmDial);
-
-  function applyHour(next: number) {
-    const prevNight = isNightHour(hour);
-    const nextNight = isNightHour(next);
-    hour = next;
-    uHour.value = next;
-    if (prevNight !== nextNight) {
-      activeTheme = getRoomTheme(readDomTheme().palette, nextNight ? 'dark' : 'light');
-      for (const u of updatables) u.update(activeTheme);
-      applyThemeToMaterials(activeTheme);
-    }
-    updateWallClockHands();
-    updateLightingState();
-    scheduleFrame();
-  }
 
   const loadAssets = async () => {
     try {
@@ -829,7 +749,7 @@ export function createStandaloneStudyRoom(
           curtainWebpPromise,
         ]);
 
-      if (disposed) {
+      if (disposed || stopped) {
         [aoTex, ...initialLms, goboTex, plasterWebp, oakWebp, curtainWebp].forEach((t) => {
           t?.dispose();
         });
@@ -870,19 +790,17 @@ export function createStandaloneStudyRoom(
         fallbackLm.needsUpdate = true;
         disposableTextures.push(fallbackLm);
       }
-      uLightmapA.value = fallbackLm;
-      uLightmapB.value = fallbackLm;
-      uCurtainClosedLm.value = fallbackLm;
-
+      lightmaps.bind(fallbackLm);
+      const sky = { uDayWeights, uSunDirection, uScopePan };
       const windowSkyMat = new THREE.ShaderMaterial({
         vertexShader: windowSkyVert,
-        fragmentShader: windowSkyFrag,
-        uniforms: { uHour },
+        fragmentShader: skylightFrag,
+        uniforms: { ...sky, uScopeActive: { value: 0 } },
       });
       const skylightMat = new THREE.ShaderMaterial({
         vertexShader: windowSkyVert,
         fragmentShader: skylightFrag,
-        uniforms: { uHour, uScopePan, uScopeActive },
+        uniforms: { ...sky, uScopeActive },
       });
       extraMats.push(windowSkyMat, skylightMat);
 
@@ -962,7 +880,7 @@ export function createStandaloneStudyRoom(
             const wallTex = plasterWebp ?? getFallbackPlasterTex();
             mat.map = wallTex;
             mat.bumpMap = wallTex;
-            mat.bumpScale = plasterWebp ? 0.002 : 0.003;
+            mat.bumpScale = 0.00075;
             mat.roughness = 0.86;
           } else if (name === 'Mat_Curtain') {
             if (curtainWebp) {
@@ -982,10 +900,6 @@ export function createStandaloneStudyRoom(
               };
               mat.customProgramCacheKey = () => 'study-curtain-cloth-v1';
             }
-          } else if (name === 'Mat_WallClockDial') {
-            mat.color.set('#ffffff');
-            mat.map = wallClockDialTex.texture;
-            mat.roughness = 0.78;
           } else if (name === 'Mat_Rug') {
             mat.color.set('#ffffff');
             mat.map = rugTex.texture;
@@ -1002,9 +916,6 @@ export function createStandaloneStudyRoom(
             mat.color.set('#ffffff');
             mat.map = starChartTex.texture;
             mat.roughness = 0.72;
-          } else if (name === 'Mat_FaceCalendar') {
-            mat.color.set('#ffffff');
-            mat.map = calendarTex.texture;
           } else if (name === 'Mat_FaceCork') {
             mat.color.set('#ffffff');
             mat.map = corkTex.texture;
@@ -1027,20 +938,7 @@ export function createStandaloneStudyRoom(
               mat.aoMap = aoTex;
               mat.aoMapIntensity = 0.88;
             }
-            if (fallbackLm) {
-              mat.lightMap = fallbackLm;
-              mat.lightMapIntensity = 1.15;
-              mat.onBeforeCompile = (shader) => {
-                shader.uniforms.uLightmapA = uLightmapA;
-                shader.uniforms.uLightmapB = uLightmapB;
-                shader.uniforms.uCurtainClosedLm = uCurtainClosedLm;
-                shader.uniforms.uLightmapMix = uLightmapMix;
-                shader.uniforms.uCurtainCloseMix = uCurtainCloseMix;
-                shader.uniforms.uCurtainDim = uCurtainDim;
-                shader.fragmentShader = applyLightmap(shader.fragmentShader);
-              };
-              mat.customProgramCacheKey = () => 'study-dual-lightmap-v4';
-            }
+            lightmaps.attach(mat, fallbackLm);
             bakedMats.add(mat);
           }
 
@@ -1053,29 +951,32 @@ export function createStandaloneStudyRoom(
       });
 
       applyThemeToMaterials(activeTheme);
-      updateWallClockHands();
       updateLightingState(true);
       scene.add(glbRoot);
 
       onProgress?.(0.86, '编译三维着色器管线');
 
-      // Guard compileAsync with a 3s timeout so quirky mobile WebGL drivers never stall entry
-      await Promise.race([
-        Promise.all([
-          renderer.compileAsync(glbRoot, camera, scene),
-          renderer.compileAsync(books.group, camera, scene),
-        ]).catch(() => {}),
-        new Promise<void>((resolve) => window.setTimeout(resolve, 3000)),
-      ]);
+      // A timeout must not trigger another draw while compilation is still pending.
+      compileTimeout = window.setTimeout(stopRendering, 6000);
+      try {
+        await renderer.compileAsync(glbRoot, camera, scene);
+        if (stopped || disposed) return;
+        await renderer.compileAsync(books.group, camera, scene);
+      } catch {
+        stopRendering();
+        return;
+      } finally {
+        clearTimeout(compileTimeout);
+      }
 
-      if (!disposed) {
+      if (!disposed && !stopped) {
         onProgress?.(0.95, '准备首帧画面');
         glbReady = true;
         shaftGroup.visible = true;
         scheduleFrame();
       }
     } catch (err) {
-      if (!disposed) onError?.(err);
+      if (!disposed && !stopped) onError?.(err, 'assets');
     }
   };
 
@@ -1088,11 +989,11 @@ export function createStandaloneStudyRoom(
   let hoveredBookId: string | null = null;
 
   const clearHover = () => {
+    onHover?.(null, 0, 0);
     if (!hoveredBookId && !hoveredFurniture) return;
     hoveredBookId = null;
     hoveredFurniture = null;
     books.setHovered(null);
-    onHover?.(null, 0, 0);
     scheduleFrame();
   };
 
@@ -1184,7 +1085,7 @@ export function createStandaloneStudyRoom(
       if (inScope || enteringScope) return;
       glideToPose(
         EYE_POS,
-        OVERVIEW_YAW,
+        overviewYaw(camera.aspect),
         OVERVIEW_PITCH,
         getOverviewFov(),
         reducedMotion ? 100 : 700,
@@ -1204,6 +1105,7 @@ export function createStandaloneStudyRoom(
 
   let autoFrameShelf = false;
   const focusTarget = (target: FocusTarget) => {
+    clearHover();
     if (books.getActiveBook()) {
       books.closeBook(reducedMotion);
       onBookClosed?.();
@@ -1218,7 +1120,7 @@ export function createStandaloneStudyRoom(
     if (target === 'overview') {
       currentFocus = 'overview';
       onFocusChange?.('overview', null);
-      glideToPose(EYE_POS, OVERVIEW_YAW, OVERVIEW_PITCH, getOverviewFov());
+      glideToPose(EYE_POS, overviewYaw(camera.aspect), OVERVIEW_PITCH, getOverviewFov());
       return;
     }
     if (target === 'scope-door') {
@@ -1342,12 +1244,15 @@ export function createStandaloneStudyRoom(
     }
     const hit = parts.pickAt(books, e.clientX, e.clientY);
     if (hit.isCurtain) {
+      if (canPrefetch()) {
+        for (const key of visibleMaps(requestedPhase, !wantsClosed)) void maps.request(key);
+      }
       hoveredBookId = null;
       hoveredFurniture = null;
       books.setHovered(null);
       canvas.style.cursor = 'pointer';
       onHover?.(
-        { kind: 'furniture', label: curtainTarget > 0.5 ? '拉开窗帘' : '拉合窗帘' },
+        { kind: 'furniture', label: wantsClosed ? '拉开窗帘' : '拉合窗帘' },
         e.clientX,
         e.clientY,
       );
@@ -1412,8 +1317,10 @@ export function createStandaloneStudyRoom(
     }
     const wasDragging = pointerDown;
     pointerDown = false;
+    if (activeDpr < baseMaxDpr || pendingDpr !== null) scheduleFrame();
     const wasPinch = pinchConsumed;
     pinchConsumed = false;
+    if (e.type === 'pointercancel') return;
     const tapSlop = e.pointerType === 'touch' ? 12 : 6;
     if (!wasDragging || wasPinch || movedPx >= tapSlop || modalOpen || inScope || enteringScope)
       return;
@@ -1421,8 +1328,9 @@ export function createStandaloneStudyRoom(
     const hit = parts.pickAt(books, e.clientX, e.clientY);
     if (hit.isCurtain) {
       clearHover();
-      curtainTarget = curtainTarget > 0.5 ? 0 : 1;
-      prepareLighting(requestedHour);
+      wantsClosed = !wantsClosed;
+      if (wantsClosed) curtainTarget = 1;
+      void prepareLighting();
       scheduleFrame();
       return;
     }
@@ -1432,9 +1340,7 @@ export function createStandaloneStudyRoom(
       clearHover();
       onBookOpening?.(book);
       glideToPreset(DESK_BOOK_PRESET, reducedMotion ? 140 : 920);
-      bookAnimActive = true;
       books.openBook(hit.bookId, reducedMotion, (arrived) => {
-        bookAnimActive = false;
         modalOpen = true;
         onBookOpened?.(arrived);
       });
@@ -1444,10 +1350,6 @@ export function createStandaloneStudyRoom(
 
     if (hit.furnitureId) {
       clearHover();
-      if (hit.furnitureId === 'clock-time') {
-        onOpenTimeDial?.();
-        return;
-      }
       if (hit.furnitureId === 'lamp-toggle') {
         lampOverride = lampOverride === 'on' ? 'off' : lampOverride === 'off' ? 'auto' : 'on';
         updateLightingState();
@@ -1496,10 +1398,14 @@ export function createStandaloneStudyRoom(
     const w = Math.max(1, container.clientWidth);
     const h = Math.max(1, container.clientHeight);
     const narrow = window.matchMedia('(pointer: coarse)').matches || w < 768;
-    const cap = Math.min(window.devicePixelRatio || 1, narrow ? 1.25 : 2);
-    activeDpr = Math.min(activeDpr, cap);
-    renderer.setPixelRatio(activeDpr);
-    renderer.setSize(w, h, false);
+    baseMaxDpr = cappedDpr(
+      w,
+      h,
+      Math.min(window.devicePixelRatio || 1, narrow ? 1.25 : 1.6),
+      narrow ? 620000 : 2073600,
+    );
+    pendingDpr = baseMaxDpr;
+    quality.reset();
     const oldAspect = camera.aspect;
     camera.aspect = w / h;
     const bounds = books.shelfFrames.get(currentFocus);
@@ -1522,6 +1428,10 @@ export function createStandaloneStudyRoom(
       !enteringScope &&
       activePointers.size < 2
     ) {
+      if (Math.abs(yaw - overviewYaw(oldAspect)) < 0.0001) {
+        yaw = overviewYaw(camera.aspect);
+        applyCameraPose();
+      }
       const ovFov = getOverviewFov();
       camera.fov = ovFov;
       targetFov = ovFov;
@@ -1537,21 +1447,20 @@ export function createStandaloneStudyRoom(
 
   function tick(now: number) {
     rafId = 0;
-    if (disposed) return;
+    if (disposed || stopped || !glbReady || document.hidden) return;
+    const status = fence.poll(performance.now());
+    if (status === 'failed') return stopRendering();
+    if (status === 'pending') return scheduleFrame();
+    if (presentingFirst) {
+      presentingFirst = false;
+      firstFrameSent = true;
+      onFirstFrame?.();
+    }
 
     const frameElapsed = now - lastFrameTime;
     const dt = Math.min(frameElapsed / 1000, 0.05);
     lastFrameTime = now;
     let needsMore = false;
-
-    if (shadowPending && now - lastShadowUpdateAt >= 90) {
-      const atmo = getAtmosphereState(hour);
-      lastShadowSunX = atmo.sunDirX;
-      lastShadowSunY = atmo.sunDirY;
-      lastShadowUpdateAt = now;
-      shadowPending = false;
-      renderer.shadowMap.needsUpdate = true;
-    }
 
     if (transition) {
       const p = Math.min(1, (now - transition.startTime) / Math.max(transition.duration, 1));
@@ -1639,9 +1548,15 @@ export function createStandaloneStudyRoom(
       uCurtainScaleX.value = sx;
       uCurtainClosed.value = curtainClosed;
       uCurtainPhase.value = curtainPhase;
-      updateLightingState();
+    }
+
+    const lightingChanged = cycle.advance(dt, reducedMotion);
+    if (lightingChanged || curtainMoving) {
+      updateLightingState(lightingChanged && !cycle.moving);
       needsMore = true;
     }
+
+    if (lightmaps.updateCurtain(curtainClosed, dt, reducedMotion)) needsMore = true;
 
     for (const [id, mat] of edgeMats) {
       const goal = !modalOpen && id === hoveredFurniture ? 0.88 : 0;
@@ -1657,28 +1572,29 @@ export function createStandaloneStudyRoom(
       if (Math.abs(goal - next) > 0.015) needsMore = true;
     }
 
-    books.tick(dt, now);
-    if (bookAnimActive || hoveredBookId !== null) {
-      needsMore = true;
-    }
+    if (books.tick(dt, now)) needsMore = true;
 
-    if (now - lastTvUpdate > (isMobile ? 420 : 240)) {
+    if (!pointerDown && !transition && now - lastTvUpdate > (isMobile ? 1000 : 450)) {
       lastTvUpdate = now;
-      tvScreen.tick(now / 1000, activeTheme, reducedMotion);
+      tvScreen.tick(now / 1000, activeTheme, reducedMotion, isMobile);
     }
 
     if (pendingDpr !== null) {
       activeDpr = pendingDpr;
       pendingDpr = null;
-      renderer.setPixelRatio(activeDpr);
-      renderer.setSize(container.clientWidth, container.clientHeight, false);
+      renderer.setDrawingBufferSize(
+        Math.max(1, container.clientWidth),
+        Math.max(1, container.clientHeight),
+        activeDpr,
+      );
     }
 
     updateCulling?.(camera);
     renderer.render(scene, camera);
+    if (!fence.submit(performance.now())) return stopRendering();
 
-    if (isMobile) {
-      const moving = Boolean(pointerDown || transition || curtainMoving);
+    if (pointerDown || needsMore || activeDpr < baseMaxDpr) {
+      const moving = Boolean(pointerDown || transition || curtainMoving || cycle.moving);
       pendingDpr = quality.sample('room', frameElapsed, activeDpr, 0.85, baseMaxDpr, moving);
       // Idle frames are sparse; restore once the motion settles, without starting a render loop.
       if (!needsMore && !moving && activeDpr < baseMaxDpr) pendingDpr = baseMaxDpr;
@@ -1686,8 +1602,8 @@ export function createStandaloneStudyRoom(
     }
 
     if (!firstFrameSent && glbReady) {
-      firstFrameSent = true;
-      onFirstFrame?.();
+      presentingFirst = true;
+      scheduleFrame();
     }
 
     if (needsMore && !modalOpen && !document.hidden) {
@@ -1695,31 +1611,24 @@ export function createStandaloneStudyRoom(
     }
   }
 
-  const wallClockTimer = window.setInterval(() => {
-    if (disposed || document.hidden || modalOpen) return;
-    updateWallClockHands();
-    scheduleFrame();
-  }, 1000);
-
+  document.addEventListener('visibilitychange', scheduleFrame);
   handleResize();
   void loadAssets();
 
   return {
+    setPhase(phase) {
+      if (phase === requestedPhase) return;
+      requestedPhase = phase;
+      void prepareLighting();
+    },
     focus(target) {
       modalOpen = false;
       focusTarget(target);
     },
     closeBook() {
       modalOpen = false;
-      if (books.getActiveBook()) {
-        bookAnimActive = true;
-        books.closeBook(reducedMotion, () => {
-          bookAnimActive = false;
-        });
-        focusTarget('overview');
-      } else {
-        scheduleFrame();
-      }
+      if (books.getActiveBook()) focusTarget('overview');
+      else scheduleFrame();
     },
     exitScope() {
       exitScope();
@@ -1727,13 +1636,12 @@ export function createStandaloneStudyRoom(
     diveIntoScope(onDone) {
       diveIntoScope(onDone);
     },
-    setHour(nextRaw) {
-      prepareLighting(normalizeHour(nextRaw));
-    },
     dispose() {
       disposed = true;
-      window.removeEventListener('nn:time-dial-open', warmDial);
-      window.clearInterval(wallClockTimer);
+      clearTimeout(compileTimeout);
+      fence.clear();
+      canvas.removeEventListener('webglcontextlost', stopRendering);
+      document.removeEventListener('visibilitychange', scheduleFrame);
       if (rafId) cancelAnimationFrame(rafId);
       domObserver.disconnect();
       resizeObserver.disconnect();
@@ -1758,8 +1666,8 @@ export function createStandaloneStudyRoom(
           }
         });
       }
-      dracoLoader.dispose();
       windowSunDirLight.shadow.dispose();
+      windowSpotLight.shadow.dispose();
       deskLampLight.shadow.dispose();
       floorLampLight.shadow.dispose();
       envTarget.dispose();

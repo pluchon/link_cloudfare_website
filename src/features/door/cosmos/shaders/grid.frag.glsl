@@ -3,6 +3,10 @@ uniform float uOpacity;
 uniform float uTime;
 varying vec3 vWorld;
 
+float pulseProfile(float x) {
+  return exp(-x*x);
+}
+
 const float PI = 3.14159265;
 const float TWO_PI = 6.2831853;
 const float R0 = 20.0;
@@ -59,7 +63,7 @@ void main() {
   float gR = gradDir(dirR, wx, wz);
   float gT = gradDir(dirT, wx, wz);
 
-  float ang = atan(vWorld.z, vWorld.x);
+  float ang = dot(vWorld.xz,vWorld.xz) > 1e-14 ? atan(vWorld.z, vWorld.x) : 0.0;
 
   // 1. 柔和极盘底辉：向主环外优雅羽化，绝不形成多余外圈
   float discMask = (1.0 - smoothstep(182.0, 224.0, r)) * smoothstep(2.0, 16.0, r);
@@ -186,12 +190,12 @@ void main() {
 
     if (rings > 0.001) {
       ringEcho =
-        (c0 * exp(-pow((20.0 - pulseR) / 8.0, 2.0)) +
-          c1 * exp(-pow((32.36 - pulseR) / 9.0, 2.0)) +
-          c2 * dash2 * exp(-pow((52.36 - pulseR) / 10.0, 2.0)) +
-          c3 * exp(-pow((84.72 - pulseR) / 11.0, 2.0)) +
-          c4 * dash4 * exp(-pow((137.08 - pulseR) / 12.0, 2.0)) +
-          c5 * exp(-pow((ROUT - pulseR) / 14.0, 2.0))) *
+        (c0 * pulseProfile((20.0 - pulseR) / 8.0) +
+          c1 * pulseProfile((32.36 - pulseR) / 9.0) +
+          c2 * dash2 * pulseProfile((52.36 - pulseR) / 10.0) +
+          c3 * pulseProfile((84.72 - pulseR) / 11.0) +
+          c4 * dash4 * pulseProfile((137.08 - pulseR) / 12.0) +
+          c5 * pulseProfile((ROUT - pulseR) / 14.0)) *
         pulseFade;
     }
 
@@ -214,7 +218,7 @@ void main() {
       float unwrapTheta = targetTheta - dA1;
       spiralPulse =
         spiralMain *
-        exp(-pow((unwrapTheta - pulseTheta) / 0.46, 2.0)) *
+        pulseProfile((unwrapTheta - pulseTheta) / 0.46) *
         pulseFade;
 
       #ifndef LITE
@@ -277,7 +281,7 @@ void main() {
         );
         goldNodeCore = 1.0 - smoothstep(0.85, 2.0, dnPx);
         goldNodeHalo = exp(-dnPx * dnPx * 0.08) * 0.32;
-        goldBoost = 0.66 + 0.72 * sweepSector + 0.65 * exp(-pow((r - pulseR) / 14.0, 2.0)) * pulseFade;
+        goldBoost = 0.66 + 0.72 * sweepSector + 0.65 * pulseProfile((r - pulseR) / 14.0) * pulseFade;
       }
     }
   }

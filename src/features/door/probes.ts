@@ -14,11 +14,5 @@ export const PROBE_BEACONS = probeKeys.map((key) =>
   Number.parseInt(definitions[key].tint.slice(1), 16),
 );
 export const probeMeta = Object.fromEntries(
-  probeKeys.map((key) => {
-    const {
-      tint,
-      trajectory: { a, e },
-    } = definitions[key];
-    return [key, { tint, orbit: `${a} Rs · e ${e.toFixed(2)}` }];
-  }),
+  probeKeys.map((key) => [key, { tint: definitions[key].tint }]),
 );

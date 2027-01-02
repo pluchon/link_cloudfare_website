@@ -14,6 +14,11 @@ export const DEFAULT_FOV = 58;
 export const OVERVIEW_YAW = 0.0;
 export const OVERVIEW_PITCH = -0.05;
 
+// Keep the desk and west window in portrait without rotating a manually aimed view.
+export function overviewYaw(aspect: number) {
+  return OVERVIEW_YAW + 0.24 * THREE.MathUtils.smoothstep(0.9 - aspect, 0, 0.46);
+}
+
 export interface CameraPreset {
   pos: [number, number, number];
   target: [number, number, number];
@@ -161,10 +166,6 @@ export const HOTSPOT_PRESETS: Record<
     label: '望远镜 · 观测天窗',
     href: '/door/',
     preset: SCOPE_EYEPIECE_PRESET,
-  },
-  'clock-time': {
-    label: '调整昼夜时间',
-    preset: { pos: [-1.18, 1.12, -2.18], target: [-1.32, 0.88, -3.12], fov: 36 },
   },
   'lamp-toggle': {
     label: '书桌台灯',

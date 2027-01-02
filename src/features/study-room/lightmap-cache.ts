@@ -1,14 +1,11 @@
-import { getLightmapBlend, type LightmapKey } from './lighting';
+import type { RoomPhase } from './day-cycle';
 
-export type MapKey = LightmapKey | 'noon_closed';
+export type MapKey = 'noon' | 'sunset' | 'night' | 'noon_closed';
 
-export function visibleMaps(hour: number, closed: boolean) {
-  const { primary, secondary, mix } = getLightmapBlend(hour);
-  const keys: MapKey[] = [];
-  if (mix < 1) keys.push(primary);
-  if (mix > 0) keys.push(secondary);
-  if (closed) keys.push('noon_closed');
-  return keys;
+export function visibleMaps(phase: RoomPhase, closed: boolean): MapKey[] {
+  if (phase === 'night') return ['night'];
+  if (closed) return ['noon_closed'];
+  return [phase === 'day' ? 'noon' : 'sunset'];
 }
 
 /** Only completed textures persist. A miss or failure can be requested again. */

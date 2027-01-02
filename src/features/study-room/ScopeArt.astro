@@ -1,0 +1,74 @@
+---
+/** Planets share their orbit's local coordinates. The aperture masks the far arcs. */
+const orbits = [
+  { rx: 454, ry: 390, tilt: 28, angle: 148, radius: 9 },
+  { rx: 575, ry: 404, tilt: -16, angle: 14, radius: 17 },
+  { rx: 745, ry: 465, tilt: -16, angle: 204, radius: 44 },
+  { rx: 926, ry: 528, tilt: -16, angle: 62, radius: 25 },
+];
+---
+<div class="scope-chart" aria-hidden="true">
+  <svg viewBox="-1000 -500 2000 1000" fill="none" stroke="currentColor" stroke-width="1.1">
+    <g stroke="#7596b2" opacity=".52">
+      <circle r="366" stroke-dasharray="2 7" />
+      <circle r="384" />
+      <circle r="392" stroke-width=".65" />
+      <circle r="831" stroke-dasharray="1 6"/>
+      <path d="M-1050 0H1050 M0 -500V500" stroke-dasharray="28 5 2 5"/>
+      {[0, 30, 60, 90, 120, 150].map(angle => (
+        <ellipse rx="1000" ry="370" transform={`rotate(${angle})`} opacity=".36" />
+      ))}
+    </g>
+    {orbits.map(({rx, ry, tilt, angle, radius}, i) => {
+      const phase = angle * Math.PI / 180;
+      return (
+        <g transform={`rotate(${tilt})`}>
+          <ellipse class="track" rx={rx} ry={ry} pathLength="1" opacity=".74"/>
+          <g transform={`translate(${rx * Math.cos(phase)} ${ry * Math.sin(phase)}) scale(${radius / 40})`} stroke-width={46 / radius}>
+            <circle r="40" fill="#08101b"/>
+            <path d="M0 -40C-42 -35 -42 35 0 40M-32 -24Q-4 -13 32 -24M-32 24Q-4 35 32 24" opacity=".7" />
+            {i === 2 && (
+              <g transform="rotate(-18)">
+                <path d="M-38 -12A80 14 0 1 0 38 -12M-39 -8A66 10 0 1 0 39 -8" />
+              </g>
+            )}
+          </g>
+        </g>
+      );
+    })}
+    <g opacity=".85">
+      {Array.from({length: 24}, (_, i) => (
+        <path transform={`rotate(${i * 15})`} d={i%3 ? 'M0 375V392' : 'M0 351V412M-5 392L0 402L5 392L0 382Z'} />
+      ))}
+      <circle r="348" />
+      <circle r="352" stroke-dasharray="1 4"/>
+    </g>
+  </svg>
+</div>
+<style>
+  .scope-chart {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    color: #c7a973;
+    mask-image: radial-gradient(circle, transparent var(--lens-radius), #000 calc(var(--lens-radius) + 0.5vmin));
+  }
+  svg {
+    position: absolute;
+    width: calc(var(--lens-radius) * 6);
+    max-width: none;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+  }
+  @media (orientation: portrait) {
+    svg { transform: translate(-50%, -50%) rotate(90deg); }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :global(.scope-hud.is-open) .track {
+      stroke-dasharray: 1;
+      animation: trace 640ms ease-out;
+    }
+    @keyframes trace { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  }
+</style>

@@ -34,7 +34,9 @@ export class RenderScale {
     const delta = avg > (moving ? 32 : 24) ? -0.12 : this.stable >= 2 ? 0.08 : 0;
     if (!delta) return null;
     this.stable = 0;
-    const next = Math.min(max, Math.max(min, current + delta));
+    // A high-resolution viewport can push the pixel cap below the usual DPR floor.
+    const floor = Math.min(min, max * 0.8);
+    const next = Math.min(max, Math.max(floor, current + delta));
     return Math.abs(current - next) > 0.001 ? next : null;
   }
 }

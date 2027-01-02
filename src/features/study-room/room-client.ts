@@ -1,11 +1,11 @@
 import { navigate } from 'astro:transitions/client';
 import { prefetchTargetAssets } from '@shared/transition/prefetch';
 import { escapeHtml } from '@shared/utils/html';
-import { STORAGE_KEYS, writeLocal } from '@shared/utils/storage';
-import { supportsWebGL2 } from '@shared/utils/webgl';
-import { isNightHour } from './lighting';
+import { readLocal, STORAGE_KEYS, writeLocal } from '@shared/utils/storage';
+import { nextPhase, roomPhase, themeForPhase } from './day-cycle';
 import { createStandaloneStudyRoom } from './scene';
 import { createStudyLoader } from './study-loader';
+import { readDomTheme } from './themes';
 import type { FocusTarget, HoverPayload, RoomBook, RoomPayload } from './types';
 
 export function initStudyRoomPage(): () => void {
@@ -37,7 +37,7 @@ export function initStudyRoomPage(): () => void {
     }, delay);
     scopeTimers.add(timer);
   }
-  if (!supportsWebGL2()) {
+  if (!canvas.getContext('webgl2', { antialias: true, alpha: false })) {
     hideLoaderImmediate();
     if (fallback) fallback.hidden = false;
     return () => {};
@@ -67,7 +67,7 @@ export function initStudyRoomPage(): () => void {
   const bookHref = root.querySelector<HTMLAnchorElement>('[data-book-href]');
 
   const focusBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-room-focus]')];
-  const clockBtn = root.querySelector<HTMLButtonElement>('[data-room-clock]');
+  const modeBtn = root.querySelector<HTMLButtonElement>('[data-room-mode]');
   const palToggle = root.querySelector<HTMLButtonElement>('[data-room-palette-toggle]');
   const palMenu = root.querySelector<HTMLElement>('[data-room-palette-menu]');
   const palItems = [...root.querySelectorAll<HTMLButtonElement>('[data-room-palette-set]')];
@@ -136,27 +136,30 @@ export function initStudyRoomPage(): () => void {
     if (bookHref) bookHref.href = book.href;
   };
 
+  let bookFrame = 0;
+  let scopeFrame = 0;
   const openBookModalUI = () => {
     if (!bookModal || !bookSpread) return;
     hideTip();
     bookModal.hidden = false;
     bookSpread.dataset.state = 'closed';
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
+    cancelAnimationFrame(bookFrame);
+    bookFrame = requestAnimationFrame(() => {
+      bookFrame = requestAnimationFrame(() => {
         if (!bookModal.hidden) bookSpread.dataset.state = 'open';
       });
     });
   };
 
   const closeBookModalUI = () => {
+    cancelAnimationFrame(bookFrame);
     if (!bookModal || !bookSpread || bookModal.hidden) return;
     bookSpread.dataset.state = 'closed';
     bookModal.hidden = true;
   };
 
-  const now = new Date();
-  const initialHour = now.getHours() + now.getMinutes() / 60;
-  let currentHour = initialHour;
+  let phase = roomPhase(readDomTheme().mode, readLocal(STORAGE_KEYS.sunset));
+  const isNight = () => phase === 'night';
   let divingToPortal = false;
   let cancelWarmup: (() => void) | undefined;
   let idleWarmup: number | undefined;
@@ -170,24 +173,33 @@ export function initStudyRoomPage(): () => void {
   };
 
   const syncScopeGate = () => {
-    const night = isNightHour(currentHour);
+    const night = isNight();
     if (scopePortalBtn) {
       scopePortalBtn.disabled = !night || divingToPortal;
-      scopePortalBtn.textContent = night ? '前往斯隆长城 →' : '等到晚上，即可前往斯隆长城';
+      scopePortalBtn.textContent = night ? '前往斯隆长城 →' : '切换至夜晚后可前往星图';
     }
   };
 
   const room = createStandaloneStudyRoom({
     container: root,
+    initialPhase: phase,
     canvas,
     payload,
-    initialHour,
     onProgress: setLoaderProgress,
     onFirstFrame: finishLoader,
-    onError: () => {
+    onError: (_error, category) => {
       hideLoaderImmediate();
-      if (fallbackMsg) fallbackMsg.textContent = '3D 书房资源加载失败，请检查网络后刷新重试';
+      hideTip();
+      closeBookModalUI();
+      if (scopeHud) scopeHud.hidden = true;
+      scopeBlackout?.classList.remove('is-active');
+      if (fallbackMsg)
+        fallbackMsg.textContent =
+          category === 'graphics'
+            ? '图形渲染已暂停，可继续浏览文章'
+            : '3D 书房资源加载失败，请检查网络后刷新重试';
       if (fallback) fallback.hidden = false;
+      dispose();
     },
     onHover: showTip,
     onFocusChange: (target, meta) => {
@@ -213,20 +225,22 @@ export function initStudyRoomPage(): () => void {
       if (scopeHud) {
         scopeHud.hidden = false;
         scopeHud.classList.remove('is-open');
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
+        cancelAnimationFrame(scopeFrame);
+        scopeFrame = requestAnimationFrame(() => {
+          scopeFrame = requestAnimationFrame(() => {
             if (!scopeHud.hidden) scopeHud.classList.add('is-open');
           });
         });
       }
       syncScopeGate();
-      if (isNightHour(currentHour)) {
+      if (isNight()) {
         if ('requestIdleCallback' in window) {
           idleWarmup = window.requestIdleCallback(warmDoor, { timeout: 500 });
         } else warmDoor();
       }
     },
     onExitScope: () => {
+      cancelAnimationFrame(scopeFrame);
       cancelIdleWarmup();
       if (!divingToPortal) cancelWarmup?.();
       if (scopeHud) {
@@ -235,10 +249,6 @@ export function initStudyRoomPage(): () => void {
           if (!scopeHud.classList.contains('is-open')) scopeHud.hidden = true;
         }, 240);
       }
-    },
-    onOpenTimeDial: () => {
-      const rect = clockBtn?.getBoundingClientRect();
-      window.dispatchEvent(new CustomEvent('nn:time-dial-open', { detail: { rect } }));
     },
     onNavigate: (href) => {
       void navigate(href);
@@ -309,7 +319,7 @@ export function initStudyRoomPage(): () => void {
   window.addEventListener('pageshow', onPageShow);
 
   const onScopePortalClick = () => {
-    if (divingToPortal || !isNightHour(currentHour)) return;
+    if (divingToPortal || !isNight()) return;
     divingToPortal = true;
     if (scopePortalBtn) scopePortalBtn.disabled = true;
     if (scopeExitBtn) scopeExitBtn.disabled = true;
@@ -324,12 +334,38 @@ export function initStudyRoomPage(): () => void {
   };
   scopePortalBtn?.addEventListener('click', onScopePortalClick);
 
-  const onClockClick = () => {
-    if (divingToPortal) return;
-    const rect = clockBtn?.getBoundingClientRect();
-    window.dispatchEvent(new CustomEvent('nn:time-dial-open', { detail: { rect } }));
+  const phaseLabels = { day: '白日', sunset: '日落', night: '夜晚' };
+  const syncMode = () => {
+    if (modeBtn) {
+      const next = nextPhase[phase];
+      modeBtn.dataset.next = next;
+      modeBtn.title = `切换至${phaseLabels[next]}`;
+      modeBtn.setAttribute('aria-label', modeBtn.title);
+    }
+    syncScopeGate();
+    room.setPhase(phase);
   };
-  clockBtn?.addEventListener('click', onClockClick);
+  const onModeClick = () => {
+    if (divingToPortal) return;
+    phase = nextPhase[phase];
+    const mode = themeForPhase(phase);
+    document.documentElement.dataset.theme = mode;
+    writeLocal(STORAGE_KEYS.theme, mode);
+    writeLocal(STORAGE_KEYS.sunset, phase === 'sunset' ? '1' : '0');
+    syncMode();
+  };
+  syncMode();
+  const modeObserver = new MutationObserver(() => {
+    const mode = readDomTheme().mode;
+    if (mode === themeForPhase(phase)) return;
+    phase = roomPhase(mode, null);
+    syncMode();
+  });
+  modeObserver.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme'],
+  });
+  modeBtn?.addEventListener('click', onModeClick);
 
   // 调色板菜单
   const syncPaletteMenu = () => {
@@ -372,18 +408,6 @@ export function initStudyRoomPage(): () => void {
   };
   document.addEventListener('click', onDocClick);
 
-  const onHourChange = (e: Event) => {
-    const detail = (e as CustomEvent<{ hour?: number }>).detail;
-    if (typeof detail?.hour === 'number') {
-      currentHour = detail.hour;
-      room.setHour(detail.hour);
-      if (scopeHud && !scopeHud.hidden) {
-        syncScopeGate();
-      }
-    }
-  };
-  window.addEventListener('nn:hour-change', onHourChange);
-
   // 同步外部（如顶栏主题切换）带来的 palette 变化
   const palObserver = new MutationObserver(syncPaletteMenu);
   palObserver.observe(document.documentElement, {
@@ -391,7 +415,12 @@ export function initStudyRoomPage(): () => void {
     attributeFilter: ['data-palette'],
   });
 
-  return () => {
+  let disposed = false;
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    cancelAnimationFrame(bookFrame);
+    cancelAnimationFrame(scopeFrame);
     window.removeEventListener('pageshow', onPageShow);
     disposeLoader();
     cancelIdleWarmup();
@@ -399,16 +428,17 @@ export function initStudyRoomPage(): () => void {
     for (const timer of scopeTimers) window.clearTimeout(timer);
     palObserver.disconnect();
     window.removeEventListener('keydown', onKeyDown);
-    window.removeEventListener('nn:hour-change', onHourChange);
+    modeObserver.disconnect();
     document.removeEventListener('click', onDocClick);
     goBackBtn?.removeEventListener('click', onGoBackClick);
     scopeExitBtn?.removeEventListener('click', onScopeExitClick);
     scopePortalBtn?.removeEventListener('click', onScopePortalClick);
-    clockBtn?.removeEventListener('click', onClockClick);
+    modeBtn?.removeEventListener('click', onModeClick);
     palToggle?.removeEventListener('click', onPalToggle);
     for (const el of closeTriggers) el.removeEventListener('click', onBookCloseClick);
     for (const btn of focusBtns) btn.removeEventListener('click', onFocusBtnClick);
     for (const btn of palItems) btn.removeEventListener('click', onPalItemClick);
     room.dispose();
-  };
+  }
+  return dispose;
 }

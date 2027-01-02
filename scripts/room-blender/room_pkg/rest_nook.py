@@ -154,27 +154,27 @@ def _add_draped_throw(
     cols, rows = 20, 30
     grid: list[list[bmesh.types.BMVert]] = []
     # Origin is mattress center (pad_lx, 0, pad_lz + 0.06) aligned with mattress rot_y.
-    # Mattress outer right wall reaches lx = +0.408, top surface at ly = 0.148.
+    # The raised mattress reaches 0.271 m at the crown between tufts.
     for r in range(rows + 1):
         v = r / rows
         if v <= 0.52:
             # Resting softly on top of mattress from lx = -0.10 to the rounded shoulder at lx = +0.402
             t = v / 0.52
             lx = -0.10 + t * 0.502
-            base_y = 0.160 - 0.008 * smooth_env((t - 0.80) / 0.20)
+            base_y = 0.270 - 0.008 * smooth_env((t - 0.80) / 0.20)
             drop_fac = 0.0
         elif v <= 0.74:
             # Rounding cleanly OUTSIDE the mattress edge (lx = 0.402 -> 0.458) as it drapes down to the rug
             t = (v - 0.52) / 0.22
             s = smooth_env(t)
             lx = 0.402 + 0.056 * math.sin(t * math.pi * 0.5)
-            base_y = 0.152 * (1.0 - s) + 0.032 * s
+            base_y = 0.262 * (1.0 - s) + 0.032 * s
             drop_fac = s
         else:
             # Pooling organically outward onto the cream woven rug (lx = 0.458 -> 0.655)
             t = (v - 0.74) / 0.26
-            lx = 0.458 + t * 0.197
-            base_y = 0.032 - 0.004 * smooth_env(t)
+            lx = 0.458 + t * 0.156
+            base_y = 0.032 - 0.024 * smooth_env(t)
             drop_fac = 1.0
 
         half_w = 0.155 + 0.055 * math.sin(v * math.pi * 0.88) + 0.035 * drop_fac
@@ -190,7 +190,7 @@ def _add_draped_throw(
                 math.sin(u * math.pi * 3.5 + v * 3.2) * 0.011
                 + math.cos(u * math.pi * 2.0 - v * 2.2) * 0.006
             ) * (0.45 + 0.55 * (1.0 - abs(u) * 0.5)) * shoulder_damp
-            ly = max(0.024, base_y + fold)
+            ly = max(0.020 if lx < .48 else .006, base_y + fold)
             # Push outward slightly in X along the vertical waterfall so folds never poke into the mattress wall
             lx_fold = lx + (0.010 + abs(fold) * 0.7) * math.sin(drop_fac * math.pi)
             row_v.append(bm.verts.new((lx_fold, -lz, ly)))
@@ -215,6 +215,9 @@ def _add_draped_throw(
     obj.select_set(True)
     bpy.ops.object.modifier_apply(modifier=sol.name)
     obj.select_set(False)
+    # Keep the top folds clear of the quilted domes, leaving the hem on the rug.
+    for vertex in obj.data.vertices:
+        vertex.co.z += 0.012 * smooth_env((vertex.co.z - 0.16) / 0.08)
     set_smooth(obj.data, True)
     return obj
 
@@ -362,21 +365,41 @@ def build_rest_nook(mats: dict[str, bpy.types.Material], S, D) -> None:
             fx = -rug_w * 0.45 + (fi / 13.0) * (rug_w * 0.90)
             S("Decor_Lounge", add_box(f"Nook_Fringe_{side}_{fi}", pt(fx, 0.005, side * (rug_l * 0.5 + 0.036)), (0.014, 0.006, 0.068), mats["parchment"], rot_y=n_ry))
 
-    # 2. Single-Person Deep-Tufted Cream Lounge Floor Mattress (right-back half of rug)
+    # Low daybed: four feet on the rug, rebated frame and slatted headboard.
     pad_lx, pad_lz = 0.24, -0.14
-    S("Decor_Lounge", mark_uv_prio(_add_tufted_mattress("Nook_TuftedPad", pt(pad_lx, 0.078, pad_lz), 0.78, 0.132, 1.32, mats["knit_cream"], rot_y=n_ry), 2))
+    def frame(name, x, y, z, size, key, edge=.004):
+        S("Decor_Lounge", add_box(name, pt(pad_lx+x,y,pad_lz+z), size, mats[key],
+                                   rot_y=n_ry, bevel=edge, bevel_segs=2))
+
+    for x in (-.348,.348):
+        for z in (-.60,.60):
+            frame("Bun_Foot",x,.054,z,(.057,.076,.057),"wood_dark")
+            frame("Ferrule",x,.029,z,(.06,.02,.06),"brass")
+    frame("Bed_Frame",0,.098,0,(.816,.054,1.36),"wood_mid",.011)
+    frame("Bed_Band",0,.111,0,(.819,.006,1.363),"gilt",.001)
+    for i in range(-4,5):
+        frame("Slat",i*.084,.288,-.692,(.056,.377,.036),"wood_light")
+    frame("Crest",0,.49,-.692,(.817,.057,.066),"wood_dark",.012)
+    for x in (-.373,.373):
+        frame("Bed_Post",x,.302,-.692,(.057,.455,.057),"wood_mid")
+        frame("Cap",x,.532,-.692,(.064,.024,.064),"gilt")
+
+    def bed(x, y, z):
+        return pt(x, y+.11, z)
+
+    S("Decor_Lounge", mark_uv_prio(_add_tufted_mattress("Nook_TuftedPad", bed(pad_lx, 0.078, pad_lz), 0.78, 0.132, 1.32, mats["knit_cream"], rot_y=n_ry), 2))
     # Visible warm tan fabric tuft buttons seated cleanly inside the 8 quilted dimples
     for sx in (-1.0, 1.0):
         for sz in (-0.66, -0.22, 0.22, 0.66):
-            S("Decor_Lounge", add_sphere(f"Nook_TuftBtn_{sx:.0f}_{sz:.2f}", pt(pad_lx + sx * 0.164, 0.118, pad_lz + sz * 0.435), 0.015, mats["rattan"], scale=(1.0, 0.45, 1.0), segs=10, rings=6))
+            S("Decor_Lounge", add_sphere(f"Nook_TuftBtn_{sx:.0f}_{sz:.2f}", bed(pad_lx + sx * 0.164, 0.118, pad_lz + sz * 0.435), 0.015, mats["rattan"], scale=(1.0, 0.45, 1.0), segs=10, rings=6))
 
     # 3. Cream Cylindrical Headrest Bolster + Soft Cozy Terracotta & Denim Blue Throw Pillows
-    S("Decor_Lounge", mark_uv_prio(_add_bolster_pillow("Nook_Bolster", pt(pad_lx, 0.194, pad_lz - 0.51), 0.074, 0.62, mats["parchment"], rot_y=n_ry), 2))
-    S("Decor_Lounge", mark_uv_prio(add_throw_pillow("Nook_Pillow_Terra", pt(pad_lx - 0.145, 0.210, pad_lz - 0.36), (0.29, 0.26, 0.115), mats["terracotta"], (-0.58, 0.10, n_ry + 0.24)), 2))
-    S("Decor_Lounge", mark_uv_prio(add_throw_pillow("Nook_Pillow_Denim", pt(pad_lx + 0.135, 0.204, pad_lz - 0.38), (0.27, 0.25, 0.110), mats["denim"], (-0.54, -0.10, n_ry - 0.22)), 2))
+    S("Decor_Lounge", mark_uv_prio(_add_bolster_pillow("Nook_Bolster", bed(pad_lx, 0.194, pad_lz - 0.51), 0.074, 0.62, mats["parchment"], rot_y=n_ry), 2))
+    S("Decor_Lounge", mark_uv_prio(add_throw_pillow("Nook_Pillow_Terra", bed(pad_lx - 0.145, 0.210, pad_lz - 0.36), (0.29, 0.26, 0.115), mats["terracotta"], (-0.58, 0.10, n_ry + 0.24)), 2))
+    S("Decor_Lounge", mark_uv_prio(add_throw_pillow("Nook_Pillow_Denim", bed(pad_lx + 0.135, 0.204, pad_lz - 0.38), (0.27, 0.25, 0.110), mats["denim"], (-0.54, -0.10, n_ry - 0.22)), 2))
 
     # 4. Casually Draped Chunky Cream Knit Throw Blanket aligned with mattress frame (zero corner clipping)
-    S("Decor_Lounge", mark_uv_prio(_add_draped_throw("Nook_Throw", pt(pad_lx, 0.0, pad_lz + 0.06), mats["parchment"], rot_y=n_ry), 2))
+    S("Decor_Lounge", mark_uv_prio(_add_draped_throw("Nook_Throw", pt(pad_lx, 0.0, pad_lz + 0.06), mats["velvet"], rot_y=n_ry), 2))
 
     # 5. Round Braided Wicker/Rattan Floor Pouf Ottoman (left-back side of rug)
     _add_woven_pouf("Nook_Pouf", pt(-0.38, 0.016, -0.44), 0.225, 0.205, mats["rattan"], S)
@@ -428,7 +451,7 @@ def build_rest_nook(mats: dict[str, bpy.types.Material], S, D) -> None:
     S("Decor_Lounge", mark_uv_prio(add_tube("Nook_Mug_Handle", [(mug_p[0] - 0.029, mug_p[1] + 0.054, mug_p[2]), (mug_p[0] - 0.050, mug_p[1] + 0.040, mug_p[2]), (mug_p[0] - 0.029, mug_p[1] + 0.022, mug_p[2])], 0.0055, mats["ceramic"], bevel_res=3), 2))
 
     # 7. Retro SNES-Style Game Controller resting on the rug beside the mattress
-    gp_lx, gp_lz, gp_ry = 0.08, 0.66, n_ry + 0.30
+    gp_lx, gp_lz, gp_ry = 0.08, 0.69, n_ry + 0.30
     def gp_pt(dx: float, dy: float, dz: float) -> tuple[float, float, float]:
         c0, s0 = math.cos(gp_ry), math.sin(gp_ry)
         base = pt(gp_lx, 0.016, gp_lz)
@@ -442,4 +465,4 @@ def build_rest_nook(mats: dict[str, bpy.types.Material], S, D) -> None:
     S("Decor_Lounge", add_box("Nook_Pad_DpadV", gp_pt(-0.045, 0.023, 0.0), (0.008, 0.005, 0.024), mats["steel"], rot_y=gp_ry))
     for b_idx, (bx, bz, mkey) in enumerate([(0.046, -0.010, "denim"), (0.056, 0.0, "crimson"), (0.046, 0.010, "brass"), (0.036, 0.0, "plant")]):
         S("Decor_Lounge", add_cylinder(f"Nook_Pad_Btn_{b_idx}", gp_pt(bx, 0.023, bz), 0.0048, 0.0048, 0.005, mats[mkey], segs=10))
-    S("Decor_Lounge", add_tube("Nook_Pad_Cord", [gp_pt(0.0, 0.008, -0.026), pt(gp_lx + 0.04, 0.020, gp_lz - 0.14), pt(pad_lx - 0.05, 0.020, pad_lz + 0.56)], 0.0032, mats["iron"], bevel_res=2))
+    S("Decor_Lounge", add_tube("Nook_Pad_Cord", [gp_pt(0.0, 0.008, -0.026), pt(gp_lx + 0.04, 0.020, gp_lz - 0.14), pt(pad_lx + 0.03, 0.020, 0.63)], 0.0032, mats["iron"], bevel_res=2))

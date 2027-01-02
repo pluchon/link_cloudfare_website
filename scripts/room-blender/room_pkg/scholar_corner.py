@@ -84,7 +84,7 @@ def build_scholar_corner(mats: dict[str, bpy.types.Material], S, D) -> None:
         obj = add_cylinder_between(name, scope_pt(start), scope_pt(end), radius, radius, mats[material], segs=segs)
         S("Hotspot_Scope", mark_uv_prio(obj, 2))
 
-    barrel("Enamel", -.14, .595, .045, "velvet")
+    barrel("Enamel", -.14, .595, .045, "graphite")
     for s, width, radius in [(-.15, .035, .049), (-.04, .08, .051), (.13, .028, .049),
                              (.385, .024, .049), (.545, .05, .052)]:
         barrel("Barrel_Strap", s, s+width, radius, "brass")
@@ -102,7 +102,7 @@ def build_scholar_corner(mats: dict[str, bpy.types.Material], S, D) -> None:
         barrel("Focuser_Index", s, s+.005, .023, "gilt", 16)
     for side in (-1, 1):
         for s, start, end, radius, key in [
-            (0, .043, .087, .034, "brass"), (0, .087, .092, .021, "velvet"),
+            (0, .043, .087, .034, "brass"), (0, .087, .092, .021, "graphite"),
             (0, .092, .098, .010, "gilt"), (-.207, .018, .055, .006, "brass"),
             (-.207, .054, .068, .023, "brass"), (-.207, .068, .070, .015, "steel")]:
             S("Hotspot_Scope", add_cylinder_between("Trunnion", scope_pt(s, 0, side*start),

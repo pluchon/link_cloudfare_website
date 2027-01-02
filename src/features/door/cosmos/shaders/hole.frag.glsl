@@ -3,7 +3,18 @@
   struct Nebula { vec3 axis; vec3 hot; vec3 cool; float seed; float gain; };
   uniform Nebula uNebulae[4];
   uniform int uNebulaCount;
-  uniform int uRaySteps;
+  uniform highp sampler2D uPaths;
+
+  // RGBA32F manual interpolation also works without OES_texture_float_linear.
+  vec4 pathAt(float x, float t) {
+    ivec2 size = textureSize(uPaths, 0);
+    vec2 uv = vec2(x, clamp(t, 0., 1.) * float(size.y - 1));
+    ivec2 lo = clamp(ivec2(uv), ivec2(0), size - 1);
+    ivec2 hi = min(lo + 1, size - 1);
+    vec2 f = fract(uv);
+    return mix(mix(texelFetch(uPaths, lo, 0), texelFetch(uPaths, ivec2(hi.x,lo.y), 0), f.x),
+               mix(texelFetch(uPaths, ivec2(lo.x,hi.y), 0), texelFetch(uPaths, hi, 0), f.x), f.y);
+  }
   uniform vec3 uNoiseOctaves;
   uniform vec3 uCamPos;
   uniform mat4 uInvProj;
@@ -28,8 +39,12 @@
 
   varying vec2 vNdc;
 
-  const float RIN = 1.72;
+  const float RIN = 3.0;
   const float ROUT = 11.2;
+
+  float polarAngle(vec2 p) {
+    return dot(p,p) > 1e-14 ? atan(p.y,p.x) : 0.0;
+  }
 
   float hash13(vec3 p) {
     p = fract(p * 0.1031);
@@ -43,29 +58,17 @@
     return fract((p.xxy + p.yxx) * p.zyx);
   }
 
+  uniform highp sampler3D uNoise;
   float noise3(vec3 p) {
-    vec3 i = floor(p);
     vec3 f = fract(p);
-    vec3 u = f * f * (3.0 - 2.0 * f);
-    float n000 = hash13(i);
-    float n100 = hash13(i + vec3(1.0, 0.0, 0.0));
-    float n010 = hash13(i + vec3(0.0, 1.0, 0.0));
-    float n110 = hash13(i + vec3(1.0, 1.0, 0.0));
-    float n001 = hash13(i + vec3(0.0, 0.0, 1.0));
-    float n101 = hash13(i + vec3(1.0, 0.0, 1.0));
-    float n011 = hash13(i + vec3(0.0, 1.0, 1.0));
-    float n111 = hash13(i + vec3(1.0, 1.0, 1.0));
-    return mix(
-      mix(mix(n000, n100, u.x), mix(n010, n110, u.x), u.y),
-      mix(mix(n001, n101, u.x), mix(n011, n111, u.x), u.y),
-      u.z
-    );
+    vec3 uv = floor(p) + f * f * (3.0 - 2.0 * f) + 0.5;
+    return textureLod(uNoise, uv / vec3(textureSize(uNoise, 0)), 0.).r;
   }
 
   float fbm3(vec3 p) {
     float v = 0.0;
     float a = 0.5;
-    for (int i = 0; i < int(uNoiseOctaves.x); i++) {
+    for (int i = 0; i < min(5, int(uNoiseOctaves.x)); i++) {
       v += a * noise3(p);
       p = p * 2.02 + 17.3;
       a *= 0.5;
@@ -76,7 +79,7 @@
   float fbm3lo(vec3 p) {
     float v = 0.0;
     float a = 0.5;
-    for (int i = 0; i < int(uNoiseOctaves.y); i++) {
+    for (int i = 0; i < min(3, int(uNoiseOctaves.y)); i++) {
       v += a * noise3(p);
       p = p * 2.02 + 17.3;
       a *= 0.5;
@@ -129,7 +132,7 @@
       ? vec3(1.0, 0.68, 0.45)
       : (t < 0.48 ? vec3(1.0, 0.94, 0.86) : (t < 0.78 ? vec3(0.76, 0.86, 1.0) : vec3(0.62, 0.76, 1.0)));
     vec3 col = mix(tint, vec3(1.0), core * smoothstep(0.04, 0.50, mag) * 0.80);
-    return col * s;
+    return col * s * (1.0 - smoothstep(0.003, 0.012, gPixAng));
   }
 
   // 发射星云：域扭曲噪声，只在 dir 附近一片天区里算，其他方向直接跳过省开销
@@ -159,7 +162,7 @@
     p = mat2(cs, -sn, sn, cs) * p;
     p.y *= squash;
     float r = length(p);
-    float arm = 0.5 + 0.5 * cos(2.0 * atan(p.y, p.x) - 5.0 * log(r + 0.08));
+    float arm = 0.5 + 0.5 * cos(2.0 * polarAngle(p) - 5.0 * log(r + 0.08));
     float disc = exp(-r * 1.6) * (0.35 + 0.65 * arm);
     float bulge = exp(-r * r * 9.0) * 1.72;
     float lane = 1.0 - 0.70 * smoothstep(3.0, 6.0, squash) * exp(-p.y * p.y * 4.2) * smoothstep(0.12, 0.4, r);
@@ -184,10 +187,11 @@
     float bulge = exp(-r2 * 14.0) * 1.85;
     float bar = exp(-p.x * p.x * 3.2 - p.y * p.y * 38.0) * (1.0 - smoothstep(0.18, 0.78, abs(p.x))) * 1.25;
     // 旋臂从棒的两端（r ≈ 0.48, θ = 0 / π）起旋
-    float theta = atan(p.y, p.x);
+    float theta = polarAngle(p);
     float phase = 2.0 * theta - 4.4 * log(max(r, 0.44) / 0.44);
     float arm = pow(0.5 + 0.5 * cos(phase), 2.2);
-    float ringBridge = exp(-pow((r - 0.48) * 5.5, 2.0)) * 0.35;
+    float bridgeDistance = (r - 0.48) * 5.5;
+    float ringBridge = exp(-bridgeDistance * bridgeDistance) * 0.35;
     float outerMask = smoothstep(0.36, 0.54, r) * exp(-r * 1.45);
     float arms = (arm * outerMask + ringBridge) * 1.15;
     // 旋臂上的 H-II 恒星形成亮节
@@ -210,7 +214,8 @@
     p.y *= squash;
     float r = length(p);
     float core = exp(-r * r * 16.0) * 1.75;
-    float ring = exp(-pow((r - 0.62) * 5.8, 2.0)) * (0.75 + 0.25 * cos(atan(p.y, p.x) * 3.0 + 1.2));
+    float ringDistance = (r - 0.62) * 5.8;
+    float ring = exp(-ringDistance * ringDistance) * (0.75 + 0.25 * cos(polarAngle(p) * 3.0 + 1.2));
     return (vec3(1.0, 0.85, 0.62) * core + vec3(0.52, 0.76, 1.0) * ring * 1.1) * gain;
   }
 
@@ -243,7 +248,7 @@
     vec3 delta = f - off * 0.30;
     float r2 = dot(delta, delta);
     if (r2 > 0.12) return vec3(0.0);
-    float spot = exp(-r2 * 26.0) * (1.0 - smoothstep(0.04, 0.12, r2)) * smoothstep(0.93, 1.0, h);
+    float spot = (exp(-r2 * 430.0) + 0.055 * exp(-r2 * 75.0)) * smoothstep(0.93, 1.0, h);
     vec3 tint = fract(h * 19.7) > 0.45 ? vec3(0.95, 0.68, 0.48) : vec3(0.55, 0.78, 1.0);
     return tint * spot * 0.22;
   }
@@ -307,7 +312,7 @@
         }
 
         // A uniform bound avoids expanding the full 3D noise stack four times.
-        for (int j = 0; j < uNebulaCount; ++j) {
+        for (int j = 0; j < min(4, uNebulaCount); ++j) {
           Nebula layer = uNebulae[j];
           col += nebula(d, layer.axis, layer.hot, layer.cool, layer.seed) * galacticMask * layer.gain;
         }
@@ -405,7 +410,7 @@
   float fbm2(vec2 p) {
     float v = 0.0;
     float a = 0.5;
-    for (int i = 0; i < int(uNoiseOctaves.z); i++) {
+    for (int i = 0; i < min(4, int(uNoiseOctaves.z)); i++) {
       v += a * noise2(p);
       p = p * 2.03 + 7.1;
       a *= 0.5;
@@ -420,8 +425,9 @@
   // 多普勒相对论聚束（Relativistic Beaming）：朝镜头转过来的一侧更亮、偏蓝白，远离的一侧深邃偏红
   float doppler(vec3 p, vec3 rd) {
     vec3 orbit = normalize(cross(uDiskN, p));
-    float speed = 0.65 * sqrt(RIN / max(length(p), RIN));
-    return clamp(1.0 + 1.16 * speed * dot(orbit, -rd), 0.38, 2.02);
+    float r = max(length(p), RIN);
+    float speed = inversesqrt(2.0 * (r - 1.0));
+    return sqrt(1.0 - 1.5 / r) / (1.0 + speed * dot(orbit, rd));
   }
 
   // 单相位开普勒流场采样：用全局刚体旋转 baseSpin 叠加有限时间窗 tau 内的开普勒差速剪切 dOmega，
@@ -431,7 +437,7 @@
     float c = cos(spin);
     float s = sin(spin);
     vec2 q = vec2(c * x - s * y, s * x + c * y);
-    float a = atan(q.y, q.x);
+    float a = polarAngle(q);
     float spiral = a + 2.2 * log(max(r / RIN, 1.001));
     float streak = fbm2(vec2(r * 2.8, 0.0) + vec2(cos(spiral), sin(spiral)) * 1.55 + q * 0.25);
     float fine = fbm2lo(q * 2.4 + seedOffset * 3.7);
@@ -494,9 +500,7 @@
 
     float g = doppler(p, rd);
     col *= mix(vec3(1.24, 0.76, 0.58), vec3(0.84, 0.95, 1.28), smoothstep(0.65, 1.55, g));
-    float lum = (0.22 + 4.8 * t * t * t) * g * g;
-    // 最内稳定圆轨道（ISCO）边缘炽热的相对论亮脊
-    lum += 8.0 * (1.0 - smoothstep(RIN, RIN + 0.32, r)) * g * (0.76 + 0.24 * rings);
+    float lum = (0.18 + 2.3 * t * t * t) * g * g * (0.68 + 0.32 * rings);
 
     return vec4(col * lum * (1.0 + uDive * 2.0), clamp(dens * 1.32, 0.0, 1.0));
   }
@@ -526,139 +530,81 @@
 
     float holeScale = max(uHoleScale, 1e-4);
     vec3 origRd = normalize(rd);
+    float pixelAngle = 0.7071 * length(fwidth(origRd));
     bool hideHole = uHoleAlpha <= 0.005;
 
     vec3 col = vec3(0.0);
     float alpha = 0.0;
     vec3 haze = vec3(0.0);
     vec3 jet = vec3(0.0);
-    float minR = 1e4;
-    vec3 closestPos = vec3(0.0);
     bool swallowed = false;
     float hitDist = -1.0;
 
     if (!hideHole) {
+      const float critical = 2.598076211;
+      const float pi = 3.141592654;
       vec3 pos = (uCamPos - uHoleCenter) / holeScale;
-      closestPos = pos;
-      vec3 h = cross(pos, rd);
-      float h2 = dot(h, h);
-      float b = sqrt(h2);
-      float r0 = length(pos);
-      float tailBend = 0.0;
-      vec3 tailPerp = vec3(0.0);
-      bool away = r0 > 16.5 && dot(pos, rd) >= 0.0;
-      bool far = b > 16.5 || away;
-      if (far) {
-        vec3 toHole = normalize(-pos);
-        float c = dot(rd, toHole);
-        float u0 = clamp(-c, -1.0, 1.0);
-        float bend = (1.0 - 0.5 * u0 * (3.0 - u0 * u0)) / max(b, 1e-4);
-        vec3 perp = toHole - rd * c;
-        float pl = length(perp);
-        if (pl > 1e-5) rd = normalize(rd * cos(bend) + perp / pl * sin(bend));
-        minR = away ? r0 : b;
-      }
-
-      // 解析边界球快进：若摄像机在 16.5 Rs 强引力球外，直接沿射线跳到球面入口并累计解析入界偏折，保证 b = 16.5 处 C¹ 连续无接缝
-      if (!far && r0 > 16.5) {
-        vec3 toHole0 = normalize(-pos);
-        float c0 = dot(rd, toHole0);
-        float u0 = clamp(-c0, -1.0, 1.0);
-        float sIn = -sqrt(max(16.5 * 16.5 - h2, 0.0));
-        float uIn = clamp(sIn / 16.5, -1.0, 1.0);
-        tailBend = 0.5 * (uIn * (3.0 - uIn * uIn) - u0 * (3.0 - u0 * u0)) / max(b, 1e-4);
-        vec3 p0 = toHole0 - rd * c0;
-        float pl0 = length(p0);
-        if (pl0 > 1e-5) tailPerp = p0 / pl0;
-        float tEnter = max(-dot(pos, rd) + sIn, 0.0);
-        pos += rd * tEnter;
-      }
-
-      for (int i = 0; i < uRaySteps; i++) {
-        if (far) break;
-        float r2 = dot(pos, pos);
-        float invR = inversesqrt(r2);
-        float r = r2 * invR;
-        if (r < minR) {
-          minR = r;
-          closestPos = pos;
+      float r0 = max(length(pos), 0.00001);
+      vec3 radial = pos / r0;
+      vec3 transverse = origRd - radial * dot(origRd, radial);
+      vec3 tangent = transverse / max(length(transverse), 1e-7);
+      bool inward = dot(radial, origRd) < 0.0;
+      float b = r0 * length(transverse) * inversesqrt(max(1.0 - 1.0/r0, 1e-6));
+      bool capture = b < critical;
+      swallowed = r0 <= 1.0 || (r0 <= 1.5 ? (inward || !capture) : inward && capture);
+      // Inside the photon sphere only an outward ray in the escape cone can reach the disc.
+      // Axial rays have no unique orbital plane.
+      if ((r0 > 1.5 || !swallowed) && b > 1e-5 && length(transverse) > 1e-7) {
+        float halfSize = float(textureSize(uPaths, 0).x) * 0.5;
+        float u = pow(max(0., 1. - min(b/critical, critical/max(b, 1e-7))), 1./3.);
+        float x = clamp(halfSize * (1. - u) - 0.5, 0., halfSize - 1.);
+        if (!capture) x = 2.*halfSize - 1. - x;
+        vec2 limit = pathAt(x, 0.).ba;
+        float t = 1. - sqrt(max(0., 1. - b / (r0 * limit.y)));
+        float start = pathAt(x, t).g;
+        float span = inward ? (capture ? limit.x : 2.*limit.x) - start : start;
+        float height = dot(radial, uDiskN);
+        float slope = dot(tangent, uDiskN);
+        // The orbital plane intersects the disc along a line. Consecutive
+        // crossings differ by π, including the far side and higher images.
+        bool coplanar = abs(height) + abs(slope) < 1e-7;
+        float phi = coplanar ? span : mod(atan(-height, slope), pi);
+        for (int i = 0; i < 3; i++, phi += pi) {
+          if (phi >= span || alpha > 0.995) break;
+          #ifdef LITE
+          if (i == 2) break;
+          #endif
+          float a = inward ? start + phi : start - phi;
+          float w = pathAt(x, 1. - abs(1. - a / limit.x)).r;
+          float r = b / max(w, 1e-7);
+          if (r < RIN || r > ROUT) continue;
+          vec3 normal = radial * cos(phi) + tangent * sin(phi);
+          vec3 along = tangent * cos(phi) - radial * sin(phi);
+          float sine = min(1., w * sqrt(1. - 1./r));
+          float cosine = sqrt(max(0., 1. - sine*sine));
+          if (inward && a < limit.x) cosine = -cosine;
+          vec3 hit = r * normal;
+          vec4 dc = disk(hit, normal * cosine + along * sine);
+          // Suppress unresolved arcs near the critical impact parameter.
+          if (i > 0) dc.a *= smoothstep(0., max(1e-6, r0 * pixelAngle * 0.6), abs(b-critical));
+          col += (1. - alpha) * dc.rgb * dc.a;
+          haze += vec3((1. - alpha) * dc.a * exp(-r * 0.25));
+          alpha += (1. - alpha) * dc.a;
+          if (hitDist < 0. && alpha >= 0.08) hitDist = length(hit - pos);
         }
-        #ifdef STUDY_FAST
-        float dt = r > 12.0 ? clamp(0.14 * r, 0.65, 3.2) : clamp(0.088 * r, 0.035, 1.6);
-        #else
-        float dt = r > 14.5 ? clamp(0.12 * r, 0.5, 4.5) : clamp(0.068 * r, 0.02, 1.6);
-        #endif
-        vec3 next = pos + rd * dt;
-        float invR2 = invR * invR;
-        rd += -1.5 * h2 * pos * (invR2 * invR2 * invR) * dt;
-
-        float d0 = dot(pos, uDiskN);
-        float d1 = dot(next, uDiskN);
-        if (d0 * d1 < 0.0) {
-          vec3 hit = mix(pos, next, d0 / (d0 - d1));
-          vec4 dc = disk(hit, normalize(rd));
-          col += (1.0 - alpha) * dc.rgb * dc.a;
-          bool wasClear = hitDist < 0.0;
-          alpha += (1.0 - alpha) * dc.a;
-          if (wasClear && alpha >= 0.08) hitDist = length(hit - (uCamPos - uHoleCenter) / holeScale);
-        }
-
-        float rr = length(pos - uDiskN * d0);
-        float ad = abs(d0);
-
-        float thick = 0.2 + 0.05 * rr;
-        if (ad < thick * 3.2 && rr < 13.5) {
-          float fog = exp(-d0 * d0 / (thick * thick)) * smoothstep(RIN, RIN + 0.9, rr) * exp(-rr * 0.34);
-          haze += (1.0 - alpha) * fog * dt;
-        }
-
-        float width = 0.12 + 0.03 * ad;
-        if (ad > 1.4 && rr < width * 3.2) {
-          float beam = exp(-rr * rr / (width * width)) * smoothstep(1.4, 4.0, ad) * exp(-ad * 0.11);
-          float knots = 0.65 + 0.35 * sin(ad * 1.1 - uTime * 7.0);
-          jet += (1.0 - alpha) * beam * knots * dt;
-        }
-
-        pos = next;
-        if (dot(pos, pos) < 1.0) {
-          swallowed = true;
-          break;
-        }
-        #if defined(STUDY_FAST) || defined(LITE)
-        float escR = 17.5;
-        #else
-        float escR = 19.5;
-        #endif
-        if (r > escR && dot(pos, rd) > 0.0 && rr > width * 3.5) {
-          break;
-        }
-        if (alpha > 0.96) break;
-      }
-
-      // 逃逸尾部解析偏折补偿（与 b = 16.5 解析公式精确衔接，消除双圈断层）
-      if (!far && !swallowed) {
-        vec3 rdN = normalize(rd);
-        float rOut = length(pos);
-        if (rOut > 12.0 && dot(pos, rdN) > 0.0) {
-          vec3 toHoleOut = -pos / rOut;
-          float cOut = dot(rdN, toHoleOut);
-          float uOut = clamp(-cOut, -1.0, 1.0);
-          float bOut = length(cross(pos, rdN));
-          float bendOut = (1.0 - 0.5 * uOut * (3.0 - uOut * uOut)) / max(bOut, 1e-4);
-          vec3 pOut = toHoleOut - rdN * cOut;
-          float plOut = length(pOut);
-          if (plOut > 1e-5) {
-            rdN = normalize(rdN * cos(bendOut) + (pOut / plOut) * sin(bendOut));
+        if (!swallowed) rd = radial * cos(span) + tangent * sin(span);
+        // Closest angular approach to the spin axis, only for fantasy hubs.
+        if (uHoleTheme > 0.5 && !coplanar) {
+          float axis = mod(atan(slope, height), pi);
+          if (axis < span) {
+            float a = inward ? start + axis : start - axis;
+            float r = b / max(pathAt(x, 1. - abs(1. - a / limit.x)).r, 1e-7);
+            float width = 0.12 + 0.03 * r;
+            float offset2 = max(0., 1. - height*height - slope*slope) * r*r;
+            jet = vec3((1. - alpha) * exp(-offset2/(width*width) - r*0.11)
+                    * smoothstep(1.4, 4., r) * (0.65 + 0.35 * sin(r*1.1 - uTime*7.)));
           }
         }
-        if (tailBend > 1e-5 && dot(tailPerp, tailPerp) > 0.5) {
-          vec3 pIn = tailPerp - rdN * dot(rdN, tailPerp);
-          float plIn = length(pIn);
-          if (plIn > 1e-5) {
-            rdN = normalize(rdN * cos(tailBend) + (pIn / plIn) * sin(tailBend));
-          }
-        }
-        rd = rdN;
       }
     }
 
@@ -694,7 +640,7 @@
     bool needSky = hideHole || !swallowed || uHoleAlpha < 0.999;
     vec3 finalRd = normalize(rd);
     vec3 skyRd = (hideHole || swallowed) ? origRd : finalRd;
-    gPixAng = clamp(length(fwidth(skyRd)) * 0.7071, 0.0005, 0.0028);
+    gPixAng = clamp(length(fwidth(skyRd)) * 0.7071, 0.0004, 0.012);
     vec3 rawSky = needSky ? sky(skyRd) : vec3(0.0);
 
     if (hideHole) {
@@ -702,25 +648,6 @@
     } else {
       if (!swallowed) {
         col += (1.0 - alpha) * rawSky;
-        float ringDop = doppler(closestPos, finalRd);
-        float ringAsym = clamp(0.42 + 0.72 * ringDop, 0.45, 1.85);
-        float d1 = (minR - 1.515) * 28.0;
-        float d2 = (minR - 1.62) * 10.0;
-        float pRing1 = exp(-d1 * d1) * 3.1 * ringAsym;
-        float pRing2 = exp(-d2 * d2) * 0.85 * ringAsym;
-        vec3 ringInner = t0 * vec3(1.0, 0.92, 0.80)
-          + t1 * vec3(1.0, 0.88, 0.96)
-          + t2 * vec3(0.86, 0.97, 1.0)
-          + t3 * vec3(0.92, 1.0, 0.94)
-          + t4 * vec3(1.0, 0.92, 0.88);
-        vec3 ringOuter = t0 * vec3(1.0, 0.66, 0.38)
-          + t1 * vec3(0.95, 0.48, 0.76)
-          + t2 * vec3(0.35, 0.82, 1.0)
-          + t3 * vec3(0.32, 0.94, 0.68)
-          + t4 * vec3(1.0, 0.50, 0.34);
-        col += (1.0 - alpha * 0.75) * (ringInner * pRing1 + ringOuter * pRing2);
-        float d3 = (minR - 1.72) * 3.4;
-        col += (1.0 - alpha) * jetTint * exp(-d3 * d3) * 0.09 * (1.0 + uHover * 0.9);
       }
       if (uHoleAlpha < 0.999) {
         col = mix(rawSky, col, uHoleAlpha);
@@ -748,7 +675,7 @@
 
     #ifndef NO_FRAG_DEPTH
     float holeDist = length((uCamPos - uHoleCenter) / holeScale);
-    float blockDist = (swallowed || minR < 1.75)
+    float blockDist = swallowed
       ? (hitDist > 0.0 ? min(hitDist + 1.2, holeDist) : holeDist)
       : (hitDist > 0.0 ? hitDist + 1.2 : -1.0);
     if (!hideHole && blockDist > 0.0 && uHoleAlpha > 0.35) {

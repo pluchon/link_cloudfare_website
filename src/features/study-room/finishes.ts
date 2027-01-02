@@ -39,6 +39,27 @@ export function makeWoodGrain() {
   return map;
 }
 
+export function spineRuns(title: string) {
+  const subtitle = title.replace(/^(?:硅基计划\s+\S+\s+|日常生活\s*[-—]\s*)/, '').trim() || title;
+  const tokens = subtitle.match(/[a-zA-Z0-9]+(?:[-.+#][a-zA-Z0-9]*)*|[^\s]/gu) ?? [];
+  const runs: { text: string; latin: boolean; advance: number }[] = [];
+  let remaining = 238;
+  for (const [i, token] of tokens.entries()) {
+    const latin = /^[a-z0-9]/i.test(token);
+    const advance = latin ? 10 + token.length * 13 : 32;
+    if (advance > remaining - (i < tokens.length - 1 ? 20 : 0)) {
+      const fit = Math.floor((remaining - 30) / 13);
+      if (latin && fit >= 3)
+        runs.push({ text: token.slice(0, fit), latin, advance: 10 + fit * 13 });
+      runs.push({ text: '⋮', latin: false, advance: 20 });
+      break;
+    }
+    runs.push({ text: token, latin, advance });
+    remaining -= advance;
+  }
+  return runs;
+}
+
 export function makeSpine(title: string, color: THREE.Color) {
   const { ctx, map } = surface(96, 384);
   ctx.fillStyle = color.getStyle();
@@ -59,18 +80,16 @@ export function makeSpine(title: string, color: THREE.Color) {
   ctx.globalAlpha = 1;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = 'bold 32px "Kaiti", "SimSun", serif';
-  const subtitle = title.replace(/^(?:硅基计划\s+\S+\s+|日常生活\s*[-—]\s*)/, '');
-  const letters = Array.from(
-    subtitle
-      .split(/[：:丨|｜—，]/)[0]
-      .trim()
-      .replace(/\s+/g, '') || title,
-  ).slice(0, /^[a-z]/i.test(subtitle) ? 10 : 7);
-  const spacing = Math.min(34, 232 / letters.length);
-  if (letters.length > 7) ctx.font = 'bold 25px Georgia, serif';
-  for (const [i, letter] of letters.entries()) {
-    ctx.fillText(letter, 48, 192 + (i - (letters.length - 1) / 2) * spacing);
+  const runs = spineRuns(title);
+  let top = 192 - runs.reduce((total, run) => total + run.advance, 0) / 2;
+  for (const { text, latin, advance } of runs) {
+    ctx.save();
+    ctx.translate(48, top + advance / 2);
+    if (latin) ctx.rotate(Math.PI / 2);
+    ctx.font = latin ? 'bold 21px Georgia, serif' : 'bold 30px "KaiTi", "SimSun", serif';
+    ctx.fillText(text, 0, 0, latin ? advance - 6 : 38);
+    ctx.restore();
+    top += advance;
   }
   for (const y of [38, 345]) {
     ctx.save();

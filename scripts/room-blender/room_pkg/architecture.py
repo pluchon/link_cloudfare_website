@@ -112,7 +112,7 @@ def _add_roof_slope_strip(
     side: int,
     mat: bpy.types.Material,
 ) -> bpy.types.Object:
-    """Create a pitched roof slab on side (-1 West, +1 East) between local X bounds [x0, x1] and Z bounds [z0, z1]."""
+    """Create a pitched roof slab on side (-1 shelf, +1 dormer) between local X bounds [x0, x1] and Z bounds [z0, z1]."""
     slope = (y_eave - y_ridge) / half_span
 
     def y_at(ax: float) -> float:
@@ -188,7 +188,7 @@ def build_architecture(mats: dict[str, bpy.types.Material], S, D) -> None:
     S("Arch_Room", add_box("Wall_Right_In", (3.47, 1.80, 0.0), (0.16, 3.68, 7.16), mats["wall"], bevel=0.004))
     S("Arch_Room", add_box("Wall_Front_In", (0.0, 1.80, 3.47), (7.16, 3.68, 0.16), mats["wall"], bevel=0.004))
 
-    # North wall (-Z) around arched stone window (X in [-2.68, -0.62], Y in [1.05..2.18] + arch radius 1.03)
+    # West wall (-Z) around arched stone window (X in [-2.68, -0.62], Y in [1.05..2.18] + arch radius 1.03)
     S("Arch_Room", add_box("Wall_Back_Under", (-1.65, 0.505, -3.47), (2.06, 1.09, 0.16), mats["wall"], bevel=0.004))
     S("Arch_Room", add_box("Wall_Back_PierL", (-3.11, 1.80, -3.47), (0.86, 3.68, 0.16), mats["wall"], bevel=0.004))
     S("Arch_Room", add_box("Wall_Back_Right", (1.46, 1.80, -3.47), (4.16, 3.68, 0.16), mats["wall"], bevel=0.004))
@@ -256,9 +256,9 @@ def build_architecture(mats: dict[str, bpy.types.Material], S, D) -> None:
     S("Arch_Room", _add_gable_wall("Wall_Gable_N", -3.47, 3.52, y_ridge + 0.04, 3.54, 0.16, mats["wall"]))
     S("Arch_Room", _add_gable_wall("Wall_Gable_S", 3.47, 3.52, y_ridge + 0.04, 3.54, 0.16, mats["wall"]))
 
-    # West slope (solid continuous)
+    # Shelf-side slope (legacy mesh names use the original local axes)
     S("Arch_Room", _add_roof_slope_strip("Roof_West", 0.0, half_span, -3.52, 3.52, y_ridge, y_eave, half_span, 0.12, -1, mats["wall"]))
-    # East slope split cleanly around the Vertical Dormer opening (Z in [1.00, 2.30], X in [1.55, 3.05])
+    # Dormer-side slope split cleanly around the Vertical Dormer opening (Z in [1.00, 2.30], X in [1.55, 3.05])
     S("Arch_Room", _add_roof_slope_strip("Roof_East_N", 0.0, half_span, -3.52, 1.02, y_ridge, y_eave, half_span, 0.12, 1, mats["wall"]))
     S("Arch_Room", _add_roof_slope_strip("Roof_East_S", 0.0, half_span, 2.28, 3.52, y_ridge, y_eave, half_span, 0.12, 1, mats["wall"]))
     S("Arch_Room", _add_roof_slope_strip("Roof_East_Upper", 0.0, 1.56, 0.98, 2.32, y_ridge, y_eave, half_span, 0.12, 1, mats["wall"]))
@@ -303,7 +303,7 @@ def build_architecture(mats: dict[str, bpy.types.Material], S, D) -> None:
     S("Arch_Room", add_box("Dormer_Mul_H", (dm_x_face - 0.015, 4.22, dm_z), (0.032, 0.032, 1.24), mats["wood_dark"], bevel=0.003))
     D(add_uv_panel("Mesh_SkylightGlass", (dm_x_face + 0.035, 4.22, dm_z), 1.22, 0.86, mats["glass"], facing="-X"))
 
-    # 6. South Wall (+Z) Redesigned Arched Oak Door (Arch_BackDoor)
+    # 6. East Wall (+Z) Redesigned Arched Oak Door (Arch_BackDoor)
     # Clean, flush, smoothly tapered medieval stone architrave + keystone + stepped inner reveal
     for sx in (-1, 1):
         S("Arch_BackDoor", add_box(f"Door_Jamb_{sx}", (sx * 0.725, 1.10, 3.35), (0.15, 2.20, 0.09), mats["plinth"], bevel=0.008, bevel_segs=2))
@@ -346,7 +346,7 @@ def build_architecture(mats: dict[str, bpy.types.Material], S, D) -> None:
     S("Arch_BackDoor", add_sphere("Door_KnockerBoss", (0.51, 1.04, 3.336), 0.014, mats["brass"], segs=12, rings=8))
     S("Arch_BackDoor", add_torus("Door_RingHandle", (0.51, 0.99, 3.332), 0.040, 0.0072, mats["brass"], major_segs=24, minor_segs=10, rot_euler=(math.pi * 0.5, 0.0, 0.0)))
 
-    # Wall brass sconces (East sconces cleanly centered between pilasters: -0.60 between -1.20/0.0, 0.50 between 0.0/1.00)
+    # Wall brass sconces (Dormer-side sconces cleanly centered between pilasters: -0.60 between -1.20/0.0, 0.50 between 0.0/1.00)
     for s_name, s_pos, s_dir in [
         ("Sconce_E1", (3.32, 2.05, -0.60), (-1, 0, 0)),
         ("Sconce_E2", (3.32, 2.05, 0.50), (-1, 0, 0)),
@@ -362,7 +362,7 @@ def build_architecture(mats: dict[str, bpy.types.Material], S, D) -> None:
         S("Arch_Room", add_lathe(f"{s_name}_Cup", (arm_end[0], arm_end[1], arm_end[2]), [(0.0, 0.0), (0.016, 0.0), (0.020, 0.030), (0.040, 0.070), (0.056, 0.118), (0.052, 0.120), (0.036, 0.074), (0.016, 0.040), (0.0, 0.034)], mats["lamp_shade"], segs=20))
         D(add_sphere(f"{s_name}_Bulb", (arm_end[0], arm_end[1] + 0.048, arm_end[2]), 0.022, mats["glow"], segs=10, rings=6))
 
-    # 7. North Arched Stone Window (-Z) + Movable Curtains (Curtain_Left / Curtain_Right)
+    # 7. West Arched Stone Window (-Z) + Movable Curtains (Curtain_Left / Curtain_Right)
     S("Arch_Room", add_box("Window_Sill", (-1.65, 1.03, -3.44), (2.34, 0.06, 0.34), mats["plinth"], bevel=0.012))
     # Recessed reveal liners + sill apron molding
     for rx in (-2.655, -0.645):

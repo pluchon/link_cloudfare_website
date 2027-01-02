@@ -37,7 +37,7 @@ def build_bookcase(mats, S):
     # Shallow vaulted niches: layered bentwood, gilt ribs and a compass at the zenith.
     for y, z, half in [(1.84, -1.69, .59), (1.84, -.41, .59), (1, -1.69, .59),
                        (1, -.41, .59), (.16, -1.05, 1.22)]:
-        box("Felt", (-3.332, y+.39, z), (.014, .778, half*2), "velvet")
+        box("Felt", (-3.332, y+.39, z), (.014, .778, half*2), "felt")
         for side in (-1, 1):
             edge = z + side * half
             box("Lining", (-3.31, y+.39, edge), (.044, .78, .038), "wood_mid", .004)
@@ -72,8 +72,8 @@ def build_writing_desk(mats, S):
     box("Desk_Lip", (-1.68, .710, -2.86), (1.975, .02, .851), "wood_dark", .006)
     box("Desk_Apron", (-1.88, .66, -2.86), (1.4, .088, .78), "wood_mid", .006)
     box("Inlaid_Rail", (-1.88, .64, -2.466), (1.36, .007, .009), "brass")
-    box("Desk_Read_Blotter", (-1.26, .766, -2.74), (.72, .006, .48), "velvet", .002)
-    box("Desk_Key_Mat", (-2, .766, -2.84), (.74, .006, .36), "velvet", .002)
+    box("Desk_Read_Blotter", (-1.26, .766, -2.74), (.72, .006, .48), "leather", .002)
+    box("Desk_Key_Mat", (-2, .766, -2.84), (.74, .006, .36), "leather", .002)
     for side in (-1, 1):
         box("Tooling", (-1.26+side*.346, .7694, -2.74), (.002, .001, .455), "gilt")
         box("Tooling", (-1.26, .7694, -2.74+side*.225), (.694, .001, .002), "gilt")

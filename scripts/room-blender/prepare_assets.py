@@ -4,7 +4,7 @@ from pathlib import Path
 from shutil import copyfile
 from PIL import Image, ImageDraw, ImageFilter
 
-OUT = Path(__file__).resolve().parent / "out" / "indirect"
+OUT = Path(__file__).resolve().parent / "out" / "west_window"
 
 
 def prepare_window_gobo() -> None:
@@ -27,11 +27,10 @@ def prepare_baked_webp() -> list[Path]:
     """将 Cycles 烘焙出的 PNG 平滑去噪并压成轻量化 WebP。"""
     specs = [
         ("room_ao.png", "room_ao.webp", 0.35, 88),
-        ("room_dawn_lm.png", "room_dawn_lm.webp", 0.55, 88),
-        ("room_noon_lm.png", "room_noon_lm.webp", 0.55, 88),
-        ("room_noon_closed_lm.png", "room_noon_closed_lm.webp", 0.55, 88),
-        ("room_dusk_lm.png", "room_dusk_lm.webp", 0.55, 88),
-        ("room_night_lm.png", "room_night_lm.webp", 0.55, 88),
+        ("room_noon_lm.png", "room_noon_lm.webp", 0.85, 90),
+        ("room_noon_closed_lm.png", "room_noon_closed_lm.webp", 0.85, 90),
+        ("room_sunset_lm.png", "room_sunset_lm.webp", 0.85, 90),
+        ("room_night_lm.png", "room_night_lm.webp", 0.85, 90),
         ("first_frame.png", "first_frame.webp", 0.0, 86),
     ]
     for src_name, dst_name, blur_r, q in specs:
@@ -43,8 +42,8 @@ def prepare_baked_webp() -> list[Path]:
             continue
         with Image.open(src) as im:
             if dst_name == "room_ao.webp":
-                out_im = im.convert("L").filter(ImageFilter.GaussianBlur(radius=blur_r)).resize((1024, 1024), Image.Resampling.LANCZOS)
-                out_im.save(dst, "WEBP", quality=75, method=6)
+                out_im = im.convert("L").filter(ImageFilter.GaussianBlur(radius=blur_r))
+                out_im.save(dst, "WEBP", quality=86, method=6)
             else:
                 out_im = im.filter(ImageFilter.GaussianBlur(radius=blur_r)) if blur_r > 0 else im
                 out_im.save(dst, "WEBP", quality=q, method=6)

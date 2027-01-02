@@ -14,6 +14,7 @@ import {
   PHYS_MIN_LY,
   physLyToU,
   physRsToU,
+  returnToBaseWeight,
   SCALE_TICKS,
   smooth,
   smoother,
@@ -24,6 +25,14 @@ import {
   uToPhysLy,
   uToPhysRs,
 } from './constants';
+
+it('releases the visited galaxy smoothly and locks the wall to the base', () => {
+  expect(returnToBaseWeight(0)).toBe(0);
+  expect(returnToBaseWeight(U_STARMAP_UI)).toBe(0);
+  expect(returnToBaseWeight((U_STARMAP_UI + U_MAP_REF) / 2)).toBeCloseTo(0.5);
+  expect(returnToBaseWeight(U_MAP_REF)).toBe(1);
+  expect(returnToBaseWeight(1)).toBe(1);
+});
 
 describe('door constants & continuous 2-stratum log scale math', () => {
   it('inverts physical log scale accurately across [6 Rs, 1.4 Gly]', () => {

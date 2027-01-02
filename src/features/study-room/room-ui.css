@@ -189,7 +189,20 @@
 
 .book-spread {
   --paper: #f6efe2;
-  --paper-edge: #eadfce;
+  --paper-edge: #f1e6d1;
+  font-family: var(--font-serif);
+  border-radius: 7px 7px 10px 10px;
+  padding: 3px 5px 8px;
+  background-image: repeating-linear-gradient(
+    0deg,
+    #baa888 0 1px,
+    #f4e6ca 1px 2px,
+    #daccaf 2px 3px
+  );
+  box-shadow:
+    0 4px var(--book-color),
+    0 10px 12px #10090780,
+    0 35px 70px #08040099;
   --ink-main: #1b1a17;
   --ink-sub: #4f4b42;
   --ink-faint: #847d72;
@@ -291,19 +304,27 @@
   inset: 0;
   z-index: 2;
   pointer-events: none;
-  opacity: 0.065;
+  opacity: 0.16;
   mix-blend-mode: multiply;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='0.9'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.38 0.75' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='0.9'/%3E%3C/svg%3E");
 }
 
 .book-page--left {
   flex-direction: row;
   transform-origin: right center;
   transform: rotateY(4.5deg);
-  background-color: var(--paper-edge);
-  background-image:
-    linear-gradient(to left, rgba(42, 34, 22, 0.16) 0%, rgba(42, 34, 22, 0.03) 14%, transparent 32%),
-    repeating-linear-gradient(0deg, rgba(90, 76, 54, 0.024) 0 1px, transparent 1px 28px);
+  border-radius: 5px 45% 8% 6px / 6px 9px 4px 6px;
+  background:
+    linear-gradient(
+      to left,
+      #51361b61,
+      #8b69392e 3%,
+      transparent 13%,
+      #fffaf06b 26%,
+      transparent 62%,
+      #9a73311a
+    ),
+    var(--paper-edge);
 }
 
 .book-endpaper-band {
@@ -489,14 +510,7 @@
 }
 
 .book-spine-crease {
-  background: linear-gradient(
-    to right,
-    rgba(34, 26, 16, 0.16),
-    var(--paper-edge) 32%,
-    rgba(28, 22, 14, 0.26) 50%,
-    var(--paper) 68%,
-    rgba(34, 26, 16, 0.14)
-  );
+  background: linear-gradient(to right, #b7a387, #6f583e 45%, #49341f 50%, #977d61 63%, #b8a48c);
   position: relative;
 }
 
@@ -506,8 +520,9 @@
   top: -2px;
   left: 50%;
   transform: translateX(-50%);
-  width: 8px;
-  height: 24px;
+  width: 12px;
+  height: 48px;
+  z-index: 2;
   background: var(--book-color, var(--room-accent));
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
 }
@@ -516,15 +531,18 @@
   flex-direction: column;
   transform-origin: left center;
   transform: rotateY(-4.5deg);
-  background-color: var(--paper);
-  background-image:
+  border-radius: 45% 5px 6px 8% / 9px 6px 6px 4px;
+  background:
     linear-gradient(
       to right,
-      rgba(42, 34, 22, 0.14) 0%,
-      rgba(42, 34, 22, 0.025) 14%,
-      transparent 32%
+      #4e30176b,
+      #8b693930 4%,
+      transparent 16%,
+      #fffdf66b 28%,
+      transparent 63%,
+      #9a73311c
     ),
-    repeating-linear-gradient(0deg, rgba(90, 76, 54, 0.024) 0 1px, transparent 1px 28px);
+    var(--paper);
 }
 
 .book-close-x {
@@ -610,6 +628,8 @@
 
 .book-excerpt {
   margin: 0;
+  text-indent: 2em;
+  letter-spacing: 0.035em;
   font-size: 0.85rem;
   line-height: 1.8;
   color: var(--ink-sub);
@@ -760,8 +780,34 @@
   background: var(--room-line-strong);
 }
 
+[data-room-mode]:not([data-next="night"]) .room-moon,
+[data-room-mode]:not([data-next="sunset"]) .room-sunset,
+[data-room-mode]:not([data-next="day"]) .room-sun {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-room-mode] svg > * {
+    transform-origin: 50% 90%;
+    animation: room-orbit 0.8s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  }
+}
+
+@keyframes room-orbit {
+  from {
+    opacity: 0;
+    transform: translateY(8px) rotate(-35deg);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg);
+  }
+}
+
 /* ---- 望远镜目镜 HUD ---- */
+
 .scope-hud {
+  --lens-radius: 33.5vmin;
   position: fixed;
   inset: 0;
   z-index: 38;
@@ -803,6 +849,10 @@
   width: 100%;
   height: 100%;
   display: block;
+}
+
+:root[data-theme="light"] .scope-hud__optics :is(line, circle:not(:first-of-type)) {
+  stroke: rgba(71, 49, 31, 0.42);
 }
 
 .scope-hud__actions {
@@ -1076,6 +1126,10 @@
   .room-dock__tool {
     width: 1.85rem;
     height: 2rem;
+  }
+
+  .scope-hud {
+    --lens-radius: min(42vw, 33vh);
   }
 
   .scope-hud__mask {

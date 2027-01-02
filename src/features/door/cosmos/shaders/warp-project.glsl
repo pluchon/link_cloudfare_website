@@ -5,4 +5,4 @@
     #endif
     warpPos = modelMatrix * warpPos;
     mvPosition = viewMatrix * vec4(spaceWarp(warpPos.xyz), 1.0);
-    gl_Position = warpClip(projectionMatrix * mvPosition);
+    gl_Position = projectionMatrix * mvPosition;

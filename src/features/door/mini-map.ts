@@ -72,7 +72,6 @@ export function renderMiniMap(
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
 
-  // 水平包络 ±255、垂直包络 [-112, +168]（顶部预留高拱星云与晕边余量），cyScreen 落于 0.64h 保证顶部绝不截断
   const yaw = -0.34 + Math.sin(simTime * 0.12) * 0.16;
   const pitch = 0.4;
   const cy = Math.cos(yaw);
@@ -81,18 +80,18 @@ export function renderMiniMap(
   const sp = Math.sin(pitch);
   const scale = Math.min(w * 0.00168, h * 0.00268);
   const cx = w * 0.5;
-  const cyScreen = h * 0.64;
+  const cyScreen = h * 0.5;
 
-  const project = (x: number, y: number, z: number) => {
+  const dot = { x: 0, y: 0 };
+  const project = (x: number, y: number, z: number, out = { x: 0, y: 0 }) => {
     const rx = x * cy - z * sy;
     const rz = x * sy + z * cy;
     const ry = y * cp - rz * sp;
     const tz = y * sp + rz * cp;
-    const persp = 460 / Math.max(460 + tz, 150);
-    return {
-      x: cx + rx * scale * persp,
-      y: cyScreen - ry * scale * persp,
-    };
+    const persp = 460 / Math.max(460 - tz, 150);
+    out.x = cx + rx * scale * persp;
+    out.y = cyScreen - ry * scale * persp;
+    return out;
   };
 
   // 2. φ 黄金分割同心星盘环（20 -> 32.4 -> 52.4 -> 84.7 -> 137.1 -> 196）
@@ -160,10 +159,10 @@ export function renderMiniMap(
 
   // 6. 纤维网细星点
   ctx.globalAlpha = 0.62;
+  ctx.fillStyle = '#acd2ed';
   for (let i = 0; i < miniPoints.length; i++) {
     const pt = miniPoints[i];
-    const p = project(pt.x, pt.y, pt.z);
-    ctx.fillStyle = pt.color;
+    const p = project(pt.x, pt.y, pt.z, dot);
     ctx.fillRect(p.x - 0.5, p.y - 0.5, 1.0, 1.0);
   }
   ctx.globalAlpha = 1;

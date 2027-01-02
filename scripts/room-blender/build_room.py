@@ -1,8 +1,4 @@
-"""Blender 5.3 headless orchestrator for the 360° Medieval Scholar's Study Room.
-
-Run:
-    "C:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe" --background --python scripts/room-blender/build_room.py
-"""
+"""Historical room assembly recipe. Only for an empty Blender MCP session without existing assets."""
 from __future__ import annotations
 
 import sys
@@ -20,11 +16,11 @@ from room_pkg.furniture import build_furniture
 from room_pkg.materials import create_materials
 from room_pkg.rest_nook import build_rest_nook
 from room_pkg.scholar_corner import build_scholar_corner
-from room_pkg.utils import clear_scene
+from room_pkg.utils import require_empty_project
 
 
 def build_scene() -> None:
-    clear_scene()
+    require_empty_project()
     mats = create_materials()
     static_groups: dict[str, list[bpy.types.Object]] = {}
     dynamic_objs: list[bpy.types.Object] = []

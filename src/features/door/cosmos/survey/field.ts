@@ -2,7 +2,7 @@ import { canPrefetch } from '@shared/utils/network';
 import * as THREE from 'three';
 import { pointField } from '../point-field';
 import type { MiniPoint } from '../starmap';
-import { decodeSurvey } from './coordinates';
+import { surveyLayer } from './coordinates';
 import detailUrl from './detail.bin?url';
 import overviewUrl from './overview.bin?url';
 
@@ -11,93 +11,114 @@ const layers = [
   { url: detailUrl, count: 23676 },
 ];
 
-function galaxyField(positions: Float32Array) {
+function galaxyField(positions: Float32Array, density: Uint8Array) {
   const colors = new Float32Array(positions.length);
   const sizes = new Float32Array(positions.length / 3);
   // Magnitudes and colours are illustrative, never used to place galaxies.
   for (let i = 0; i < sizes.length; i++) {
-    const blue = i % 5 < 3;
-    colors[i * 3] = blue ? 0.48 : 1;
-    colors[i * 3 + 1] = blue ? 0.74 : 0.75;
-    colors[i * 3 + 2] = blue ? 1 : 0.54;
-    sizes[i] = i % 29 === 0 ? 7 : 1.8 + (i % 11) * 0.18;
+    const weight = (density[i] / 255) ** 2;
+    const light = 0.13 + 0.87 * weight;
+    const warm = i % 7 === 0;
+    colors[i * 3] = light * (warm ? 1 : 0.58);
+    colors[i * 3 + 1] = light * (warm ? 0.75 : 0.81);
+    colors[i * 3 + 2] = light * (warm ? 0.51 : 1);
+    sizes[i] = 1.55 + weight * 0.8 + (i % 19 === 0 ? 0.65 : 0);
   }
   return pointField(positions, colors, sizes);
 }
 
-export function createSurvey(group: THREE.Group, mini: MiniPoint[], status?: HTMLButtonElement) {
+export function createSurvey(group: THREE.Group, mini: MiniPoint[]) {
   const controller = new AbortController();
   const loaded: ReturnType<typeof pointField>[] = [];
   const appeared: number[] = [];
+  const threads = new THREE.LineSegments(
+    new THREE.BufferGeometry(),
+    new THREE.LineBasicMaterial({
+      color: 0x8bcfff,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      toneMapped: false,
+    }),
+  );
+  threads.visible = false;
   let waiting = false;
-  let failed = false;
-  let detail = false;
+  let inView = false;
+  let failures = 0;
+  let retryAt = 0;
 
-  async function request() {
-    if (waiting || failed || controller.signal.aborted || loaded.length >= (detail ? 2 : 1)) return;
+  function request(count: number, now: number) {
+    if (waiting || controller.signal.aborted || loaded.length >= count) return;
+    if (failures >= 2 || now < retryAt) return;
     waiting = true;
-    const index = loaded.length;
+    void loadLayer(loaded.length);
+  }
+
+  async function loadLayer(index: number) {
     const { url, count } = layers[index];
     try {
       const response = await fetch(url, { signal: controller.signal });
       if (!response.ok) throw new Error(`Survey HTTP ${response.status}`);
       const buffer = await response.arrayBuffer();
       if (controller.signal.aborted) return;
-      const points = decodeSurvey(buffer, count);
-      const field = galaxyField(points);
-      field.points.rotation.x = -0.09;
+      const { points, density, ridges } = surveyLayer(buffer, count, index === 0);
+      const field = galaxyField(points, density);
       group.add(field.points);
       loaded.push(field);
       appeared.push(performance.now());
       if (!index) {
-        for (let i = 0; i < points.length; i += 24) {
+        threads.geometry.setAttribute('position', new THREE.BufferAttribute(ridges, 3));
+        group.add(threads);
+        for (let i = 0; i < points.length; i += 12) {
           mini.push({
-            x: points[i] * 0.78,
-            y: points[i + 1] * 0.78,
-            z: points[i + 2] * 0.78,
-            color: '#acd2ed',
+            x: points[i],
+            y: points[i + 1],
+            z: points[i + 2],
           });
         }
       }
-      if (status) status.hidden = true;
-    } catch {
+      failures = 0;
+    } catch (error) {
       if (controller.signal.aborted) return;
-      failed = true;
-      if (status) {
-        status.textContent = index ? '当前为概览 · 重试细节' : '巡天数据未载入 · 重试';
-        status.hidden = false;
-      }
+      // Each visible layer gets one delayed retry. A new visit can try again.
+      failures++;
+      retryAt = performance.now() + 2000;
+      if (import.meta.env.DEV) console.warn('Survey load failed', url, error);
     } finally {
       waiting = false;
     }
-    if (detail && loaded.length === 1 && !failed) void request();
   }
-  function retry() {
-    failed = false;
-    void request();
-  }
-  status?.addEventListener('click', retry);
   return {
     warm() {
-      if (canPrefetch()) void request();
+      if (!failures && canPrefetch()) request(1, performance.now());
     },
-    update(u: number, distance: number, ratio: number, lite: boolean) {
-      if (u < 0.76) {
-        detail = false;
+    update(u: number, ratio: number, lite: boolean) {
+      if (!inView && u >= 0.76) {
+        failures = 0;
+        retryAt = 0;
+      }
+      inView = u >= 0.76;
+      threads.visible = inView && loaded.length > 0;
+      if (!inView) {
         for (const field of loaded) field.points.visible = false;
         return;
       }
-      detail = u > 0.88 && !lite && canPrefetch();
-      if (!waiting && !failed && (!loaded.length || (detail && loaded.length < 2))) void request();
       const now = performance.now();
+      const detail = u > 0.88 && !lite && canPrefetch();
+      request(detail ? 2 : 1, now);
       const fade = THREE.MathUtils.smoothstep(u, 0.76, 0.91);
       const full = loaded.length > 1 ? THREE.MathUtils.smoothstep(now - appeared[1], 0, 800) : 0;
-      // Compress distance for the chart, keeping the measured axes at identical scale.
-      const scale = distance * 0.0041 * Math.exp((0.94 - u) * 3);
+      // The local fit describes density, not physical links. Fade at close range.
+      if (threads.visible) {
+        threads.material.opacity =
+          THREE.MathUtils.smoothstep(now - appeared[0], 0, 800) *
+          THREE.MathUtils.smoothstep(u, 0.85, 0.94) *
+          (0.19 - 0.08 * full);
+      }
       for (let i = 0; i < loaded.length; i++) {
-        const alpha = i === 0 ? 0.61 - 0.3 * full : 0.24;
+        const alpha = i === 0 ? 1 - 0.37 * full : 0.6;
         loaded[i].show(
-          scale,
+          1,
           fade * alpha * THREE.MathUtils.smoothstep(now - appeared[i], 0, 800),
           ratio,
         );
@@ -105,7 +126,9 @@ export function createSurvey(group: THREE.Group, mini: MiniPoint[], status?: HTM
     },
     dispose() {
       controller.abort();
-      status?.removeEventListener('click', retry);
+      threads.removeFromParent();
+      threads.geometry.dispose();
+      threads.material.dispose();
       for (const field of loaded) field.dispose();
     },
   };
