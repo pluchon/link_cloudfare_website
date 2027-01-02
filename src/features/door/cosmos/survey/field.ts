@@ -1,4 +1,5 @@
 import { canPrefetch } from '@shared/utils/network';
+import { mulberry32 } from '@shared/utils/prng';
 import * as THREE from 'three';
 import { pointField } from '../point-field';
 import type { MiniPoint } from '../starmap';
@@ -22,7 +23,43 @@ function galaxyField(positions: Float32Array, density: Uint8Array) {
     colors[i * 3] = light * (warm ? 1 : 0.58);
     colors[i * 3 + 1] = light * (warm ? 0.75 : 0.81);
     colors[i * 3 + 2] = light * (warm ? 0.51 : 1);
-    sizes[i] = 1.55 + weight * 0.8 + (i % 19 === 0 ? 0.65 : 0);
+    sizes[i] = 1.47 + weight * 0.66 + (i % 19 === 0 ? 0.65 : 0);
+  }
+  return pointField(positions, colors, sizes);
+}
+
+// 只在已有密度主轴附近采样表现纤维，不改变观测点或向缩略图添加模拟星系。
+function filamentField(ridges: Float32Array) {
+  const random = mulberry32(1701);
+  const samples = 8;
+  const count = (ridges.length / 6) * samples;
+  const positions = new Float32Array(count * 3);
+  const colors = new Float32Array(count * 3);
+  const sizes = new Float32Array(count);
+  const start = new THREE.Vector3();
+  const end = new THREE.Vector3();
+  const point = new THREE.Vector3();
+  const bend = new THREE.Vector3();
+  let index = 0;
+  for (let i = 0; i < ridges.length; i += 6) {
+    start.fromArray(ridges, i);
+    end.fromArray(ridges, i + 3);
+    bend.set(random() - 0.5, random() - 0.5, random() - 0.5).multiplyScalar(1.6);
+    const width = 0.45 + random() * 1.1;
+    for (let j = 0; j < samples; j++, index++) {
+      const t = (j + random()) / samples;
+      const taper = 4 * t * (1 - t);
+      point.lerpVectors(start, end, t).addScaledVector(bend, taper);
+      const spread = width * (1.5 - taper);
+      positions[index * 3] = point.x + (random() - 0.5) * spread;
+      positions[index * 3 + 1] = point.y + (random() - 0.5) * spread;
+      positions[index * 3 + 2] = point.z + (random() - 0.5) * spread;
+      const light = taper * (0.45 + random() * 0.55);
+      colors[index * 3] = light * 0.34;
+      colors[index * 3 + 1] = light * 0.67;
+      colors[index * 3 + 2] = light;
+      sizes[index] = 1.35 + random() * 0.6;
+    }
   }
   return pointField(positions, colors, sizes);
 }
@@ -31,17 +68,7 @@ export function createSurvey(group: THREE.Group, mini: MiniPoint[]) {
   const controller = new AbortController();
   const loaded: ReturnType<typeof pointField>[] = [];
   const appeared: number[] = [];
-  const threads = new THREE.LineSegments(
-    new THREE.BufferGeometry(),
-    new THREE.LineBasicMaterial({
-      color: 0x8bcfff,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      toneMapped: false,
-    }),
-  );
-  threads.visible = false;
+  let threads: ReturnType<typeof pointField> | undefined;
   let waiting = false;
   let inView = false;
   let failures = 0;
@@ -67,8 +94,8 @@ export function createSurvey(group: THREE.Group, mini: MiniPoint[]) {
       loaded.push(field);
       appeared.push(performance.now());
       if (!index) {
-        threads.geometry.setAttribute('position', new THREE.BufferAttribute(ridges, 3));
-        group.add(threads);
+        threads = filamentField(ridges);
+        group.add(threads.points);
         for (let i = 0; i < points.length; i += 12) {
           mini.push({
             x: points[i],
@@ -98,8 +125,8 @@ export function createSurvey(group: THREE.Group, mini: MiniPoint[]) {
         retryAt = 0;
       }
       inView = u >= 0.76;
-      threads.visible = inView && loaded.length > 0;
       if (!inView) {
+        if (threads) threads.points.visible = false;
         for (const field of loaded) field.points.visible = false;
         return;
       }
@@ -108,13 +135,13 @@ export function createSurvey(group: THREE.Group, mini: MiniPoint[]) {
       request(detail ? 2 : 1, now);
       const fade = THREE.MathUtils.smoothstep(u, 0.76, 0.91);
       const full = loaded.length > 1 ? THREE.MathUtils.smoothstep(now - appeared[1], 0, 800) : 0;
-      // The local fit describes density, not physical links. Fade at close range.
-      if (threads.visible) {
-        threads.material.opacity =
-          THREE.MathUtils.smoothstep(now - appeared[0], 0, 800) *
+      threads?.show(
+        1,
+        THREE.MathUtils.smoothstep(now - appeared[0], 0, 800) *
           THREE.MathUtils.smoothstep(u, 0.85, 0.94) *
-          (0.19 - 0.08 * full);
-      }
+          (0.49 - 0.22 * full),
+        ratio,
+      );
       for (let i = 0; i < loaded.length; i++) {
         const alpha = i === 0 ? 1 - 0.37 * full : 0.6;
         loaded[i].show(
@@ -126,9 +153,7 @@ export function createSurvey(group: THREE.Group, mini: MiniPoint[]) {
     },
     dispose() {
       controller.abort();
-      threads.removeFromParent();
-      threads.geometry.dispose();
-      threads.material.dispose();
+      threads?.dispose();
       for (const field of loaded) field.dispose();
     },
   };

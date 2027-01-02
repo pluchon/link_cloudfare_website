@@ -1,4 +1,4 @@
-import { Group } from 'three';
+import { Group, Points } from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createSurvey } from './field';
 
@@ -31,6 +31,9 @@ it('bounds silent retries and lets a new visit recover without loading detail on
   await vi.waitFor(() => expect(group.children).toHaveLength(2));
   draw();
   expect(fetch).toHaveBeenCalledTimes(3);
+  expect(group.children.every((layer) => layer instanceof Points)).toBe(true);
+  survey.update(0, 1, true);
+  expect(group.children.every((layer) => !layer.visible)).toBe(true);
   survey.dispose();
   expect(group.children).toHaveLength(0);
 });

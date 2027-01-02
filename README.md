@@ -1,69 +1,37 @@
-![personal-website-poster](https://zlhimage.oss-cn-guangzhou.aliyuncs.com/item_picture/personal_website/20261007214017035.png)
+![儒雅的诺诺的学习基地海报](https://zlhimage.oss-cn-guangzhou.aliyuncs.com/item_picture/personal_website/20261007214017035.png)
 
 # 儒雅的诺诺的学习基地
 
-个人静态网站仓库，在线地址：[www.nuonuoya.cn](https://www.nuonuoya.cn)。  
-基于 Astro 5 构建，推送到 `main` 后由 Cloudflare Pages 自动部署，媒体资源托管在阿里云 OSS。
+[去书房坐坐](https://www.nuonuoya.cn/) · [逛逛星海](https://www.nuonuoya.cn/door/) · [翻翻画廊](https://www.nuonuoya.cn/gallery/) · [玩会儿游戏](https://www.nuonuoya.cn/game/) · [关于我](https://www.nuonuoya.cn/about/)
 
-## 技术栈
+我是诺诺，平时写 AI 应用和 Java 后端，也爱给自己做些顺手的小工具。天晴了就去海边踩踩浪，下雨了就泡杯茶，坐在窗边看云、画画。好多点子，都是沿着江边走着走着冒出来的。
 
-- **框架**：Astro 5（`output: 'static'`）+ Preact + Tailwind CSS v4
-- **图形与检索**：Three.js、GLSL（`vite-plugin-glsl`）、`pinyin-pro`、`opencc-js`
-- **工程检查**：TypeScript（`astro check`）、Biome、Vitest
-- **部署与边缘层**：Cloudflare Pages + Pages Functions（Turnstile 闸门与旧路径 301 重定向）
+有的点子后来做成了小游戏，有的折腾了好几天，只留下一篇踩坑笔记。进了书房，随手从书架上抽一本，就能翻到这些故事。
 
-## 目录结构
+我从小就喜欢天文，所以还在窗边摆了一架望远镜。把书房切到夜晚，凑近目镜，就能从这里一路逛到斯隆长城。
 
-```text
-├── docs/                # 站点架构与模块现状详述
-├── functions/           # Cloudflare Pages Functions（验证闸门与路由重定向）
-├── public/              # 静态资源（favicon、Draco 解码器、3D 书房材质、_routes.json；零外部字体）
-├── scripts/             # 构建校验、Blender 无头建模与真实采样音频管线
-└── src/
-    ├── config/          # 站点配置与分类定义
-    ├── content/         # 零 frontmatter Markdown 内容源
-    ├── features/        # 页面交互岛与客户端模块（搜索、主题切换、3D 书房、门户、鹈鹕骑车）
-    ├── game/            # 果冻 2048 和游戏音频缓存
-    ├── layouts/         # 页面布局
-    ├── lib/             # 内容读取与检索引擎
-    ├── loaders/         # 自定义 Markdown 加载器与元信息解析
-    ├── pages/           # 静态路由与动态分类路由
-    ├── plugins/         # Remark 插件
-    ├── room/            # 书房构建管线写入的资源清单和书脊色表
-    └── shared/          # 公共工具、OSS 辅助、共享 3D 底座与 Tailwind 变量
-```
+## 这座基地是怎么搭的
 
-## 内容写法
-
-文章直接放在 `src/content/<分类>/` 目录下，不写 YAML frontmatter，图片与音视频统一填 OSS 链接：
-
-```markdown
-# 文章标题
-
-> 一句话简介
-
-![封面](https://你的图床域名/cover.webp)
-
-> tags: [Astro, 静态网站]
-> date: 2026-11-18
-
-正文内容
-```
-
-- 第一个 `#` 为标题，紧跟的 `>` 为简介，所在目录名即分类，文件名以 `_` 开头表示草稿。
-- 完整格式说明见：[文章](./src/content/content_format.md) · [关于](./src/content/profile_format.md) · [游戏](./src/content/game_format.md)。
+- **页面与搜索**　Astro 5 在构建时生成静态页面、RSS 和搜索索引。页面使用 Tailwind CSS 4 和 Preact，搜索在浏览器里完成，支持拼音、注音和简繁混输。
+- **书房与星图**　Three.js 和 GLSL 负责渲染。书架上每本书的厚度随文章长短变化，窗外的天空和望远镜共用同一套昼夜状态。斯隆长城的星系分布取自 [SDSS DR17 巡天数据](./scripts/door-blender/README.md)，通往各栏目的星系是导航示意。
+- **资源与部署**　书房模型、光照和缩略图随站点同源发布，文章图片和音频托管在阿里云 OSS。推送到 `main` 后，Cloudflare Pages 自动构建部署，Pages Functions 负责 Turnstile 验证和旧链接重定向。
 
 ## 本地运行与构建
 
-需要 **Node.js 22**：
+使用 **Node.js 22**，在仓库根目录安装依赖并启动开发服务器。
 
 ```bash
-npm install
-npm run dev      # 本地开发：http://127.0.0.1:4321（不含 Pages Functions）
-npm run check    # Astro / Functions 类型检查 + Biome 校验
-npm test         # Vitest 单元测试
-npm run build    # 日期校验 + 静态构建，输出到 dist/
-npm run preview  # 预览 dist/ 构建产物
+npm ci
+npm run dev
 ```
 
-> 修改代码或内容前可先看 [AGENTS.md](./AGENTS.md)。
+默认访问 [localhost:4321](http://localhost:4321/)。本地开发和静态预览都不运行 Pages Functions。
+
+| 命令 | 用途 |
+| --- | --- |
+| `npm run check` | 检查 Astro 和 Functions 的类型，并运行 Biome |
+| `npm test -- --maxWorkers=1` | 串行运行 Vitest 测试 |
+| `npm run build` | 校验发布日期，再将静态站点构建到 `dist/` |
+| `npm run preview` | 在本地预览上一次构建的结果 |
+
+动手改代码前，可以先看[协作约定](./AGENTS.md)。想了解书房的光照、黑洞的成像或游戏的实现，可以接着读[场景与架构说明](./docs/site-architecture.md)。

@@ -57,7 +57,7 @@ import {
   warpObject,
   warpScale,
 } from './cosmos/warp';
-import { createLabelLayout, show, type Tag } from './labels';
+import { createLabelLayout, fixedPanelBounds, show, type Tag } from './labels';
 import { type LoaderUI, travel } from './loader';
 import { renderMiniMap } from './mini-map';
 import { updateMonumentSvg } from './monument-titles';
@@ -540,11 +540,16 @@ export function mountDoor(options: DoorOptions): DoorController {
       starMap.group.position.copy(hubAnchor).multiplyScalar(-smScale);
       baseCore.position.copy(hubAnchor).multiplyScalar(-smScale);
     }
+    selectHub(node);
+  }
+
+  function selectHub(node: StarNodeSpec) {
     activeHub = node;
     holeCenter.copy(ORIGIN);
     holeTheme = node.holeTheme ?? 0;
     const [rx, rz] = node.diskTilt ?? [0, 0];
     setDiskTilt(rx, rz);
+    options.hole.label.setAttribute('href', node.id === 'base' ? target : (node.href ?? target));
     holeTextEl.textContent =
       node.id === 'base' ? baseHoleText : `进入${node.targetLabel ?? node.name}`;
     measure(options.hole);
@@ -575,6 +580,22 @@ export function mountDoor(options: DoorOptions): DoorController {
     for (const tag of allTags) measure(tag);
   }
 
+  // Measure the fixed HUD on layout changes, never once per moving probe.
+  let miniBounds: ReturnType<typeof fixedPanelBounds> | undefined;
+  let titleBounds: DOMRect | undefined;
+  let plaqueBounds: DOMRect | undefined;
+  function measurePanels() {
+    miniBounds = sm && fixedPanelBounds(sm.miniBtn);
+    titleBounds = copy.getBoundingClientRect();
+    plaqueBounds = sm?.barTitle.getBoundingClientRect();
+  }
+  const panels = new ResizeObserver(measurePanels);
+  panels.observe(copy);
+  if (sm) {
+    panels.observe(sm.miniBtn);
+    panels.observe(sm.barTitle);
+  }
+
   function resize() {
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
@@ -596,6 +617,7 @@ export function mountDoor(options: DoorOptions): DoorController {
     camera.updateProjectionMatrix();
     holeUniforms.uAspect.value = camera.aspect;
     measureLabels();
+    measurePanels();
   }
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
@@ -637,6 +659,10 @@ export function mountDoor(options: DoorOptions): DoorController {
     if (!force && uiMode === lastUiMode) return;
     lastUiMode = uiMode;
     sm.miniBtn.dataset.mode = uiMode;
+    sm.miniBtn.setAttribute(
+      'aria-label',
+      uiMode === 'galaxy' ? '返回斯隆长城星图' : '进入斯隆长城星图',
+    );
     sm.layer.dataset.mode = uiMode;
     hud.guide.dataset.mode = uiMode;
     sm.scaleRoot.dataset.mode = 'free';
@@ -836,11 +862,7 @@ export function mountDoor(options: DoorOptions): DoorController {
       scaleU = clamp01(toU);
       if (centerOnMapEnd) {
         hubAnchor.copy(ORIGIN);
-        activeHub = baseNode;
-        holeTheme = 0;
-        setDiskTilt(0, 0);
-        holeTextEl.textContent = baseHoleText;
-        measure(options.hole);
+        selectHub(baseNode);
       }
       const rig = computeScaleRig(scaleU);
       const dir = toDir ? toDir.clone().normalize() : curDir.clone();
@@ -1087,6 +1109,7 @@ export function mountDoor(options: DoorOptions): DoorController {
     if (overHole(n.x, n.y)) dive();
   };
   const onHoleLabel = (e: MouseEvent) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     dive();
   };
@@ -1341,8 +1364,6 @@ export function mountDoor(options: DoorOptions): DoorController {
     return projectWorld(p);
   }
 
-  // 引线：从端点斜着出去一段，再水平拉到文字下面。右边放不下翻到左边；
-  // 两边都放不下（窄屏）就竖直往上引
   const tagPosTmp = new THREE.Vector3();
   const azLabelCache = sm ? sm.azimuthLabels.map(() => '') : [];
   let lastThumbPct = '';
@@ -1852,7 +1873,10 @@ export function mountDoor(options: DoorOptions): DoorController {
     const baseTagsOn =
       isBaseNow && (mode === 'deck' || mode === 'leaving' || (mode === 'free' && scaleU < 0.15));
     const outerHoleTagOn = !isBaseNow && mode === 'free' && scaleU < 0.15;
-    beginFrame();
+    beginFrame(
+      baseTagsOn || outerHoleTagOn ? miniBounds : undefined,
+      onDeck > 0 ? titleBounds : !baseTagsOn ? plaqueBounds : undefined,
+    );
     const holeOn = placeHoleTag(baseTagsOn || outerHoleTagOn);
     // 横向光晕只属于侧视：越接近俯视越淡，正上方往下看时它就是一道莫名其妙的横线
     const edgeOn =
@@ -1928,6 +1952,7 @@ export function mountDoor(options: DoorOptions): DoorController {
       if (miniPointerOff !== lastMiniPointerOff) {
         lastMiniPointerOff = miniPointerOff;
         sm.miniBtn.style.pointerEvents = miniPointerOff ? 'none' : '';
+        sm.miniBtn.inert = miniPointerOff;
       }
     }
 
@@ -2036,6 +2061,7 @@ export function mountDoor(options: DoorOptions): DoorController {
       cancelAnimationFrame(readyRaf2);
       cancelAnimationFrame(raf);
       observer.disconnect();
+      panels.disconnect();
       controls.dispose();
       canvas.removeEventListener('pointerdown', onDown);
       canvas.removeEventListener('pointermove', onMove);
