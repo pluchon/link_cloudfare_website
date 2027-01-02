@@ -40,51 +40,44 @@ const summary = entry?.data.summary ?? '';
             </div>
           </dl>
 
-          <section class="jelly__ladder">
-            <h2 class="jelly__label">合成进度 <span>2 → 8192</span></h2>
+          <section class="jelly__ladder" aria-label="合成进度">
             <ol class="jelly__ladder-dots" data-ladder></ol>
           </section>
 
           <div class="jelly__actions">
-            <button type="button" class="jelly-btn" data-pause aria-pressed="false">
+            <button type="button" class="jelly-btn jelly-btn--icon" data-pause aria-pressed="false" aria-label="暂停" title="暂停">
               <svg class="jelly-btn__icon jelly-btn__icon--on" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M9 6v12M15 6v12" />
               </svg>
               <svg class="jelly-btn__icon jelly-btn__icon--off" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M8 5.5v13l10.5-6.5z" />
               </svg>
-              <span data-text>暂停</span>
             </button>
-            <button type="button" class="jelly-btn jelly-btn--sound" data-mute aria-pressed="true">
+            <button type="button" class="jelly-btn jelly-btn--icon jelly-btn--sound" data-mute aria-pressed="true" aria-label="音效" title="音效">
               <svg class="jelly-btn__icon" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" />
                 <path class="jelly-btn__wave" d="M15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10" />
                 <path class="jelly-btn__mute" d="M16 9.5l5 5M21 9.5l-5 5" />
               </svg>
-              <span data-text>音效</span>
             </button>
-            <button type="button" class="jelly-btn" data-restart>
+            <button type="button" class="jelly-btn jelly-btn--icon" data-restart aria-label="重开" title="重开">
               <svg class="jelly-btn__icon" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M5.5 12a6.5 6.5 0 1 0 2-4.7" />
                 <path d="M5 4.5v3.8h3.8" />
               </svg>
-              <span data-text>重开</span>
             </button>
-          </div>
-        </div>
-
-        <section class="jelly__records" data-records-box aria-labelledby="jelly-records-title">
-          <header class="jelly__records-head">
-            <h2 class="jelly__label" id="jelly-records-title">本机成绩记录</h2>
-            <button type="button" class="jelly-btn jelly-btn--mini" data-clear-records>
+            <button type="button" class="jelly-btn jelly-btn--clear" data-clear-records>
               <svg class="jelly-btn__icon" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M5 7h14M10 7V5h4v2" />
                 <path d="M7 7l.8 12h8.4L17 7" />
                 <path class="jelly-btn__pink" d="M10.5 11v4.5M13.5 11v4.5" />
               </svg>
-              <span>清空本机成绩</span>
+              <span>删除本机记录</span>
             </button>
-          </header>
+          </div>
+        </div>
+
+        <section class="jelly__records" data-records-box aria-label="本机成绩记录">
           <table class="jelly__table" data-records-table>
             <thead>
               <tr>
@@ -98,8 +91,71 @@ const summary = entry?.data.summary ?? '';
             <tbody data-records></tbody>
           </table>
           <figure class="jelly__empty" data-records-empty hidden>
-            <img class="jelly__empty-art jelly__empty-art--day" src={jelly2048Art.emptyRecords.light} alt="" loading="lazy" />
-            <img class="jelly__empty-art jelly__empty-art--night" src={jelly2048Art.emptyRecords.dark} alt="" loading="lazy" />
+            <svg class="jelly__empty-svg" viewBox="0 0 240 128" fill="none" aria-hidden="true">
+              <!-- 底线与细小星泡点缀 -->
+              <line x1="16" y1="115" x2="224" y2="115" stroke="var(--line-strong)" stroke-width="1" stroke-dasharray="3 4" />
+              <path d="M42 22Q42 27 47 27Q42 27 42 32Q42 27 37 27Q42 27 42 22Z" stroke="var(--icon-pink)" stroke-width="1.2" stroke-linejoin="round" />
+              <circle cx="174" cy="25" r="2.8" stroke="var(--j-mint)" stroke-width="1.2" opacity="0.7" />
+              <circle cx="182" cy="19" r="1.5" stroke="var(--j-amber)" stroke-width="1.1" opacity="0.7" />
+
+              <!-- 后排居中：大号香芋紫布丁果冻（温柔眯眼笑） -->
+              <g style="color: var(--j-purple)">
+                <path d="M120 17C146 17 160 35 164 65C167 88 168 104 154 110C141 114 99 114 86 110C72 104 73 88 76 65C80 35 94 17 120 17Z" fill="var(--bg)" />
+                <path d="M120 17C146 17 160 35 164 65C167 88 168 104 154 110C141 114 99 114 86 110C72 104 73 88 76 65C80 35 94 17 120 17Z" fill="currentColor" fill-opacity="0.17" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" />
+                <path d="M90 41C94 29 104 24 115 23" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity="0.55" />
+                <path d="M102 48Q107 42.5 112 48M128 48Q133 42.5 138 48" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" />
+                <path d="M116 53.5Q120 58 124 53.5" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" />
+                <ellipse cx="97" cy="53" rx="3.4" ry="1.7" fill="var(--icon-pink)" opacity="0.65" />
+                <ellipse cx="143" cy="53" rx="3.4" ry="1.7" fill="var(--icon-pink)" opacity="0.65" />
+              </g>
+
+              <!-- 中排偏左：中大号冰蓝麻薯果冻（猫嘴 • ω •） -->
+              <g style="color: var(--j-blue)">
+                <path d="M51 45C71 44 83 58 85 81C87 98 82 109 70 112C57 114 33 114 23 111C13 107 13 93 17 75C21 56 33 46 51 45Z" fill="var(--bg)" />
+                <path d="M51 45C71 44 83 58 85 81C87 98 82 109 70 112C57 114 33 114 23 111C13 107 13 93 17 75C21 56 33 46 51 45Z" fill="currentColor" fill-opacity="0.17" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                <path d="M27 63C31 54 39 50 47 50" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" opacity="0.55" />
+                <circle cx="37.5" cy="68" r="1.95" fill="currentColor" />
+                <circle cx="55.5" cy="68" r="1.95" fill="currentColor" />
+                <path d="M42 72.2Q44.3 76 46.5 72.8Q48.7 76 51 72.2" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" />
+                <ellipse cx="32" cy="72.5" rx="3" ry="1.5" fill="var(--icon-pink)" opacity="0.65" />
+                <ellipse cx="61" cy="72.5" rx="3" ry="1.5" fill="var(--icon-pink)" opacity="0.65" />
+              </g>
+
+              <!-- 中排偏右：中号杏黄波浪布丁果冻（元气眨眼 > ᴗ •） -->
+              <g style="color: var(--j-amber)">
+                <path d="M168 48C174 43 181 46 187 44C194 42 203 44 209 51C218 62 223 82 221 99C219 109 211 113 199 114C186 115 168 114 159 110C149 105 150 87 155 70C158 58 162 52 168 48Z" fill="var(--bg)" />
+                <path d="M168 48C174 43 181 46 187 44C194 42 203 44 209 51C218 62 223 82 221 99C219 109 211 113 199 114C186 115 168 114 159 110C149 105 150 87 155 70C158 58 162 52 168 48Z" fill="currentColor" fill-opacity="0.17" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                <path d="M163 64C166 55 172 50 179 49" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" opacity="0.55" />
+                <path d="M173.5 68.5L178.5 71.5L173.5 74.5" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" />
+                <circle cx="196.5" cy="71.5" r="1.95" fill="currentColor" />
+                <path d="M183 76Q186.5 80.8 190 76" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+                <ellipse cx="169.5" cy="76.5" rx="3" ry="1.5" fill="var(--icon-pink)" opacity="0.65" />
+                <ellipse cx="202.5" cy="76.5" rx="3" ry="1.5" fill="var(--icon-pink)" opacity="0.65" />
+              </g>
+
+              <!-- 前排偏左：被挤扁的小号樱花粉团子果冻（呆萌 • o •） -->
+              <g style="color: var(--j-rose)">
+                <path d="M90 74C109 74 121 85 122 99C123 109 117 114 105 115C93 115.5 73 115.5 64 114C55 112 56 100 60 89C65 78 75 74 90 74Z" fill="var(--bg)" />
+                <path d="M90 74C109 74 121 85 122 99C123 109 117 114 105 115C93 115.5 73 115.5 64 114C55 112 56 100 60 89C65 78 75 74 90 74Z" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" />
+                <path d="M69 86.5C73 81 79 78.5 86 78" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" opacity="0.55" />
+                <circle cx="80.5" cy="95" r="1.8" fill="currentColor" />
+                <circle cx="98.5" cy="95" r="1.8" fill="currentColor" />
+                <ellipse cx="89.5" cy="98.2" rx="1.8" ry="2.1" stroke="currentColor" stroke-width="1.3" />
+                <ellipse cx="75" cy="98.8" rx="2.7" ry="1.4" fill="var(--icon-pink)" opacity="0.7" />
+                <ellipse cx="104" cy="98.8" rx="2.7" ry="1.4" fill="var(--icon-pink)" opacity="0.7" />
+              </g>
+
+              <!-- 前排偏右：迷你薄荷绿小豆果冻（满足贴贴 ˘ ᵕ ˘） -->
+              <g style="color: var(--j-mint)">
+                <path d="M144 82C158 82 167 90 168 102C169 110 164 114 154 115C144 115.5 130 115.5 122 114C115 111 116 101 121 92C126 85 134 82 144 82Z" fill="var(--bg)" />
+                <path d="M144 82C158 82 167 90 168 102C169 110 164 114 154 115C144 115.5 130 115.5 122 114C115 111 116 101 121 92C126 85 134 82 144 82Z" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" />
+                <path d="M129 92C132 88 137 86 142 86" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" opacity="0.55" />
+                <path d="M133.5 98Q136.5 101 139.5 98M147.5 98Q150.5 101 153.5 98" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+                <path d="M141.5 101.8Q143.5 104.5 145.5 101.8" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" />
+                <ellipse cx="131" cy="102" rx="2.4" ry="1.3" fill="var(--icon-pink)" opacity="0.7" />
+                <ellipse cx="156" cy="102" rx="2.4" ry="1.3" fill="var(--icon-pink)" opacity="0.7" />
+              </g>
+            </svg>
             <figcaption>还没有记录，先来一局吧</figcaption>
           </figure>
         </section>
@@ -139,6 +195,12 @@ const summary = entry?.data.summary ?? '';
 
 <style>
   .jelly-page {
+    --jelly-side-w: 17.5rem;
+    --jelly-gap: clamp(1.25rem, 2.5vw, 2rem);
+    --jelly-right-w: calc(min(100vw, var(--page-max)) - 2 * var(--gut) - var(--jelly-side-w) - var(--jelly-gap));
+    --jelly-h: clamp(26rem, min(calc(100svh - 17.5rem), calc(var(--jelly-right-w) * 1.45)), 48rem);
+    --jelly-board-max-w: calc(var(--jelly-h) * 14 / 15);
+    --jelly-total-w: calc(var(--jelly-side-w) + var(--jelly-gap) + min(var(--jelly-right-w), var(--jelly-board-max-w)));
     position: relative;
     z-index: 1;
     padding-block: 1rem 1.25rem;
@@ -149,6 +211,8 @@ const summary = entry?.data.summary ?? '';
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
+    width: min(100%, var(--jelly-total-w));
+    margin-inline: auto;
     padding-bottom: 0.65rem;
     margin-bottom: 1rem;
     border-bottom: var(--hair) solid var(--line);
@@ -280,16 +344,21 @@ const summary = entry?.data.summary ?? '';
     display: none;
   }
 
-  /* 小号按钮：记录面板标题行右边的「清空本机成绩」，图标里两道粉色竖线；没有记录时变淡、点不了 */
-  .jelly-btn--mini {
-    padding: 0.2rem 0.45rem 0.2rem 0.4rem;
-    gap: 0.3rem;
-    font-size: 0.6875rem;
+  /* 左侧三颗纯图标按钮 + 右侧「删除本机记录」按钮同高排成一行 */
+  .jelly-btn--icon {
+    padding: 0.42rem 0;
   }
 
-  .jelly-btn--mini .jelly-btn__icon {
-    width: 0.85rem;
-    height: 0.85rem;
+  .jelly-btn--clear {
+    padding: 0.42rem 0.45rem;
+    gap: 0.28rem;
+    font-size: 0.71875rem;
+    letter-spacing: 0.03em;
+  }
+
+  .jelly-btn--clear .jelly-btn__icon {
+    width: 0.9rem;
+    height: 0.9rem;
   }
 
   .jelly-btn__pink {
@@ -307,15 +376,14 @@ const summary = entry?.data.summary ?? '';
     color: var(--fg);
   }
 
-  /* PC：左边一列面板，右边整块都是画板 */
+  /* PC：左边一列面板，右边紧凑果冻井（最宽 560:600 = 14:15，不再摊成难堆满的宽屏泳池），整体居中并与页头左右严丝合缝对齐 */
   .jelly {
     display: grid;
-    grid-template-columns: 17rem minmax(0, 1fr);
-    gap: clamp(1.25rem, 2.5vw, 2rem);
+    grid-template-columns: var(--jelly-side-w) minmax(0, var(--jelly-board-max-w));
+    justify-content: center;
+    gap: var(--jelly-gap);
     align-items: stretch;
-    /* 顶栏、标题行、上下留白和页脚加起来约 18.75rem，剩下的给游戏区，PC 上整页不滚动 */
-    /* 用 svh 不用 dvh：手机滑动时地址栏收起、展开，dvh 跟着变，画板就会被一下一下地缩放 */
-    height: clamp(26rem, calc(100svh - 18.75rem), 52rem);
+    height: var(--jelly-h);
   }
 
   /* 面板和画板四角各一个折角，左上和右下压一点粉色；顶上靠左一小段强调色短条（和游戏大厅标题下那条一样） */
@@ -378,35 +446,39 @@ const summary = entry?.data.summary ?? '';
     scrollbar-width: none;
   }
 
-  /* 计分：一行一项，名字在左、数字在右，中间一条点线连着 */
+  /* 计分：2×2 四宫格，十字细线分割 */
   .jelly__stats {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     margin: 0;
+    border-bottom: var(--hair) dashed var(--line);
   }
 
   .jelly__stats > div {
     display: flex;
-    align-items: baseline;
-    gap: 0.6rem;
-    padding: 0.28rem 0.1rem;
-    border-bottom: var(--hair) dashed var(--line);
+    flex-direction: column;
+    gap: 0.14rem;
+    min-width: 0;
+    padding: 0.25rem 0.55rem 0.45rem 0.15rem;
   }
 
-  .jelly__stats > div::after {
-    content: "";
-    order: 1;
-    flex: 1;
-    align-self: center;
-    border-bottom: var(--hair) dotted var(--line-strong);
-    opacity: 0.6;
+  .jelly__stats > div:nth-child(2n) {
+    padding-left: 0.65rem;
+    padding-right: 0.15rem;
+    border-left: var(--hair) solid var(--line);
+  }
+
+  .jelly__stats > div:nth-child(n + 3) {
+    padding-top: 0.45rem;
+    border-top: var(--hair) solid var(--line);
   }
 
   .jelly__stats dt {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
-    font-size: 0.8125rem;
+    gap: 0.38rem;
+    font-size: 0.75rem;
+    line-height: 1.3;
     color: var(--fg-muted);
   }
 
@@ -415,36 +487,24 @@ const summary = entry?.data.summary ?? '';
     content: "";
     width: 4px;
     height: 4px;
+    flex: none;
     background: var(--icon-pink);
   }
 
   .jelly__stats dd {
-    order: 2;
     margin: 0;
     font-family: var(--font-mono);
     font-size: 1.05rem;
     font-weight: 600;
+    line-height: 1.25;
     font-variant-numeric: tabular-nums;
     color: var(--fg);
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .jelly__stats > div:first-child dd {
     color: var(--accent);
-  }
-
-  .jelly__label {
-    display: flex;
-    justify-content: space-between;
-    margin: 0 0 0.55rem;
-    font-family: var(--font-mono);
-    font-size: 0.6875rem;
-    font-weight: 400;
-    letter-spacing: 0.12em;
-    color: var(--fg-faint);
-  }
-
-  .jelly__label span {
-    letter-spacing: 0.04em;
   }
 
   .jelly__ladder-dots {
@@ -478,31 +538,18 @@ const summary = entry?.data.summary ?? '';
 
   .jelly__actions {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.45rem;
+    grid-template-columns: repeat(3, 2.05rem) minmax(0, 1fr);
+    gap: 0.375rem;
   }
 
   /* 本机最佳：占满面板剩下的高度，放得下几行就显示几行（脚本把放不下的整行藏掉，不会露半行） */
-  /* 记录面板标题行：左边小标题，右边清空按钮 */
-  .jelly__records-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    margin-bottom: 0.55rem;
-  }
-
-  .jelly__records-head .jelly__label {
-    margin: 0;
-  }
-
   .jelly__records {
     display: flex;
     flex-direction: column;
     flex: 1;
     min-height: 0;
     overflow: hidden;
-    padding-top: 0.75rem;
+    padding-top: 0.7rem;
     border-top: var(--hair) dashed var(--line);
   }
 
@@ -562,44 +609,52 @@ const summary = entry?.data.summary ?? '';
   }
 
   .jelly__empty {
-    display: grid;
-    grid-template-rows: minmax(0, 1fr) auto;
-    justify-items: center;
+    --j-rose: hsl(340 58% 46%);
+    --j-amber: hsl(34 62% 43%);
+    --j-mint: hsl(152 54% 38%);
+    --j-blue: hsl(204 58% 44%);
+    --j-purple: hsl(265 52% 48%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     flex: 1;
     min-height: 0;
-    max-height: 10rem;
     margin: auto 0;
     padding-block: 0.4rem;
-    gap: 0.35rem;
+    gap: 0.45rem;
     font-size: 0.75rem;
     text-align: center;
     color: var(--fg-faint);
   }
 
-  .jelly__empty[hidden],
-  .jelly__empty-art--night,
-  :global(:root[data-theme='dark']) .jelly__empty-art--day {
+  :global(:root[data-theme='dark']) .jelly__empty {
+    --j-rose: hsl(340 68% 72%);
+    --j-amber: hsl(36 72% 70%);
+    --j-mint: hsl(152 58% 68%);
+    --j-blue: hsl(204 68% 72%);
+    --j-purple: hsl(265 66% 74%);
+  }
+
+  .jelly__empty[hidden] {
     display: none;
   }
 
-  .jelly__empty-art {
-    width: min(100%, 8rem);
-    height: 100%;
-    min-height: 0;
-    object-fit: contain;
+  .jelly__empty-svg {
+    width: min(100%, 12.75rem);
+    height: auto;
+    max-height: 7.5rem;
+    flex-shrink: 1;
   }
 
-  :global(:root[data-theme='dark']) .jelly__empty-art--night {
-    display: block;
-  }
-
-  /* 画板：画布按逻辑宽高比装进来，居中 */
+  /* 画板：与画布高宽比（2:3 至 14:15）严丝合缝，不留上下或左右暗边 */
   .jelly__board {
     display: grid;
     place-items: center;
+    width: 100%;
     min-width: 0;
     min-height: 0;
-    padding: 0.5rem;
+    padding: 0;
   }
 
   .jelly__canvas {
@@ -684,15 +739,15 @@ const summary = entry?.data.summary ?? '';
     min-width: 5.5rem;
   }
 
-  /* 窄屏：上下排，但尽量还是 PC 那套面板。
-     上面一块面板（计分一行四格、合成进度、三个按钮），中间画板，下面一块记录面板；
-     两块面板都和 PC 一样有折角、强调色短条和点阵底纹 */
+  /* 窄屏：上下排，页头、上面计分面板、中间画板、下面记录面板共用同一固定列宽，严丝合缝对齐 */
   @media (max-width: 48rem) {
     .jelly-page {
+      --jelly-col-w: min(100%, 24.5rem, max(18.5rem, calc((100svh - 19.5rem) * 2 / 3)));
       padding-block: 0.75rem 2.5rem;
     }
 
     .jelly-head {
+      width: var(--jelly-col-w);
       padding-bottom: 0.6rem;
       margin-bottom: 0.75rem;
     }
@@ -705,7 +760,9 @@ const summary = entry?.data.summary ?? '';
       display: flex;
       flex-direction: column;
       gap: 0.6rem;
+      width: var(--jelly-col-w);
       height: auto;
+      margin-inline: auto;
     }
 
     .jelly__side {
@@ -720,6 +777,7 @@ const summary = entry?.data.summary ?? '';
     .jelly__panel,
     .jelly__records {
       position: relative;
+      width: 100%;
       border: var(--hair) solid var(--line);
       background:
         linear-gradient(var(--accent), var(--accent)) 0.9rem 0 / 1.8rem 2px no-repeat,
@@ -740,68 +798,52 @@ const summary = entry?.data.summary ?? '';
       pointer-events: none;
     }
 
+    .jelly__panel::after,
+    .jelly__records::after {
+      content: "";
+      position: absolute;
+      right: -1px;
+      bottom: -1px;
+      width: 0.6rem;
+      height: 0.6rem;
+      border-right: 2px solid var(--line-strong);
+      border-bottom: 2px solid var(--line-strong);
+      pointer-events: none;
+    }
+
     .jelly__panel {
       order: 1;
       gap: 0.55rem;
-      padding: 0.55rem 0.7rem 0.65rem;
-    }
-
-    /* 四项横排成一行，每格上名字下数字 */
-    .jelly__stats {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      border-bottom: var(--hair) dashed var(--line);
-    }
-
-    .jelly__stats > div {
-      flex-direction: column;
-      gap: 0.1rem;
-      padding: 0.15rem 0.45rem 0.4rem;
-      border-bottom: 0;
-    }
-
-    .jelly__stats > div + div {
-      border-left: var(--hair) dashed var(--line);
-    }
-
-    .jelly__stats > div::after {
-      display: none;
-    }
-
-    .jelly__stats dt {
-      font-size: 0.6875rem;
+      padding: 0.55rem 0.75rem 0.65rem;
     }
 
     .jelly__stats dd {
       font-size: 1rem;
     }
 
-    .jelly__ladder .jelly__label {
-      margin-bottom: 0.4rem;
+    .jelly__actions {
+      grid-template-columns: repeat(3, 2.2rem) minmax(0, 1fr);
     }
 
-    .jelly-btn {
-      padding-block: 0.3rem;
+    .jelly-btn--icon,
+    .jelly-btn--clear {
+      padding-block: 0.34rem;
     }
 
     .jelly__board {
       order: 2;
       width: 100%;
-      margin-inline: auto;
       padding: 0;
       aspect-ratio: 2 / 3;
-      /* 顶栏、页头、上面那块面板大约占 22rem，剩下的高度给画板，一屏放得下 */
-      /* svh：地址栏收起、展开时不变，滑动页面画板不会被缩放 */
-      max-width: calc((100svh - 22rem) * 2 / 3);
     }
 
     .jelly__records {
       order: 3;
-      padding: 0.85rem 1rem;
+      padding: 0.75rem 0.85rem;
     }
 
     .jelly__empty {
-      min-height: 9rem;
+      min-height: 7.5rem;
     }
   }
 </style>

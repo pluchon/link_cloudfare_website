@@ -203,10 +203,6 @@ export const jelly2048Art = {
     light: `${JELLY_2048_ART_DIR}/cover-day.webp?v=20261129`,
     dark: `${JELLY_2048_ART_DIR}/cover-night.webp?v=20261129`,
   },
-  emptyRecords: {
-    light: `${JELLY_2048_ART_DIR}/empty-day.webp?v=20261129`,
-    dark: `${JELLY_2048_ART_DIR}/empty-night.webp?v=20261129`,
-  },
 } as const;
 
 export const pelicanRideArt = {
@@ -223,32 +219,32 @@ export const gameAlbums: Record<string, readonly GameAlbumEntry[]> = {
   '/game/jelly-2048/': [
     {
       id: '01',
-      title: '虚线瞄准',
-      caption: '拉拽瞄准，松手弹出',
-      src: `${JELLY_2048_ALBUM_DIR}/live-01.webp?v=20261129`,
+      title: '借壁折线',
+      caption: '拉满蓄力，贴壁弹进窄缝',
+      src: `${JELLY_2048_ALBUM_DIR}/live-01.webp?v=20270102`,
     },
     {
       id: '02',
-      title: '果冻堆叠',
-      caption: '越堆越满的 Q 弹果冻',
-      src: `${JELLY_2048_ALBUM_DIR}/live-02.webp?v=20261129`,
+      title: '软糯满井',
+      caption: '大小果冻挤作一团连合',
+      src: `${JELLY_2048_ALBUM_DIR}/live-02.webp?v=20270102`,
     },
     {
       id: '03',
-      title: '深色模式',
-      caption: '夜里关灯也能接着玩',
-      src: `${JELLY_2048_ALBUM_DIR}/live-03.webp?v=20261129`,
+      title: '夜灯微光',
+      caption: '柔和夜色，睡前慢合几局',
+      src: `${JELLY_2048_ALBUM_DIR}/live-03.webp?v=20270102`,
     },
     {
       id: '04',
-      title: '碰撞合成',
-      caption: '两个 64 挤成 128',
+      title: '甜杯冒尖',
+      caption: '挤出大果冻，快蹦出杯口',
       src: `${JELLY_2048_ALBUM_DIR}/art-04.webp?v=20261129`,
     },
     {
       id: '05',
-      title: '歇口气',
-      caption: '先停一下，看看局势',
+      title: '灯下偷闲',
+      caption: '热茶还温，托腮看它发光',
       src: `${JELLY_2048_ALBUM_DIR}/art-05.webp?v=20261129`,
     },
   ],
